@@ -3,10 +3,11 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, KeyRound, Plus, RefreshCw } from "lucide-react";
-import { Brand, DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
+import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { useMantraAuth } from "@/components/mantra/auth-context";
+import { SiteNav } from "@/components/mantra/site-chrome";
 import { CreateWorkspaceModal, JoinWorkspaceModal } from "@/components/mantra/create-workspace";
-import { UserMenu, useDisplayName } from "@/components/mantra/user-menu";
+import { useDisplayName } from "@/components/mantra/user-menu";
 import { ErrorNote } from "@/components/mantra/ui";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 
@@ -48,12 +49,7 @@ function Dashboard() {
 
   return (
     <div className="dash">
-      <header className="dash-top">
-        <Link to="/" aria-label="Mantra home">
-          <Brand />
-        </Link>
-        {user && <UserMenu />}
-      </header>
+      <SiteNav />
       <main className="dash-main">
         <div className="dash-head intro-1">
           <div>

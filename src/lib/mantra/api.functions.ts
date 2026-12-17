@@ -122,13 +122,23 @@ export const createWorkspace = createServerFn({ method: "POST" })
       roblox_group_name: group?.name ?? null,
       roblox_group_icon: group?.iconUrl ?? null,
     };
-    let res = await context.supabase.from("workspaces").insert(extended).select().single();
-    if (res.error?.code === "PGRST204" || res.error?.code === "42703") {
+    // Insert without asking for the row back, then read it in a second query. Asking for it in
+    // the same statement makes Postgres check the read rule before the owner's membership row
+    // exists, which some databases reject as a row-level security error.
+    const newId = crypto.randomUUID();
+    let ins = await context.supabase.from("workspaces").insert({ id: newId, ...extended });
+    if (ins.error?.code === "PGRST204" || ins.error?.code === "42703") {
       // v2 columns are not there yet: save the basics.
-      res = await context.supabase.from("workspaces").insert(base).select().single();
+      ins = await context.supabase.from("workspaces").insert({ id: newId, ...base });
     }
-    if (res.error) fail(res.error, "Your workspace could not be created.");
-    return res.data as Workspace;
+    if (ins.error) fail(ins.error, "Your workspace could not be created.");
+    const { data: row, error } = await context.supabase
+      .from("workspaces")
+      .select("*")
+      .eq("id", newId)
+      .maybeSingle();
+    if (error) fail(error, "Your workspace was created but could not be loaded.");
+    return (row ?? { id: newId, ...base }) as Workspace;
   });
 
 const workspacePatch = z
@@ -484,6 +494,7 @@ const recordSchemas = {
   ticket_messages: z.object({
     ticket_id: id,
     author_name: z.string().trim().min(1).max(60),
+    author_avatar_url: z.string().url().max(500).nullable(),
     content: z.string().trim().min(1).max(4000),
     from_staff: z.literal(true),
     source: z.literal("dashboard"),

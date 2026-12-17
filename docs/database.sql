@@ -480,6 +480,9 @@ create table if not exists public.ticket_messages (
   -- dashboard replies are posted to Discord by the bot, which then sets this
   delivered_at timestamptz
 );
+-- Profile pictures for the Support page.
+alter table public.tickets add column if not exists opener_avatar_url text;
+alter table public.ticket_messages add column if not exists author_avatar_url text;
 create index if not exists ticket_messages_undelivered_idx on public.ticket_messages(created_at) where delivered_at is null and source = 'dashboard';
 create index if not exists ticket_messages_ticket_idx on public.ticket_messages(ticket_id, created_at);
 

@@ -24,6 +24,7 @@ export async function openTicket(interaction, ws, subject, category) {
       category,
       opener_name: interaction.user.globalName ?? interaction.user.username,
       opener_discord_id: interaction.user.id,
+      opener_avatar_url: interaction.user.displayAvatarURL({ size: 128 }),
     })
     .select()
     .single();
@@ -81,6 +82,7 @@ export async function mirrorMessage(message) {
     ticket_id: t.id,
     author_name: message.member?.displayName ?? message.author.username,
     author_discord_id: message.author.id,
+    author_avatar_url: (message.member ?? message.author).displayAvatarURL({ size: 128 }),
     from_staff: staff,
     source: 'discord',
     content,

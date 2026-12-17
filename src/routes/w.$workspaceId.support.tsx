@@ -26,8 +26,7 @@ function SupportPage() {
   const tickets = useRecords<Ticket>("tickets", workspaceId, { refetchInterval: 15000 });
   const [tab, setTab] = useState<"active" | "finished">("active");
   const [openId, setOpenId] = useState<string | null>(null);
-  const { name } = useDisplayName();
-
+  const { name, avatar } = useDisplayName();
   const all = tickets.data ?? [];
   const active = all.filter((t) => t.status !== "closed");
   const finished = all.filter((t) => t.status === "closed");
@@ -40,9 +39,7 @@ function SupportPage() {
     <div className="page">
       <section className="portal-hero">
         <div className="portal-hero-top">
-          <span className="ic" style={{ width: 56, height: 56 }}>
-            <LifeBuoy size={24} />
-          </span>
+          <Avatar name={name} src={avatar} size={64} />
           <div>
             <span className="eyebrow">Support</span>
             <h1>
@@ -119,7 +116,7 @@ function SupportPage() {
         <div className="card list">
           {list.map((t) => (
             <button key={t.id} className="list-row ticket-row" onClick={() => setOpenId(t.id)}>
-              <Avatar name={t.opener_name} size={34} />
+              <Avatar name={t.opener_name} src={t.opener_avatar_url} size={36} />
               <div className="list-grow">
                 <strong>{t.subject}</strong>
                 <small>
@@ -138,7 +135,7 @@ function SupportPage() {
 
 function TicketView({ ticket, onBack }: { ticket: Ticket; onBack: () => void }) {
   const { workspaceId } = Route.useParams();
-  const { name } = useDisplayName();
+  const { name, avatar } = useDisplayName();
   const messages = useRecords<TicketMessage>("ticket_messages", workspaceId, {
     refetchInterval: 5000,
   });
@@ -163,7 +160,8 @@ function TicketView({ ticket, onBack }: { ticket: Ticket; onBack: () => void }) 
             Ticket #{ticket.number} · {ticket.category}
           </span>
           <h1>{ticket.subject}</h1>
-          <p className="muted">
+          <p className="muted ticket-opener">
+            <Avatar name={ticket.opener_name} src={ticket.opener_avatar_url} size={22} />
             Opened by {ticket.opener_name} {timeAgo(ticket.created_at)}
           </p>
         </div>
@@ -195,7 +193,7 @@ function TicketView({ ticket, onBack }: { ticket: Ticket; onBack: () => void }) 
         ) : (
           thread.map((m) => (
             <div key={m.id} className={`msg ${m.from_staff ? "is-staff" : ""}`}>
-              <Avatar name={m.author_name} size={30} />
+              <Avatar name={m.author_name} src={m.author_avatar_url} size={34} />
               <div>
                 <div className="msg-head">
                   <strong>{m.author_name}</strong>
@@ -224,6 +222,7 @@ function TicketView({ ticket, onBack }: { ticket: Ticket; onBack: () => void }) 
                 values: {
                   ticket_id: ticket.id,
                   author_name: name,
+                  author_avatar_url: avatar,
                   content: text,
                   from_staff: true,
                   source: "dashboard",

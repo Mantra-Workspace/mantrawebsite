@@ -7,6 +7,7 @@ import { useMantraAuth } from "./auth-context";
 import { Avatar } from "./ui";
 import { signOut } from "@/lib/mantra/oauth";
 import { getMe } from "@/lib/mantra/admin.functions";
+import { getSetupStatus } from "@/lib/mantra/setup.functions";
 
 export function useDisplayName() {
   const { user } = useMantraAuth();
@@ -30,6 +31,14 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
     enabled: !!user,
     staleTime: 300000,
   });
+  const loadSetup = useServerFn(getSetupStatus);
+  const setup = useQuery({
+    queryKey: ["setup-status"],
+    queryFn: () => loadSetup(),
+    enabled: !!user && me.data?.isAdmin === false,
+    staleTime: 60000,
+  });
+  const setupOpen = !!setup.data && (setup.data.open || !setup.data.databaseReady);
   useEffect(() => {
     const close = (e: MouseEvent) =>
       ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
@@ -45,7 +54,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
     user?.user_metadata?.["preferred_username"] ?? user?.user_metadata?.["user_name"] ?? name,
   );
   const item = (
-    to: "/dashboard" | "/verify" | "/admin" | "/help",
+    to: "/dashboard" | "/verify" | "/admin" | "/help" | "/setup",
     label: string,
     Icon: typeof LayoutGrid,
   ) => (
@@ -80,7 +89,9 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
           <div className="am-list">
             {item("/dashboard", "Dashboard", LayoutGrid)}
             {item("/verify", "Verification", BadgeCheck)}
-            {me.data?.isAdmin && item("/admin", "Admin portal", ShieldCheck)}
+            {me.data?.isAdmin
+              ? item("/admin", "Admin portal", ShieldCheck)
+              : setupOpen && item("/setup", "Set up admin portal", ShieldCheck)}
             {item("/help", "Help & docs", LifeBuoy)}
           </div>
           <button
