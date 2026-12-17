@@ -7,6 +7,7 @@ import { applyCase, checkAltLock, notifyMember } from './moderation.js';
 import { decryptToken } from './crypto.js';
 import { countMessage, startMessageFlush } from './messages.js';
 import { buildRankRoles } from './rankroles.js';
+import { startPush } from './push.js';
 
 // One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
 // A workspace's own bot only handles that workspace's server; the main bot stays out of it.
@@ -283,6 +284,7 @@ async function syncCustomBots() {
 const main = createBot({ token });
 main.once(Events.ClientReady, async () => {
   startMessageFlush();
+  startPush().catch((e) => console.error('Push:', e.message));
   const dbProblem = await checkDatabase().catch((e) => String(e));
   console.log(dbProblem ? `Database: NOT CONNECTED. ${dbProblem}` : 'Database: connected');
   const missing = dbProblem ? [] : await missingTables().catch(() => []);

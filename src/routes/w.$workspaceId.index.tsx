@@ -86,7 +86,7 @@ function Overview() {
       <PageHeader
         eyebrow={ws?.roblox_group_name ?? "Overview"}
         title={ws?.name ?? "Overview"}
-        text={ws?.description ?? "Everything happening in your workspace."}
+        text={ws?.description ?? "Everything happening in your workspace this week, and what to set up next."}
       />
 
       <div className="stat-grid">

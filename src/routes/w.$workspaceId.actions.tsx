@@ -59,9 +59,9 @@ function ActionsPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Promotions & infractions"
+        eyebrow="Promotions & warnings"
         title="Staff record"
-        text="Every promotion, warning and strike, with who logged it and why."
+        text="Log every promotion, demotion, warning and strike, with who did it and why. If the person linked their Roblox account, they see it in their inbox."
         actions={
           manager && (
             <button className="btn btn-light" onClick={() => setOpen(true)}>

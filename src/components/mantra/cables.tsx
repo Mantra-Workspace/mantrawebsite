@@ -19,7 +19,9 @@ export function CompanyCables() {
   const [live, setLive] = useState(false);
   useEffect(() => {
     const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") {
+    // Already on screen when the page opens: start straight away.
+    const r = el?.getBoundingClientRect();
+    if (!el || typeof IntersectionObserver === "undefined" || (r && r.top < window.innerHeight * 0.9)) {
       setLive(true);
       return;
     }

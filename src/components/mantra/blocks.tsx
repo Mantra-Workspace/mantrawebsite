@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, CircleHelp, Trash2 } from "lucide-react";
 
 // Mantra's own versions of the browser's built-in bits: the "are you sure" dialog,
@@ -52,7 +53,7 @@ export function ConfirmHost() {
     return () => window.removeEventListener("keydown", onKey);
   });
   if (!pending) return null;
-  return (
+  return createPortal(
     <div className={`blk-backdrop ${leaving ? "is-leaving" : ""}`} onMouseDown={() => done(false)}>
       <div
         className="blk-sheet blk-confirm"
@@ -79,7 +80,8 @@ export function ConfirmHost() {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -137,8 +139,8 @@ export function SaveBar({
   form?: string;
   label?: string;
 }) {
-  if (!dirty) return null;
-  return (
+  if (!dirty || typeof document === "undefined") return null;
+  return createPortal(
     <div className="blk-savebar" role="status">
       <span>{label}</span>
       <div className="blk-savebar-actions">
@@ -155,6 +157,7 @@ export function SaveBar({
           {saving ? "Saving…" : "Save changes"}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

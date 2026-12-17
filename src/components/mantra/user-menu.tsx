@@ -10,6 +10,7 @@ import {
   Inbox,
   LifeBuoy,
   LogOut,
+  Settings as SettingsIcon,
   ShieldCheck,
 } from "lucide-react";
 import { useMantraAuth } from "./auth-context";
@@ -110,7 +111,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
     user?.user_metadata?.["preferred_username"] ?? user?.user_metadata?.["user_name"] ?? name,
   );
   const item = (
-    to: "/dashboard" | "/verify" | "/admin" | "/help" | "/setup" | "/support",
+    to: "/dashboard" | "/verify" | "/admin" | "/help" | "/setup" | "/support" | "/settings",
     label: string,
     Icon: typeof LayoutGrid,
   ) => (
@@ -169,6 +170,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
                   ShieldCheck,
                 )
               : setupOpen && item("/setup", "Set up admin portal", ShieldCheck)}
+            {item("/settings", "Settings", SettingsIcon)}
             {item("/support", "Support Central", LifeBuoy)}
             {item("/help", "Docs", BookOpen)}
           </div>

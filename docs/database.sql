@@ -1664,4 +1664,37 @@ on conflict (guild_id) do nothing;
 alter table public.site_team add column if not exists user_id uuid references auth.users(id) on delete cascade;
 create unique index if not exists site_team_user_idx on public.site_team(user_id) where user_id is not null;
 
+
+-- ---------------------------------------------------------------------
+-- Notifications: styles for messages from the Mantra team, and push to phones and browsers.
+-- The bot sends push notifications (it holds the private key); the website only stores
+-- each device's subscription.
+-- ---------------------------------------------------------------------
+alter table public.notifications
+  add column if not exists style text not null default 'info',
+  add column if not exists sender text,
+  add column if not exists pushed_at timestamptz;
+alter table public.notifications drop constraint if exists notifications_style_check;
+alter table public.notifications add constraint notifications_style_check
+  check (style in ('info', 'update', 'warning', 'success'));
+create index if not exists notifications_unpushed_idx on public.notifications(created_at) where pushed_at is null;
+
+create table if not exists public.push_subscriptions (
+  endpoint text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions(user_id);
+alter table public.push_subscriptions enable row level security;
+grant select, delete on public.push_subscriptions to authenticated;
+grant all on public.push_subscriptions to service_role;
+drop policy if exists push_subscriptions_own on public.push_subscriptions;
+create policy push_subscriptions_own on public.push_subscriptions for all to authenticated
+  using (user_id = (select public.mantra_uid())) with check (user_id = (select public.mantra_uid()));
+
+alter table public.site_settings add column if not exists push_public_key text;
+
 commit;

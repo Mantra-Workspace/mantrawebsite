@@ -18,6 +18,7 @@ import { Route as HelpRouteImport } from './routes/help'
 import { Route as MantraRouteImport } from './routes/mantra'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -80,6 +81,11 @@ const PricingRoute = PricingRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -184,6 +190,7 @@ export interface FileRoutesByFullPath {
   '/mantra': typeof MantraRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/mantra': typeof MantraRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/mantra': typeof MantraRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/settings': typeof SettingsRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/mantra'
     | '/pricing'
     | '/privacy'
+    | '/settings'
     | '/setup'
     | '/support'
     | '/terms'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/mantra'
     | '/pricing'
     | '/privacy'
+    | '/settings'
     | '/setup'
     | '/support'
     | '/terms'
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '/mantra'
     | '/pricing'
     | '/privacy'
+    | '/settings'
     | '/setup'
     | '/support'
     | '/terms'
@@ -360,6 +372,7 @@ export interface RootRouteChildren {
   MantraRoute: typeof MantraRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
+  SettingsRoute: typeof SettingsRoute
   SetupRoute: typeof SetupRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
@@ -431,6 +444,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -606,6 +626,7 @@ const rootRouteChildren: RootRouteChildren = {
   MantraRoute: MantraRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
+  SettingsRoute: SettingsRoute,
   SetupRoute: SetupRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,

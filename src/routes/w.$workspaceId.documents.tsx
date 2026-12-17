@@ -65,7 +65,7 @@ function DocumentsPage() {
       <PageHeader
         eyebrow="Documents"
         title="Handbooks & guides"
-        text="Your handbook, training guides and rules."
+        text="Your handbook, training guides and rules, in one place staff can always find."
         actions={
           manager && (
             <button
