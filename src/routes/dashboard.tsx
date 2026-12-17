@@ -15,7 +15,7 @@ import { getSiteAnnouncements } from "@/lib/mantra/site.functions";
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
-      { title: "Workspaces | Mantra" },
+      { title: "Mantra Workspace" },
       { name: "description", content: "Your Mantra workspaces." },
       { property: "og:title", content: "Mantra workspaces" },
       { property: "og:description", content: "Your Mantra workspaces." },

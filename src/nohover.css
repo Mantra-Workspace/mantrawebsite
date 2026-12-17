@@ -1,0 +1,30 @@
+/* =====================================================================
+   No hover / press movement.
+   Imported last so buttons, links, cards and controls stay put.
+   Hover feedback stays on colour, background, border and opacity only.
+   ===================================================================== */
+
+.btn,
+.btn:hover:not(:disabled),
+.btn:active:not(:disabled),
+.oauth-btn,
+.oauth-btn:hover:not(:disabled),
+.oauth-discord:hover:not(:disabled),
+.oauth-btn:hover:not(:disabled) > svg:last-child,
+.mk-nav__cta,
+.mk-nav__cta:hover,
+.mk-nav__cta:active,
+.auth__social-btn,
+.auth__social-btn:hover:not(:disabled),
+.auth__social-btn:active:not(:disabled),
+.auth__submit,
+.auth__submit:hover:not(:disabled),
+.ws-card:hover,
+.ws-card:hover .ws-arrow,
+.ws-new:hover .ws-new-icon,
+a.stat:hover,
+.template:hover,
+.topic:hover,
+.side-item:hover {
+  transform: none !important;
+}

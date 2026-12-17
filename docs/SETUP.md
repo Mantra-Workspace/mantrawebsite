@@ -10,43 +10,39 @@ Supabase → **SQL Editor** → paste all of `docs/database.sql` → **Run**.
 It runs as one transaction and is safe to run again after every update. If it fails, nothing
 is changed; send the error and it can be fixed.
 
-## 2. Sign-in (Supabase → Authentication)
+## 2. Sign-in providers (first-party OAuth, handled by the website)
 
-### Discord
-1. https://discord.com/developers/applications → your app → **OAuth2**.
-2. Copy the **Client ID**, press **Reset Secret** and copy the **Client Secret**.
-3. Under **Redirects**, add exactly:
-   `https://sooebyulzxrhniltrhbp.supabase.co/auth/v1/callback`
-4. Supabase → **Authentication → Sign In / Providers → Discord** → turn on, paste both, **Save**.
+Discord and Roblox sign-in is handled by the website itself (`/auth/discord` and `/auth/roblox`), with our own signed session cookie. Supabase is only the data store (users, profiles, workspaces); Supabase Auth is not used for these logins and the browser is never sent to Supabase.
 
-### Roblox
-1. https://create.roblox.com/dashboard/credentials → **OAuth 2.0 apps** → create one.
-   Scopes: `openid`, `profile`. Redirect URL: the same Supabase callback as above.
-2. Supabase → **Authentication → Sign In / Providers → Add provider → Custom (OIDC)**:
-   - Identifier: `custom:roblox`
-   - Issuer: `https://apis.roblox.com/oauth/`
-   - Client ID and secret from Roblox.
+Register these callback URLs in each provider app:
 
-### Email and password (the login page has it)
-Supabase → **Authentication → Sign In / Providers → Email** → turn on.
+- Your domain: `https://mantra.bydeer.dev/auth/discord/callback` and `https://mantra.bydeer.dev/auth/roblox/callback`
+- Lovable: `https://block-and-bond-hub.lovable.app/auth/discord/callback` and `https://block-and-bond-hub.lovable.app/auth/roblox/callback`
+- Localhost: `http://127.0.0.1:5173/auth/discord/callback` and `http://127.0.0.1:5173/auth/roblox/callback`
+- Preview: `https://<your-preview-host>/auth/discord/callback` and `https://<your-preview-host>/auth/roblox/callback`
 
-### Account linking (needed for /verify)
-Supabase → **Authentication → Sign In / Providers** → turn on **Allow manual linking**.
+Provider settings:
 
-### Redirect URLs (the most common reason Discord login "breaks")
-Supabase → **Authentication → URL Configuration**:
-- **Site URL**: your main address, for example `https://mantra.bydeer.dev`
-- **Redirect URLs**: add each of these for every address the site runs on (Vercel, Lovable preview,
-  your own domain):
-  - `https://mantra.bydeer.dev/dashboard`
-  - `https://mantra.bydeer.dev/verify`
-  - `https://mantra.bydeer.dev/setup`
-  - `https://mantra.bydeer.dev/support`
-  - `https://mantra.bydeer.dev/admin`
-  - or simply `https://mantra.bydeer.dev/**`
+- **Discord**: app "Mantra", Client ID `1583148258031566952`, scopes `identify email`. Add the callback URLs above to OAuth2 → Redirects.
+- **Roblox**: OAuth 2.0 app at <https://create.roblox.com/dashboard/credentials>, scopes `openid profile`. Add the callback URLs above to its Redirect URLs.
 
-If Discord login sends you back to the home page or shows "redirect not allowed", one of these
-is missing.
+Server environment variables (never exposed to the browser):
+
+| Variable | Purpose |
+| --- | --- |
+| `DISCORD_CLIENT_ID` | Discord app client ID (defaults to `1583148258031566952`) |
+| `DISCORD_CLIENT_SECRET` | Discord app client secret |
+| `ROBLOX_CLIENT_ID` | Roblox OAuth client ID |
+| `ROBLOX_CLIENT_SECRET` | Roblox OAuth client secret |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (user directory + data for cookie sessions) |
+| `MANTRA_SESSION_SECRET` | Optional secret for signing session cookies (falls back to the service-role key) |
+| `MANTRA_PUBLIC_URL` | Optional public origin override, e.g. `https://block-and-bond-hub.lovable.app` |
+
+The `/verify` page links the second provider to the signed-in account through the same routes (`/auth/discord?link=1`, `/auth/roblox?link=1`).
+
+### Email and password (optional)
+The email/password form on the login page still uses Supabase Auth. To keep it working, turn on
+**Authentication → Sign In / Providers → Email** in Supabase. Discord and Roblox do not need it.
 
 ## 3. Website secrets (Vercel → Settings → Environment Variables, or Lovable → Secrets)
 

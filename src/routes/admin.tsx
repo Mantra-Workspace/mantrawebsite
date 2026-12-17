@@ -60,7 +60,7 @@ import {
 } from "@/lib/mantra/site.functions";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Portal | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Portal" }, { name: "robots", content: "noindex" }] }),
   component: PortalPage,
 });
 

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import type { ComponentType } from "react";
 import {
   Activity,
   ArrowRight,
@@ -24,7 +25,7 @@ import { useReveal } from "@/components/mantra/ui";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Mantra | Staff management for Roblox groups" },
+      { title: "Mantra" },
       {
         name: "description",
         content:
@@ -304,23 +305,39 @@ function Landing() {
           <h2>Takes about five minutes</h2>
         </div>
         <ol className="steps">
-          {[
-            {
-              icon: LogIn,
-              title: "Sign in",
-              text: "Use your Roblox or Discord account. No new password.",
-            },
-            {
-              icon: RobloxIcon,
-              title: "Link your group",
-              text: "Paste in your group ID and we load your ranks.",
-            },
-            {
-              icon: DiscordIcon,
-              title: "Add the bot",
-              text: "Invite the bot, then run /setup with the code from your dashboard.",
-            },
-          ].map((s, i) => (
+          {(
+            [
+              {
+                icon: LogIn,
+                title: "Sign in",
+                text: "Use your Roblox or Discord account. No new password.",
+                to: "/auth",
+                cta: "Log in",
+              },
+              {
+                icon: RobloxIcon,
+                title: "Link your group",
+                text: "Paste in your group ID and we load your ranks.",
+                to: "/dashboard",
+                cta: "Open dashboard",
+              },
+              {
+                icon: DiscordIcon,
+                title: "Add the bot",
+                text: "Invite the bot, then run /setup with the code from your dashboard.",
+                to: "/help",
+                hash: "bot",
+                cta: "Bot setup guide",
+              },
+            ] as {
+              icon: ComponentType<{ size?: number }>;
+              title: string;
+              text: string;
+              to: "/auth" | "/dashboard" | "/help";
+              hash?: string;
+              cta: string;
+            }[]
+          ).map((s, i) => (
             <li key={s.title} className="step reveal">
               <span className="step-num">{i + 1}</span>
               <span className="step-icon">
@@ -328,6 +345,9 @@ function Landing() {
               </span>
               <h3>{s.title}</h3>
               <p>{s.text}</p>
+              <Link to={s.to} {...(s.hash ? { hash: s.hash } : {})} className="step-link">
+                {s.cta} <ArrowRight size={14} />
+              </Link>
             </li>
           ))}
         </ol>

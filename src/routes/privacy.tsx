@@ -4,7 +4,7 @@ import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy | Mantra" },
+      { title: "Mantra Privacy" },
       {
         name: "description",
         content: "What Mantra collects, who can see it and how to delete it.",

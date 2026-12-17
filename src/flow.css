@@ -1,0 +1,302 @@
+/* =====================================================================
+   Hero flow diagram (FlowAnimation). Imported after site.css.
+   Bare logos and text on the page (no cards). The merge itself is an SVG
+   scene driven by one rAF clock in flow.tsx; this file styles the lines,
+   dots, nodes and the merge overlay.
+   ===================================================================== */
+
+.hf {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1000 / 360;
+  color: var(--m-text);
+}
+
+.hf-phase-pending {
+  visibility: hidden;
+}
+
+.hf-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 0;
+}
+
+.hf-arrow {
+  fill: rgba(0, 0, 0, 0.4);
+}
+
+.hf-line {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.16);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  animation: hf-draw 1150ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+@keyframes hf-draw {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 100;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Data dots: continuous streams. Every line carries 2 evenly spaced dots
+   moving at the same speed (4800ms per loop, 20.8 units per second). The six
+   lines are staggered by 800ms, so one dot passes every 800ms across the
+   diagram. The dash pattern repeats evenly over the 100-unit path, so the
+   loop is seamless: no blink, no pause. */
+.hf-dot {
+  fill: none;
+  stroke: var(--m-accent);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.01 49.99;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  animation: hf-flow 4800ms linear infinite;
+}
+
+@keyframes hf-flow {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 1;
+  }
+}
+
+.hf-node {
+  position: absolute;
+  z-index: 2;
+  opacity: 0;
+  animation: hf-node-in 620ms var(--mk-ease) both;
+}
+
+@keyframes hf-node-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Sources: bare Roblox and Discord logos with a label under each */
+
+/* The box is centred on the line start; the 14px nudge puts the icon centre
+   (not the icon + label group) exactly on the line at every width. */
+.hf-source {
+  translate: -50% calc(-50% + 14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.hf-source svg {
+  flex: none;
+}
+
+.hf-source span {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--m-muted);
+  white-space: nowrap;
+}
+
+.hf-discord svg {
+  color: var(--m-blurple, #5865f2);
+}
+
+/* Merge overlay: full-box SVG scene, above the lines and nodes. */
+.hf-merge-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Mantra mark: sits at the exact centre (50% / 50%).
+   Centring uses the individual `translate` property so animating `scale`
+   keeps the mark anchored at the centre point. */
+.hf-core {
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  animation: none;
+  opacity: 1;
+}
+
+.hf-core svg {
+  display: block;
+}
+
+.hf-core strong {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* While the SVG scene shows the mark, hide the HTML mark and fade the label in
+   as the mark lands. When the scene ends the HTML mark takes over on exactly
+   the same spot. */
+.hf-core.is-merging svg {
+  visibility: hidden;
+}
+
+.hf-core.is-merging strong {
+  animation: hf-label-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 2620ms both;
+}
+
+@keyframes hf-label-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Outputs: bare icon + label, no cards */
+
+.hf-out {
+  translate: 0 -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.hf-out > svg {
+  flex: none;
+}
+
+.hf-out-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.hf-out-text strong {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.hf-out-text small {
+  font-size: 12px;
+  color: var(--m-dim);
+  white-space: nowrap;
+}
+
+.hf-compact .hf-out small,
+.hf-compact .hf-source span {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .hf-out {
+    gap: 10px;
+  }
+
+  .hf-out-text strong {
+    font-size: 13px;
+  }
+
+  .hf-out-text small {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .hf-source {
+    gap: 0;
+    translate: -50% -50%;
+  }
+
+  .hf-source span {
+    display: none;
+  }
+
+  .hf-source svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hf-core svg {
+    width: 64px;
+    height: 64px;
+  }
+
+  .hf-core strong {
+    top: calc(100% + 6px);
+    font-size: 12px;
+  }
+
+  .hf-out {
+    left: auto !important;
+    right: 2px;
+    translate: 0 -50%;
+    gap: 8px;
+  }
+
+  .hf-out > svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .hf-out-text strong {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hf-line {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  .hf-node,
+  .hf-core {
+    animation: none;
+    opacity: 1;
+  }
+
+  .hf-core.is-merging strong {
+    animation: none;
+    opacity: 1;
+  }
+
+  .hf-dot {
+    display: none;
+  }
+}

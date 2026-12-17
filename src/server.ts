@@ -50,6 +50,19 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // First-party OAuth routes (Discord / Roblox start + callback, logout).
+      const path = new URL(request.url).pathname;
+      if (
+        path === "/auth/discord" ||
+        path === "/auth/roblox" ||
+        path === "/auth/discord/callback" ||
+        path === "/auth/roblox/callback" ||
+        path === "/auth/logout"
+      ) {
+        const { handleOAuthRequest } = await import("./lib/mantra/oauth.server");
+        const handled = await handleOAuthRequest(request);
+        if (handled) return handled;
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));

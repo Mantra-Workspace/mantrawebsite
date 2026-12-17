@@ -4,7 +4,7 @@ import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Service | Mantra" },
+      { title: "Mantra Terms" },
       {
         name: "description",
         content: "The rules for using Mantra, the Mantra bot and the Mantra API.",

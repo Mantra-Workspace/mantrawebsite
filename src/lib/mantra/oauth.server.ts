@@ -1,0 +1,565 @@
+import { createClient } from "@supabase/supabase-js";
+import { supabaseUrl } from "./public-env.server";
+
+// First-party OAuth (Discord + Roblox) and our own signed session cookie.
+// Supabase is used only as the data store (users, profiles, workspaces); Supabase Auth
+// is never used for these logins and the browser is never sent to Supabase.
+
+export type Provider = "discord" | "roblox";
+
+export type SessionUser = {
+  id: string;
+  email: string | null;
+  user_metadata: Record<string, unknown>;
+  identities: { provider: string; id: string; identity_data?: { [key: string]: unknown } }[];
+};
+
+type OAuthProfile = {
+  provider: Provider;
+  providerId: string;
+  username: string;
+  displayName: string;
+  email: string | null;
+  avatarUrl: string | null;
+};
+
+const SESSION_COOKIE = "mantra_session";
+const OAUTH_COOKIE = "mantra_oauth";
+const SESSION_DAYS = 30;
+const DISCORD_CLIENT_ID_DEFAULT = "1583148258031566952";
+
+function env(name: string) {
+  return process.env[name]?.trim() || undefined;
+}
+
+function sessionSecret() {
+  return (
+    env("MANTRA_SESSION_SECRET") ??
+    env("SUPABASE_SERVICE_ROLE_KEY") ??
+    env("SUPABASE_JWT_SECRET") ??
+    "mantra-dev-session-secret"
+  );
+}
+
+function service() {
+  const url = supabaseUrl();
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) throw new Error("The server is missing SUPABASE_SERVICE_ROLE_KEY.");
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Signed values (HMAC-SHA256) and cookies
+// ---------------------------------------------------------------------------------------------
+
+function b64url(bytes: Uint8Array) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function b64urlEncode(text: string) {
+  return b64url(new TextEncoder().encode(text));
+}
+
+function b64urlDecode(text: string) {
+  const pad = text.length % 4 ? "=".repeat(4 - (text.length % 4)) : "";
+  const bin = atob(text.replace(/-/g, "+").replace(/_/g, "/") + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+async function hmac(value: string) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(sessionSecret()),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return b64url(new Uint8Array(sig));
+}
+
+async function signPayload(payload: unknown) {
+  const body = b64urlEncode(JSON.stringify(payload));
+  return `${body}.${await hmac(body)}`;
+}
+
+async function verifyPayload<T>(token: string | undefined): Promise<T | null> {
+  if (!token) return null;
+  const [body, sig] = token.split(".");
+  if (!body || !sig) return null;
+  const expected = await hmac(body);
+  if (expected.length !== sig.length) return null;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
+  if (diff !== 0) return null;
+  try {
+    const data = JSON.parse(b64urlDecode(body)) as T & { exp?: number };
+    if (typeof data.exp === "number" && data.exp < Date.now()) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(request: Request) {
+  const out: Record<string, string> = {};
+  const header = request.headers.get("cookie") ?? "";
+  for (const part of header.split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim();
+    const v = part.slice(i + 1).trim();
+    if (!k) continue;
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function isHttps(request: Request) {
+  const proto =
+    request.headers.get("x-forwarded-proto") ?? new URL(request.url).protocol.replace(":", "");
+  return proto === "https";
+}
+
+function cookie(name: string, value: string, maxAge: number, request: Request) {
+  const parts = [
+    `${name}=${encodeURIComponent(value)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${maxAge}`,
+  ];
+  if (isHttps(request)) parts.push("Secure");
+  return parts.join("; ");
+}
+
+type SessionPayload = { uid: string; provider: Provider; exp: number };
+
+export async function getSessionFromRequest(request: Request): Promise<SessionPayload | null> {
+  const token = parseCookies(request)[SESSION_COOKIE];
+  const data = await verifyPayload<SessionPayload>(token);
+  if (!data?.uid) return null;
+  return data;
+}
+
+export async function sessionCookieHeader(uid: string, provider: Provider, request: Request) {
+  const exp = Date.now() + SESSION_DAYS * 86400000;
+  const token = await signPayload({ uid, provider, exp });
+  return cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400, request);
+}
+
+export function clearSessionCookieHeader(request: Request) {
+  return cookie(SESSION_COOKIE, "", 0, request);
+}
+
+/** Loads the signed-in user from the Supabase user directory and rebuilds their linked identities. */
+export async function loadSessionUser(uid: string): Promise<SessionUser | null> {
+  const admin = service();
+  const { data, error } = await admin.auth.admin.getUserById(uid);
+  if (error || !data.user) return null;
+  const u = data.user;
+  const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+  const identities: SessionUser["identities"] = [];
+  const discordId = meta["discord_id"];
+  if (typeof discordId === "string" && discordId) {
+    const name = (meta["discord_name"] ?? meta["full_name"] ?? null) as string | null;
+    identities.push({
+      provider: "discord",
+      id: discordId,
+      identity_data: { preferred_username: name, full_name: name },
+    });
+  }
+  const robloxId = meta["roblox_id"];
+  if (typeof robloxId === "string" && robloxId) {
+    const name = (meta["roblox_username"] ?? meta["roblox_name"] ?? null) as string | null;
+    identities.push({
+      provider: "custom:roblox",
+      id: robloxId,
+      identity_data: { preferred_username: name, sub: robloxId, name },
+    });
+  }
+  return { id: u.id, email: u.email ?? null, user_metadata: meta, identities };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Provider config + URLs
+// ---------------------------------------------------------------------------------------------
+
+function discordConfig() {
+  return {
+    clientId: env("DISCORD_CLIENT_ID") ?? DISCORD_CLIENT_ID_DEFAULT,
+    clientSecret: env("DISCORD_CLIENT_SECRET"),
+  };
+}
+
+function robloxConfig() {
+  return {
+    clientId: env("ROBLOX_CLIENT_ID"),
+    clientSecret: env("ROBLOX_CLIENT_SECRET"),
+  };
+}
+
+function publicOrigin(request: Request) {
+  const override = env("MANTRA_PUBLIC_URL");
+  if (override) return override.replace(/\/+$/, "");
+  const url = new URL(request.url);
+  const host = request.headers.get("x-forwarded-host") ?? url.host;
+  const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+  return `${proto}://${host}`;
+}
+
+function callbackUrl(request: Request, provider: Provider) {
+  return `${publicOrigin(request)}/auth/${provider}/callback`;
+}
+
+function safeNext(next: string | null | undefined, fallback: string) {
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
+  return next;
+}
+
+function redirect(location: string, cookies: string[] = []) {
+  const headers = new Headers({ Location: location, "Cache-Control": "no-store" });
+  for (const c of cookies) headers.append("Set-Cookie", c);
+  return new Response(null, { status: 302, headers });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Provider API calls (server only)
+// ---------------------------------------------------------------------------------------------
+
+async function fetchDiscordProfile(request: Request, code: string): Promise<OAuthProfile> {
+  const { clientId, clientSecret } = discordConfig();
+  if (!clientSecret) throw new Error("Discord login is not set up yet.");
+  const body = new URLSearchParams({
+    client_id: clientId,
+    client_secret: clientSecret,
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: callbackUrl(request, "discord"),
+  });
+  const tokenRes = await fetch("https://discord.com/api/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body,
+  });
+  const token = (await tokenRes.json().catch(() => ({}))) as {
+    access_token?: string;
+    error_description?: string;
+    error?: string;
+  };
+  if (!tokenRes.ok || !token.access_token) {
+    throw new Error(token.error_description ?? "Discord did not accept the login. Try again.");
+  }
+  const userRes = await fetch("https://discord.com/api/users/@me", {
+    headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/json" },
+  });
+  const u = (await userRes.json().catch(() => ({}))) as {
+    id?: string;
+    username?: string;
+    global_name?: string | null;
+    email?: string | null;
+    avatar?: string | null;
+  };
+  if (!userRes.ok || !u.id) throw new Error("Discord account details could not be loaded.");
+  const username = u.username ?? "discord-user";
+  return {
+    provider: "discord",
+    providerId: u.id,
+    username,
+    displayName: u.global_name?.trim() || username,
+    email: u.email ?? null,
+    avatarUrl: u.avatar
+      ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128`
+      : null,
+  };
+}
+
+async function fetchRobloxProfile(request: Request, code: string): Promise<OAuthProfile> {
+  const { clientId, clientSecret } = robloxConfig();
+  if (!clientId || !clientSecret) throw new Error("Roblox login is not set up yet.");
+  const basic = btoa(`${clientId}:${clientSecret}`);
+  const body = new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: callbackUrl(request, "roblox"),
+    client_id: clientId,
+  });
+  const tokenRes = await fetch("https://apis.roblox.com/oauth/v1/token", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+      Authorization: `Basic ${basic}`,
+    },
+    body,
+  });
+  const token = (await tokenRes.json().catch(() => ({}))) as {
+    access_token?: string;
+    error_description?: string;
+    error?: string;
+  };
+  if (!tokenRes.ok || !token.access_token) {
+    throw new Error(token.error_description ?? "Roblox did not accept the login. Try again.");
+  }
+  const userRes = await fetch("https://apis.roblox.com/oauth/v1/userinfo", {
+    headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/json" },
+  });
+  const u = (await userRes.json().catch(() => ({}))) as {
+    sub?: string;
+    name?: string;
+    nickname?: string;
+    preferred_username?: string;
+    picture?: string | null;
+  };
+  if (!userRes.ok || !u.sub) throw new Error("Roblox account details could not be loaded.");
+  const username = u.preferred_username ?? u.name ?? "roblox-user";
+  return {
+    provider: "roblox",
+    providerId: String(u.sub),
+    username,
+    displayName: u.nickname?.trim() || username,
+    email: null,
+    avatarUrl: u.picture ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// User directory in Supabase (admin API only for rows; no Supabase sessions)
+// ---------------------------------------------------------------------------------------------
+
+function metadataFor(profile: OAuthProfile) {
+  return {
+    full_name: profile.displayName,
+    name: profile.username,
+    preferred_username: profile.username,
+    avatar_url: profile.avatarUrl,
+    provider: profile.provider,
+    provider_id: profile.providerId,
+    [`${profile.provider}_id`]: profile.providerId,
+    [`${profile.provider}_name`]: profile.username,
+    ...(profile.provider === "roblox" ? { roblox_username: profile.username } : {}),
+  };
+}
+
+type Admin = ReturnType<typeof service>;
+
+async function findUserByMetadata(admin: Admin, key: string, value: string) {
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error("Accounts could not be loaded. Try again.");
+    const users = data.users ?? [];
+    const hit = users.find((u) => {
+      const m = (u.user_metadata ?? {}) as Record<string, unknown>;
+      return m[key] === value;
+    });
+    if (hit) return hit;
+    if (users.length < 1000) break;
+  }
+  return null;
+}
+
+async function findUserByEmail(admin: Admin, email: string) {
+  const wanted = email.toLowerCase();
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) throw new Error("Accounts could not be loaded. Try again.");
+    const users = data.users ?? [];
+    const hit = users.find((u) => (u.email ?? "").toLowerCase() === wanted);
+    if (hit) return hit;
+    if (users.length < 1000) break;
+  }
+  return null;
+}
+
+async function updateProfileRow(admin: Admin, uid: string, profile: OAuthProfile) {
+  const patch: Record<string, unknown> = {
+    display_name: profile.displayName,
+    avatar_url: profile.avatarUrl,
+  };
+  if (profile.provider === "roblox") patch["roblox_username"] = profile.username;
+  const { data: existing } = await admin.from("profiles").select("id").eq("id", uid).maybeSingle();
+  if (existing) {
+    const { error } = await admin.from("profiles").update(patch).eq("id", uid);
+    if (error) console.error("[oauth] profile update failed:", error.message);
+  } else {
+    const { error } = await admin.from("profiles").insert({ id: uid, ...patch });
+    if (error) console.error("[oauth] profile insert failed:", error.message);
+  }
+}
+
+async function findOrCreateUser(profile: OAuthProfile) {
+  const admin = service();
+  const meta = metadataFor(profile);
+  let user = await findUserByMetadata(admin, `${profile.provider}_id`, profile.providerId);
+  if (!user && profile.email) user = await findUserByEmail(admin, profile.email);
+  if (user) {
+    const merged = { ...(user.user_metadata ?? {}), ...meta };
+    const { data, error } = await admin.auth.admin.updateUserById(user.id, {
+      user_metadata: merged,
+      ...(profile.email ? { email: profile.email, email_confirm: true } : {}),
+    });
+    if (error) throw new Error("Your account could not be updated. Try again.");
+    await updateProfileRow(admin, user.id, profile);
+    return data.user ?? user;
+  }
+  const email = profile.email ?? `${profile.provider}-${profile.providerId}@login.mantra.invalid`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: meta,
+  });
+  if (error || !data.user) {
+    const existing = await findUserByEmail(admin, email);
+    if (existing) {
+      const merged = { ...(existing.user_metadata ?? {}), ...meta };
+      await admin.auth.admin.updateUserById(existing.id, { user_metadata: merged });
+      await updateProfileRow(admin, existing.id, profile);
+      return existing;
+    }
+    throw new Error(error?.message ?? "Your account could not be created. Try again.");
+  }
+  await updateProfileRow(admin, data.user.id, profile);
+  return data.user;
+}
+
+async function linkProviderToUser(uid: string, profile: OAuthProfile) {
+  const admin = service();
+  const { data, error } = await admin.auth.admin.getUserById(uid);
+  if (error || !data.user) throw new Error("Please sign in again.");
+  const merged = { ...(data.user.user_metadata ?? {}), ...metadataFor(profile) };
+  const { error: upError } = await admin.auth.admin.updateUserById(uid, { user_metadata: merged });
+  if (upError) throw new Error("Your account could not be updated. Try again.");
+  await updateProfileRow(admin, uid, profile);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Route handlers
+// ---------------------------------------------------------------------------------------------
+
+async function startOAuth(request: Request, provider: Provider) {
+  const url = new URL(request.url);
+  const next = safeNext(url.searchParams.get("next"), "/dashboard");
+  const link = url.searchParams.get("link") === "1";
+  const fail = (message: string) => redirect(`/auth?error=${encodeURIComponent(message)}`);
+  const redirectUri = callbackUrl(request, provider);
+  const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
+  const session = await getSessionFromRequest(request);
+  let authorize: string;
+  if (provider === "discord") {
+    const { clientId } = discordConfig();
+    const params = new URLSearchParams({
+      client_id: clientId,
+      response_type: "code",
+      redirect_uri: redirectUri,
+      scope: "identify email",
+      state,
+      prompt: "consent",
+    });
+    authorize = `https://discord.com/oauth2/authorize?${params.toString()}`;
+  } else {
+    const { clientId, clientSecret } = robloxConfig();
+    if (!clientId || !clientSecret) {
+      return fail(
+        "Roblox login is not set up yet. Add ROBLOX_CLIENT_ID and ROBLOX_CLIENT_SECRET on the server.",
+      );
+    }
+    const nonce = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    const params = new URLSearchParams({
+      client_id: clientId,
+      response_type: "code",
+      redirect_uri: redirectUri,
+      scope: "openid profile",
+      state,
+      nonce,
+    });
+    authorize = `https://apis.roblox.com/oauth/v1/authorize?${params.toString()}`;
+  }
+  const stateToken = await signPayload({
+    state,
+    provider,
+    next,
+    link,
+    uid: session?.uid ?? null,
+    exp: Date.now() + 10 * 60000,
+  });
+  return redirect(authorize, [cookie(OAUTH_COOKIE, stateToken, 600, request)]);
+}
+
+async function finishOAuth(request: Request, provider: Provider) {
+  const url = new URL(request.url);
+  const cookies = parseCookies(request);
+  const stateData = await verifyPayload<{
+    state: string;
+    provider: Provider;
+    next: string;
+    link: boolean;
+    uid: string | null;
+  }>(cookies[OAUTH_COOKIE]);
+  const clearOAuth = cookie(OAUTH_COOKIE, "", 0, request);
+  const fail = (message: string) =>
+    redirect(`/auth?error=${encodeURIComponent(message)}`, [clearOAuth]);
+  const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error");
+  if (providerError) return fail(providerError);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  if (
+    !code ||
+    !state ||
+    !stateData ||
+    stateData.state !== state ||
+    stateData.provider !== provider
+  ) {
+    return fail("That sign-in link expired. Try again.");
+  }
+  let profile: OAuthProfile;
+  try {
+    profile =
+      provider === "discord"
+        ? await fetchDiscordProfile(request, code)
+        : await fetchRobloxProfile(request, code);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Sign-in failed. Try again.");
+  }
+  const session = await getSessionFromRequest(request);
+  const linkUid = stateData.link ? (session?.uid ?? stateData.uid) : null;
+  try {
+    if (linkUid) {
+      await linkProviderToUser(linkUid, profile);
+      const next = safeNext(stateData.next, "/verify");
+      return redirect(next, [
+        clearOAuth,
+        await sessionCookieHeader(linkUid, session?.provider ?? provider, request),
+      ]);
+    }
+    const user = await findOrCreateUser(profile);
+    const next = safeNext(stateData.next, "/dashboard");
+    return redirect(next, [clearOAuth, await sessionCookieHeader(user.id, provider, request)]);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : "Sign-in failed. Try again.");
+  }
+}
+
+/** Handles the first-party OAuth routes. Returns null for every other request. */
+export async function handleOAuthRequest(request: Request): Promise<Response | null> {
+  const path = new URL(request.url).pathname;
+  if (path === "/auth/discord" || path === "/auth/roblox") {
+    return startOAuth(request, path.endsWith("discord") ? "discord" : "roblox");
+  }
+  if (path === "/auth/discord/callback" || path === "/auth/roblox/callback") {
+    return finishOAuth(request, path.includes("discord") ? "discord" : "roblox");
+  }
+  if (path === "/auth/logout") {
+    return redirect("/", [clearSessionCookieHeader(request)]);
+  }
+  return null;
+}

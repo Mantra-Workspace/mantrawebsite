@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
+import { requireRole, workspaceRole } from "./access.server";
 import {
   fetchHeadshots,
   fetchRobloxGroup,
@@ -84,14 +85,19 @@ export const getWorkspace = createServerFn({ method: "GET" })
     if (error) fail(error, "This workspace could not be loaded.");
     if (!ws) throw new Error("Workspace not found, or you are not a member.");
     const workspace = ws as Workspace;
-    let role: MemberRole = workspace.owner_id === context.userId ? "owner" : "staff";
     const member = await context.supabase
       .from("workspace_members")
       .select("role")
       .eq("workspace_id", data.id)
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (!member.error && member.data) role = (member.data as { role: MemberRole }).role;
+    let role: MemberRole | null =
+      workspace.owner_id === context.userId
+        ? "owner"
+        : member.data
+          ? (member.data as { role: MemberRole }).role
+          : null;
+    if (!role) throw new Error("Workspace not found, or you are not a member.");
     return {
       ...workspace,
       discord_roles: workspace.discord_roles ?? [],
@@ -179,6 +185,7 @@ export const updateWorkspace = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id, patch: workspacePatch }))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, data.id, context.userId, "admin");
     const patch: Record<string, unknown> = { ...data.patch };
     if (data.patch.roblox_group_id) {
       const group = await fetchRobloxGroup(data.patch.roblox_group_id);
@@ -212,6 +219,22 @@ export const joinWorkspace = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ code: z.string().trim().min(4).max(32) }))
   .handler(async ({ context, data }) => {
+    if (context.session === "cookie") {
+      const code = data.code.toLowerCase().trim();
+      const { data: ws, error } = await context.supabase
+        .from("workspaces")
+        .select("id")
+        .eq("invite_code", code)
+        .maybeSingle();
+      if (error) fail(error, "That invite code did not work.");
+      if (!ws) throw new Error("That invite code did not work.");
+      const wsId = (ws as { id: string }).id;
+      const ins = await context.supabase
+        .from("workspace_members")
+        .insert({ workspace_id: wsId, user_id: context.userId, role: "staff" });
+      if (ins.error && ins.error.code !== "23505") fail(ins.error, "That invite code did not work.");
+      return { id: wsId };
+    }
     const { data: wsId, error } = await context.supabase.rpc("mantra_join_workspace", {
       p_code: data.code,
     });
@@ -223,6 +246,29 @@ export const rotateCode = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id, kind: z.enum(["invite", "game_key"]) }))
   .handler(async ({ context, data }) => {
+    if (context.session === "cookie") {
+      await requireRole(context.supabase, data.id, context.userId, "admin");
+      const hex = (bytes: Uint8Array) =>
+        [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (data.kind === "invite") {
+        const code = hex(crypto.getRandomValues(new Uint8Array(6))).slice(0, 8);
+        const { error } = await context.supabase
+          .from("workspaces")
+          .update({ invite_code: code })
+          .eq("id", data.id);
+        if (error) fail(error, "A new code could not be generated.");
+        return { code };
+      }
+      const key = "mk_" + hex(crypto.getRandomValues(new Uint8Array(24)));
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+      const hash = hex(new Uint8Array(digest));
+      const { error } = await context.supabase
+        .from("workspaces")
+        .update({ game_key_hash: hash })
+        .eq("id", data.id);
+      if (error) fail(error, "A new code could not be generated.");
+      return { code: key };
+    }
     const fn = data.kind === "invite" ? "mantra_rotate_invite" : "mantra_rotate_game_key";
     const { data: code, error } = await context.supabase.rpc(fn, { ws: data.id });
     if (error) fail(error, "A new code could not be generated.");
@@ -236,6 +282,7 @@ export const listMembers = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, data.id, context.userId, "staff");
     const { data: rows, error } = await context.supabase
       .from("workspace_members")
       .select("workspace_id, user_id, role, created_at")
@@ -268,14 +315,20 @@ export const setMemberRole = createServerFn({ method: "POST" })
     z.object({ id, userId: id, role: z.enum(["admin", "manager", "staff"]).nullable() }),
   )
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, data.id, context.userId, "admin");
     const q = context.supabase.from("workspace_members");
     const { error } =
       data.role === null
-        ? await q.delete().eq("workspace_id", data.id).eq("user_id", data.userId)
+        ? await q
+            .delete()
+            .eq("workspace_id", data.id)
+            .eq("user_id", data.userId)
+            .neq("role", "owner")
         : await q
             .update({ role: data.role })
             .eq("workspace_id", data.id)
-            .eq("user_id", data.userId);
+            .eq("user_id", data.userId)
+            .neq("role", "owner");
     if (error) fail(error, "The member could not be updated.");
     return { ok: true };
   });
@@ -318,6 +371,7 @@ export const syncRoster = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, data.id, context.userId, "manager");
     const { data: ws, error } = await context.supabase
       .from("workspaces")
       .select("roblox_group_id, min_staff_rank")
@@ -373,6 +427,7 @@ export const activitySummary = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id, days: z.number().int().min(1).max(90) }))
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, data.id, context.userId, "staff");
     const since = new Date(Date.now() - data.days * 86400000);
     const [logsRes, msgRes, wsRes] = await Promise.all([
       context.supabase
@@ -591,6 +646,7 @@ export const listRecords = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, data.workspaceId, context.userId, "staff");
     const o = orderBy[data.table];
     const { data: rows, error } = await context.supabase
       .from(data.table)
@@ -613,6 +669,23 @@ export const saveRecord = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    const writeRole: Record<RecordTable, "staff" | "manager" | "admin"> = {
+      staff_members: "manager",
+      sessions: "manager",
+      staff_actions: "manager",
+      documents: "manager",
+      role_binds: "admin",
+      bot_jobs: "manager",
+      mod_cases: "manager",
+      notices: "manager",
+      wall_posts: "manager",
+    };
+    const creating = !data.recordId;
+    if (creating && (data.table === "notices" || data.table === "wall_posts")) {
+      await requireRole(context.supabase, data.workspaceId, context.userId, "staff");
+    } else {
+      await requireRole(context.supabase, data.workspaceId, context.userId, writeRole[data.table]);
+    }
     const schema = recordSchemas[data.table];
     const parsed = data.recordId
       ? schema.partial().safeParse(data.values)
@@ -624,6 +697,16 @@ export const saveRecord = createServerFn({ method: "POST" })
     if (data.table === "notices" && !data.recordId) values["status"] = "pending";
     if (data.table === "wall_posts" && !data.recordId) values["author_id"] = context.userId;
     if (data.table === "documents") values["updated_at"] = new Date().toISOString();
+    if (data.table === "documents") values["updated_by"] = context.userId;
+    if (
+      !data.recordId &&
+      (data.table === "sessions" ||
+        data.table === "notices" ||
+        data.table === "staff_actions" ||
+        data.table === "bot_jobs")
+    ) {
+      values["created_by"] = context.userId;
+    }
     const q = context.supabase.from(data.table);
     const { data: row, error } = data.recordId
       ? await q
@@ -644,6 +727,34 @@ export const deleteRecord = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ table: tableName, workspaceId: id, recordId: id }))
   .handler(async ({ context, data }) => {
+    const role = await workspaceRole(context.supabase, data.workspaceId, context.userId);
+    if (!role) throw new Error("Workspace not found, or you are not a member.");
+    const isManager = role === "owner" || role === "admin" || role === "manager";
+    if (data.table === "notices" || data.table === "wall_posts") {
+      if (!isManager) {
+        const column = data.table === "notices" ? "created_by" : "author_id";
+        const { data: row } = await context.supabase
+          .from(data.table)
+          .select(column)
+          .eq("id", data.recordId)
+          .eq("workspace_id", data.workspaceId)
+          .maybeSingle();
+        if (!row || (row as Record<string, string | null>)[column] !== context.userId) {
+          throw new Error("You don't have permission to do that.");
+        }
+      }
+    } else {
+      const min: Record<string, "staff" | "manager" | "admin"> = {
+        staff_members: "manager",
+        sessions: "manager",
+        staff_actions: "manager",
+        documents: "manager",
+        role_binds: "admin",
+        bot_jobs: "manager",
+        mod_cases: "manager",
+      };
+      await requireRole(context.supabase, data.workspaceId, context.userId, min[data.table] ?? "manager");
+    }
     const { error } = await context.supabase
       .from(data.table)
       .delete()
@@ -685,6 +796,29 @@ export const getMyVerification = createServerFn({ method: "GET" })
 export const verifySelf = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
+    if (context.session === "cookie") {
+      const m = (context.user.user_metadata ?? {}) as Record<string, string | undefined>;
+      const discordId = m["discord_id"];
+      const robloxId = m["roblox_id"];
+      if (!discordId || !robloxId) {
+        throw new Error("Link both your Discord and Roblox accounts first.");
+      }
+      const row = {
+        discord_id: discordId,
+        roblox_user_id: Number(robloxId),
+        roblox_username: m["roblox_username"] ?? m["roblox_name"] ?? "Unknown",
+        user_id: context.userId,
+        method: "oauth",
+        verified_at: new Date().toISOString(),
+      };
+      const { data, error } = await context.supabase
+        .from("verified_accounts")
+        .upsert(row, { onConflict: "discord_id" })
+        .select()
+        .single();
+      if (error) fail(error, "Verification failed.");
+      return data as { roblox_username: string; roblox_user_id: number };
+    }
     const { data, error } = await context.supabase.rpc("mantra_verify_self");
     if (error) fail(error, "Verification failed.");
     return data as { roblox_username: string; roblox_user_id: number };
