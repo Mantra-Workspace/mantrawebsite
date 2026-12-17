@@ -1,39 +1,30 @@
 import { supabase } from "@/integrations/supabase/client";
+import { logoutSession } from "./session.functions";
 
 export type Provider = "discord" | "roblox";
 
-const providerId = (p: Provider) => (p === "roblox" ? "custom:roblox" : "discord");
-const scopes = (p: Provider) => (p === "roblox" ? "openid profile" : "identify email guilds");
-
-/** Starts an OAuth sign-in and returns to `next` afterwards. */
+/** Starts a first-party OAuth sign-in (handled by our own server routes). */
 export async function signInWith(p: Provider, next = "/dashboard") {
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: providerId(p) as "discord",
-    options: {
-      redirectTo: `${window.location.origin}${next}`,
-      skipBrowserRedirect: true,
-      scopes: scopes(p),
-    },
-  });
-  if (error || !data.url)
-    throw new Error(`${p === "roblox" ? "Roblox" : "Discord"} sign-in is not enabled yet.`);
-  window.location.assign(data.url);
+  const params = new URLSearchParams({ next });
+  window.location.assign(`/auth/${p}?${params.toString()}`);
 }
 
-/** Links a second provider to the signed-in account (needs manual linking enabled in Supabase). */
+/** Links a second provider to the signed-in account (used by /verify). */
 export async function linkProvider(p: Provider, next = "/verify") {
-  const { data, error } = await supabase.auth.linkIdentity({
-    provider: providerId(p) as "discord",
-    options: {
-      redirectTo: `${window.location.origin}${next}`,
-      skipBrowserRedirect: true,
-      scopes: scopes(p),
-    },
-  });
-  if (error || !data.url) throw new Error(error?.message ?? "Account linking is not enabled yet.");
-  window.location.assign(data.url);
+  const params = new URLSearchParams({ next, link: "1" });
+  window.location.assign(`/auth/${p}?${params.toString()}`);
 }
 
 export async function signOut() {
-  await supabase.auth.signOut();
+  try {
+    await logoutSession();
+  } catch {
+    /* cookie may already be gone */
+  }
+  try {
+    await supabase.auth.signOut();
+  } catch {
+    /* no Supabase session */
+  }
+  window.location.assign("/");
 }

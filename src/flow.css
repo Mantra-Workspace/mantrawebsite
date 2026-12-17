@@ -1,0 +1,474 @@
+/* =====================================================================
+   Hero flow diagram (FlowAnimation). Imported after site.css.
+   Bare logos and text on the page (no cards): the three founder logos
+   merge into the Mantra mark at the centre on every page load, then the
+   connector lines draw and blue data dots travel along them.
+   ===================================================================== */
+
+.hf {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1000 / 360;
+  color: var(--m-text);
+}
+
+.hf-phase-pending {
+  visibility: hidden;
+}
+
+.hf-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 0;
+}
+
+.hf-arrow {
+  fill: rgba(0, 0, 0, 0.4);
+}
+
+.hf-line {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.16);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  animation: hf-draw 1150ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+@keyframes hf-draw {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 100;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Data dots: travel takes 30% of the 3200ms cycle (960ms), then they rest
+   hidden until the next cycle. Every dot shares the same timing. */
+.hf-dot {
+  fill: none;
+  stroke: var(--m-accent);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.01 99.99;
+  stroke-dashoffset: 0;
+  opacity: 0;
+  animation: hf-dot 3200ms linear infinite;
+}
+
+@keyframes hf-dot {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  30% {
+    stroke-dashoffset: -100;
+    opacity: 1;
+  }
+  35% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+.hf-node {
+  position: absolute;
+  z-index: 2;
+  opacity: 0;
+  animation: hf-node-in 620ms var(--mk-ease) both;
+}
+
+@keyframes hf-node-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Sources: bare Roblox and Discord logos with a label under each */
+
+/* The box is centred on the line start; the 14px nudge puts the icon centre
+   (not the icon + label group) exactly on the line at every width. */
+.hf-source {
+  translate: -50% calc(-50% + 14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.hf-source svg {
+  flex: none;
+}
+
+.hf-source span {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--m-muted);
+  white-space: nowrap;
+}
+
+.hf-discord svg {
+  color: var(--m-blurple, #5865f2);
+}
+
+/* Mantra mark: grows from the exact centre (50% / 50%) */
+
+.hf-core {
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  animation-delay: calc(var(--hf-t, 0ms) + 120ms);
+}
+
+.hf-core svg {
+  display: block;
+}
+
+.hf-core strong {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.hf-core.is-merging {
+  animation: hf-core-in 900ms cubic-bezier(0.22, 0.8, 0.3, 1) 2550ms both;
+}
+
+@keyframes hf-core-in {
+  from {
+    opacity: 0;
+    scale: 0.35;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Merge stage: three founder logos glide into the centre point */
+
+.hf-merge {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.hf-founder {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  background: #0a0a0a;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.hf-founder-1 {
+  width: 44px;
+  height: 62px;
+  --hf-far: -260px;
+  --hf-hold: -160px;
+  --hf-near: -44px;
+  --hf-rot: -10deg;
+  --hf-rot-end: -16deg;
+  animation: hf-merge-x 3000ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+.hf-founder-2 {
+  z-index: 2;
+  width: 66px;
+  height: 45px;
+  animation: hf-merge-m 3000ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+.hf-founder-3 {
+  width: 44px;
+  height: 58px;
+  --hf-far: 260px;
+  --hf-hold: 160px;
+  --hf-near: 44px;
+  --hf-rot: 10deg;
+  --hf-rot-end: 16deg;
+  animation: hf-merge-x 3000ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+@keyframes hf-merge-x {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--hf-far)) rotate(0deg) scale(0.85);
+  }
+  12% {
+    opacity: 1;
+    transform: translateX(calc(var(--hf-far) * 0.62)) rotate(0deg) scale(0.93);
+  }
+  26% {
+    opacity: 1;
+    transform: translateX(var(--hf-hold)) rotate(0deg) scale(1);
+  }
+  44% {
+    opacity: 1;
+    transform: translateX(var(--hf-hold)) rotate(0deg) scale(1);
+  }
+  64% {
+    opacity: 1;
+    transform: translateX(calc(var(--hf-hold) * 0.6)) rotate(calc(var(--hf-rot) * 0.4))
+      scale(0.86);
+  }
+  78% {
+    opacity: 1;
+    transform: translateX(var(--hf-near)) rotate(var(--hf-rot)) scale(0.62);
+  }
+  92% {
+    opacity: 0.55;
+    transform: translateX(calc(var(--hf-near) * 0.2)) rotate(calc(var(--hf-rot-end) * 0.8))
+      scale(0.42);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0) rotate(var(--hf-rot-end)) scale(0.28);
+  }
+}
+
+@keyframes hf-merge-m {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(6px) scale(0.93);
+  }
+  26% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  44% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  64% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(0.88);
+  }
+  78% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(0.72);
+  }
+  92% {
+    opacity: 0.55;
+    transform: translateY(0) rotate(0deg) scale(0.46);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(0) rotate(0deg) scale(0.28);
+  }
+}
+
+.hf-burst {
+  position: absolute;
+  left: -130px;
+  top: -130px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(0, 153, 255, 0.24),
+    rgba(0, 153, 255, 0.08) 55%,
+    transparent 70%
+  );
+  opacity: 0;
+  animation: hf-burst 1200ms cubic-bezier(0.25, 0.6, 0.3, 1) 2500ms both;
+}
+
+@keyframes hf-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  28% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+/* Outputs: bare icon + label, no cards */
+
+.hf-out {
+  translate: 0 -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.hf-out > svg {
+  flex: none;
+}
+
+.hf-out-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.hf-out-text strong {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.hf-out-text small {
+  font-size: 12px;
+  color: var(--m-dim);
+  white-space: nowrap;
+}
+
+.hf-compact .hf-out small,
+.hf-compact .hf-source span {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .hf-out {
+    gap: 10px;
+  }
+
+  .hf-out-text strong {
+    font-size: 13px;
+  }
+
+  .hf-out-text small {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .hf-source {
+    gap: 0;
+    translate: -50% -50%;
+  }
+
+  .hf-source span {
+    display: none;
+  }
+
+  .hf-source svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hf-core svg {
+    width: 64px;
+    height: 64px;
+  }
+
+  .hf-core strong {
+    top: calc(100% + 6px);
+    font-size: 12px;
+  }
+
+  .hf-founder-1 {
+    width: 29px;
+    height: 41px;
+    --hf-far: -132px;
+    --hf-hold: -86px;
+    --hf-near: -26px;
+  }
+
+  .hf-founder-2 {
+    width: 44px;
+    height: 30px;
+  }
+
+  .hf-founder-3 {
+    width: 29px;
+    height: 38px;
+    --hf-far: 132px;
+    --hf-hold: 86px;
+    --hf-near: 26px;
+  }
+
+  .hf-burst {
+    left: -90px;
+    top: -90px;
+    width: 180px;
+    height: 180px;
+  }
+
+  .hf-out {
+    left: auto !important;
+    right: 2px;
+    translate: 0 -50%;
+    gap: 8px;
+  }
+
+  .hf-out > svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .hf-out-text strong {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hf-line {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  .hf-node,
+  .hf-core {
+    animation: none;
+    opacity: 1;
+  }
+
+  .hf-dot {
+    display: none;
+  }
+}

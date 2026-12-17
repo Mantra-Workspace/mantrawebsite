@@ -89,7 +89,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Mantra" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { title: "Mantra | Discord and Roblox, in one workspace" },
+      { title: "Mantra" },
       {
         name: "description",
         content:
