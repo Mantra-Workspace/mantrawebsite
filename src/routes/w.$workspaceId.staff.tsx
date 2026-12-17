@@ -1,0 +1,251 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useMemo, useState } from "react";
+import { RefreshCw, Search, UsersRound } from "lucide-react";
+import { toast } from "sonner";
+import {
+  Avatar,
+  Empty,
+  ErrorNote,
+  Field,
+  formatMinutes,
+  Modal,
+  PageHeader,
+  Spinner,
+  timeAgo,
+} from "@/components/mantra/ui";
+import { activitySummary, robloxHeadshots, syncRoster } from "@/lib/mantra/api.functions";
+import { can, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
+import type { StaffMember } from "@/lib/mantra/types";
+
+export const Route = createFileRoute("/w/$workspaceId/staff")({ component: StaffPage });
+
+const statuses = ["active", "loa", "suspended", "inactive"] as const;
+
+function StaffPage() {
+  const { workspaceId } = Route.useParams();
+  const ws = useWorkspace(workspaceId).data;
+  const staff = useRecords<StaffMember>("staff_members", workspaceId);
+  const save = useSaveRecord("staff_members", workspaceId, "Staff member updated.");
+  const client = useQueryClient();
+  const sync = useServerFn(syncRoster);
+  const loadActivity = useServerFn(activitySummary);
+  const loadHeads = useServerFn(robloxHeadshots);
+  const [q, setQ] = useState("");
+  const [rank, setRank] = useState("all");
+  const [showInactive, setShowInactive] = useState(false);
+  const [editing, setEditing] = useState<StaffMember | null>(null);
+
+  const activity = useQuery({
+    queryKey: ["activity", workspaceId, 7],
+    queryFn: () => loadActivity({ data: { id: workspaceId, days: 7 } }),
+  });
+  const ids = (staff.data ?? []).slice(0, 300).map((s) => Number(s.roblox_user_id));
+  const heads = useQuery({
+    queryKey: ["heads", ids.join(",")],
+    queryFn: () => loadHeads({ data: { userIds: ids } }),
+    enabled: ids.length > 0,
+    staleTime: 3600000,
+  });
+
+  const runSync = useMutation({
+    mutationFn: () => sync({ data: { id: workspaceId } }),
+    onSuccess: (r) => {
+      toast.success(`Synced ${r.synced} staff across ${r.roles} ranks.`);
+      client.invalidateQueries({ queryKey: ["records", "staff_members", workspaceId] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const minutes = useMemo(
+    () => new Map((activity.data?.people ?? []).map((p) => [Number(p.roblox_user_id), p.minutes])),
+    [activity.data],
+  );
+  const ranks = [...new Set((staff.data ?? []).map((s) => s.rank_name))];
+  const quota = ws?.activity_quota_minutes ?? 0;
+  const rows = (staff.data ?? []).filter(
+    (s) =>
+      (showInactive || s.status !== "inactive") &&
+      (rank === "all" || s.rank_name === rank) &&
+      `${s.roblox_username} ${s.display_name ?? ""}`.toLowerCase().includes(q.toLowerCase()),
+  );
+  const manager = can(ws?.my_role, "manager");
+
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="Staff"
+        title="Your team"
+        text={`Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group. Weekly quota: ${formatMinutes(quota)}.`}
+        actions={
+          manager && (
+            <button
+              className="btn btn-light"
+              onClick={() => runSync.mutate()}
+              disabled={runSync.isPending}
+            >
+              <RefreshCw size={15} className={runSync.isPending ? "spin" : ""} />{" "}
+              {runSync.isPending ? "Syncing…" : "Sync from Roblox"}
+            </button>
+          )
+        }
+      />
+
+      <div className="toolbar">
+        <label className="search">
+          <Search size={15} />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search staff…"
+            aria-label="Search staff"
+          />
+        </label>
+        <select value={rank} onChange={(e) => setRank(e.target.value)} aria-label="Filter by rank">
+          <option value="all">All ranks</option>
+          {ranks.map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </select>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={showInactive}
+            onChange={(e) => setShowInactive(e.target.checked)}
+          />{" "}
+          Show inactive
+        </label>
+      </div>
+
+      {staff.error ? (
+        <ErrorNote error={staff.error} />
+      ) : staff.isPending ? (
+        <Spinner />
+      ) : !staff.data?.length ? (
+        <Empty
+          icon={<UsersRound size={22} />}
+          title="No staff yet"
+          text="Sync your Roblox group to pull in everyone with a staff rank."
+          action={
+            manager && (
+              <button className="btn btn-light btn-sm" onClick={() => runSync.mutate()}>
+                Sync now
+              </button>
+            )
+          }
+        />
+      ) : (
+        <div className="table-wrap card">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Rank</th>
+                <th>This week</th>
+                <th>Status</th>
+                <th>Synced</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((s) => {
+                const m = minutes.get(Number(s.roblox_user_id)) ?? 0;
+                const pct = quota ? Math.min(100, (m / quota) * 100) : 100;
+                return (
+                  <tr
+                    key={s.id}
+                    onClick={() => manager && setEditing(s)}
+                    className={manager ? "clickable" : ""}
+                  >
+                    <td>
+                      <div className="person">
+                        <Avatar
+                          name={s.roblox_username}
+                          src={heads.data?.[Number(s.roblox_user_id)] ?? null}
+                        />
+                        <span>
+                          <strong>{s.display_name ?? s.roblox_username}</strong>
+                          <small>@{s.roblox_username}</small>
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="rank-pill">
+                        <b>{s.rank_number}</b> {s.rank_name}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="quota">
+                        <span>{formatMinutes(m)}</span>
+                        <span className={`quota-bar ${pct >= 100 ? "is-met" : ""}`}>
+                          <i style={{ width: `${pct}%` }} />
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`chip chip-${s.status}`}>
+                        {s.status === "loa" ? "LOA" : s.status}
+                      </span>
+                    </td>
+                    <td className="muted">{timeAgo(s.synced_at)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!rows.length && <p className="muted pad">No one matches those filters.</p>}
+        </div>
+      )}
+
+      <Modal
+        open={!!editing}
+        onClose={() => setEditing(null)}
+        title={editing?.roblox_username ?? ""}
+        description={editing ? `${editing.rank_name} · Roblox ID ${editing.roblox_user_id}` : ""}
+      >
+        {editing && (
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              save.mutate(
+                {
+                  recordId: editing.id,
+                  values: { status: f.get("status"), notes: String(f.get("notes") ?? "") || null },
+                },
+                { onSuccess: () => setEditing(null) },
+              );
+            }}
+          >
+            <Field label="Status">
+              <select name="status" defaultValue={editing.status}>
+                {statuses.map((s) => (
+                  <option key={s} value={s}>
+                    {s === "loa" ? "On leave (LOA)" : s}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Private notes">
+              <textarea name="notes" defaultValue={editing.notes ?? ""} rows={4} maxLength={1000} />
+            </Field>
+            <div className="form-actions">
+              <a
+                className="btn btn-ghost"
+                href={`https://www.roblox.com/users/${editing.roblox_user_id}/profile`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Roblox profile
+              </a>
+              <button className="btn btn-light" disabled={save.isPending}>
+                Save
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+}

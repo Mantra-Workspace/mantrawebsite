@@ -1,0 +1,374 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Avatar, ErrorNote, Field, PageHeader } from "@/components/mantra/ui";
+import { useMantraAuth } from "@/components/mantra/auth-context";
+import {
+  deleteWorkspace,
+  listMembers,
+  rotateCode,
+  setMemberRole,
+} from "@/lib/mantra/api.functions";
+import { can, useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
+import type { WorkspaceSummary } from "@/lib/mantra/types";
+
+export const Route = createFileRoute("/w/$workspaceId/settings")({ component: SettingsPage });
+
+function SettingsPage() {
+  const { workspaceId } = Route.useParams();
+  const ws = useWorkspace(workspaceId).data;
+  if (!ws) return null;
+  const admin = can(ws.my_role, "admin");
+  return (
+    <div className="page">
+      <PageHeader eyebrow="Settings" title="Workspace settings" />
+      {!admin && (
+        <div className="note note-info">
+          <strong>View only</strong>
+          <span>Only admins can change settings.</span>
+        </div>
+      )}
+      <fieldset disabled={!admin} className="bare">
+        <General ws={ws} />
+        <Team ws={ws} />
+        <GameTracking ws={ws} />
+        <PlanCard ws={ws} />
+        {ws.my_role === "owner" && <Danger ws={ws} />}
+      </fieldset>
+    </div>
+  );
+}
+
+function General({ ws }: { ws: WorkspaceSummary }) {
+  const update = useUpdateWorkspace(ws.id);
+  return (
+    <section className="card section-card">
+      <div className="card-head">
+        <div>
+          <h2>General</h2>
+          <p>Your workspace and its Roblox group.</p>
+        </div>
+      </div>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          const groupId = String(f.get("roblox_group_id"));
+          update.mutate({
+            name: String(f.get("name")),
+            description: String(f.get("description") || "") || null,
+            min_staff_rank: Number(f.get("min_staff_rank")),
+            activity_quota_minutes: Math.round(Number(f.get("quota_hours")) * 60),
+            ...(groupId !== ws.roblox_group_id ? { roblox_group_id: groupId } : {}),
+          });
+        }}
+      >
+        <div className="form-row">
+          <Field label="Name">
+            <input name="name" defaultValue={ws.name} required minLength={2} maxLength={60} />
+          </Field>
+          <Field label="Roblox group ID" hint={ws.roblox_group_name ?? undefined}>
+            <input
+              name="roblox_group_id"
+              defaultValue={ws.roblox_group_id ?? ""}
+              inputMode="numeric"
+              pattern="\d+"
+              required
+            />
+          </Field>
+        </div>
+        <Field label="Description">
+          <input name="description" defaultValue={ws.description ?? ""} maxLength={200} />
+        </Field>
+        <div className="form-row">
+          <Field
+            label="Lowest staff rank"
+            hint="Group ranks at or above this number count as staff (1–254)."
+          >
+            <input
+              name="min_staff_rank"
+              type="number"
+              min={1}
+              max={254}
+              defaultValue={ws.min_staff_rank}
+              required
+            />
+          </Field>
+          <Field label="Weekly activity quota (hours)">
+            <input
+              name="quota_hours"
+              type="number"
+              min={0}
+              max={168}
+              step={0.5}
+              defaultValue={ws.activity_quota_minutes / 60}
+              required
+            />
+          </Field>
+        </div>
+        {update.error && <ErrorNote error={update.error} />}
+        <div className="form-actions">
+          <button className="btn btn-light" disabled={update.isPending}>
+            Save changes
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function CopyField({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="code-copy"
+      aria-label={`Copy ${label}`}
+      onClick={async () => {
+        await navigator.clipboard.writeText(value);
+        setDone(true);
+        setTimeout(() => setDone(false), 1500);
+      }}
+    >
+      <code>{value}</code> {done ? <Check size={14} /> : <Copy size={14} />}
+    </button>
+  );
+}
+
+function Team({ ws }: { ws: WorkspaceSummary }) {
+  const { user } = useMantraAuth();
+  const load = useServerFn(listMembers);
+  const setRole = useServerFn(setMemberRole);
+  const rotate = useServerFn(rotateCode);
+  const client = useQueryClient();
+  const members = useQuery({
+    queryKey: ["members", ws.id],
+    queryFn: () => load({ data: { id: ws.id } }),
+  });
+  const change = useMutation({
+    mutationFn: (v: { userId: string; role: "admin" | "manager" | "staff" | null }) =>
+      setRole({ data: { id: ws.id, ...v } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["members", ws.id] }),
+    onError: (e) => toast.error(e.message),
+  });
+  const newInvite = useMutation({
+    mutationFn: () => rotate({ data: { id: ws.id, kind: "invite" } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["workspace", ws.id] }),
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <section className="card section-card">
+      <div className="card-head">
+        <div>
+          <h2>Team access</h2>
+          <p>People who can open this dashboard. Share the invite code to add someone as staff.</p>
+        </div>
+      </div>
+      <div className="invite-row">
+        <span className="muted">Invite code</span>
+        {ws.invite_code ? (
+          <CopyField value={ws.invite_code} label="invite code" />
+        ) : (
+          <span className="muted">None</span>
+        )}
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => newInvite.mutate()}
+          disabled={newInvite.isPending}
+        >
+          <RefreshCw size={13} /> New code
+        </button>
+      </div>
+      {members.error ? (
+        <ErrorNote error={members.error} />
+      ) : (
+        <div className="list">
+          {members.data?.map((m) => (
+            <div key={m.user_id} className="list-row">
+              <Avatar name={m.display_name ?? "?"} src={m.avatar_url} />
+              <div className="list-grow">
+                <strong>
+                  {m.display_name ?? "Unnamed member"}
+                  {m.user_id === user?.id ? " (you)" : ""}
+                </strong>
+              </div>
+              {m.role === "owner" || m.user_id === user?.id ? (
+                <span className="chip">{m.role}</span>
+              ) : (
+                <>
+                  <select
+                    aria-label="Role"
+                    value={m.role}
+                    onChange={(e) =>
+                      change.mutate({ userId: m.user_id, role: e.target.value as "admin" })
+                    }
+                  >
+                    <option value="admin">admin</option>
+                    <option value="manager">manager</option>
+                    <option value="staff">staff</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="Remove"
+                    onClick={() =>
+                      confirm("Remove this member?") &&
+                      change.mutate({ userId: m.user_id, role: null })
+                    }
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="field-hint">
+        Admins configure everything. Managers run sessions, notices, staff records and documents.
+        Staff can view, post on the wall and request notices.
+      </p>
+    </section>
+  );
+}
+
+function GameTracking({ ws }: { ws: WorkspaceSummary }) {
+  const rotate = useServerFn(rotateCode);
+  const client = useQueryClient();
+  const [key, setKey] = useState<string | null>(null);
+  const gen = useMutation({
+    mutationFn: () => rotate({ data: { id: ws.id, kind: "game_key" } }),
+    onSuccess: ({ code }) => {
+      setKey(code);
+      client.invalidateQueries({ queryKey: ["workspace", ws.id] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const url = import.meta.env["VITE_SUPABASE_URL"] as string;
+  const anon = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string;
+  const config = `local CONFIG = {
+\tGAME_KEY = "${key ?? "paste-your-game-key-here"}",
+\tAPI_URL = "${url}/rest/v1/rpc/mantra_log_activity",
+\tAPI_KEY = "${anon}",
+\tGROUP_ID = ${ws.roblox_group_id ?? 0},
+\tMIN_RANK = ${ws.min_staff_rank},
+}`;
+  return (
+    <section className="card section-card" id="game">
+      <div className="card-head">
+        <div>
+          <h2>Activity tracking</h2>
+          <p>Logs how long staff spend in your Roblox game.</p>
+        </div>
+        <span className={`chip ${ws.game_key_hash ? "chip-active" : "chip-pending"}`}>
+          {ws.game_key_hash ? "Key set" : "No key"}
+        </span>
+      </div>
+      <ol className="connect-steps">
+        <li>
+          <span className="step-dot">1</span>
+          <div>
+            <strong>Generate a game key</strong>
+            <p>It's shown once. Generating a new one stops the old key working.</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-light btn-sm"
+            onClick={() =>
+              (!ws.game_key_hash || confirm("Replace the current key?")) && gen.mutate()
+            }
+            disabled={gen.isPending}
+          >
+            <KeyRound size={14} /> {ws.game_key_hash ? "Regenerate" : "Generate"}
+          </button>
+        </li>
+        <li>
+          <span className="step-dot">2</span>
+          <div>
+            <strong>Add the script to your game</strong>
+            <p>
+              Copy <code>roblox/MantraActivity.server.lua</code> into ServerScriptService, replace
+              its CONFIG block with this one, and turn on <em>Allow HTTP Requests</em> in Game
+              Settings → Security.
+            </p>
+          </div>
+        </li>
+      </ol>
+      {key && (
+        <div className="note note-warn">
+          <strong>Copy your key now</strong>
+          <span>It won't be shown again.</span>
+        </div>
+      )}
+      <div className="code-block">
+        <pre>{config}</pre>
+        <CopyField value={config} label="config" />
+      </div>
+    </section>
+  );
+}
+
+function PlanCard({ ws }: { ws: WorkspaceSummary }) {
+  return (
+    <section className="card section-card plan-card">
+      <div className="card-head">
+        <div>
+          <h2>Plan</h2>
+          <p>
+            You're on <strong className="cap">{ws.plan ?? "free"}</strong>.
+          </p>
+        </div>
+        <span className="chip chip-plan">{ws.plan ?? "free"}</span>
+      </div>
+      <div className="plan-row">
+        {["Pro", "Ultra"].map((p) => (
+          <div key={p} className="plan-tile">
+            <strong>{p}</strong>
+            <span className="muted">Coming soon</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Danger({ ws }: { ws: WorkspaceSummary }) {
+  const remove = useServerFn(deleteWorkspace);
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const run = useMutation({
+    mutationFn: () => remove({ data: { id: ws.id } }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["workspaces"] });
+      toast.success("Workspace deleted.");
+      navigate({ to: "/dashboard" });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <section className="card section-card danger">
+      <div className="card-head">
+        <div>
+          <h2>Delete workspace</h2>
+          <p>
+            Permanently deletes all staff, activity, sessions and settings. Roles and channels the
+            bot created in Discord are kept.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-danger btn-sm"
+          disabled={run.isPending}
+          onClick={() => prompt(`Type "${ws.name}" to confirm`) === ws.name && run.mutate()}
+        >
+          <Trash2 size={14} /> Delete
+        </button>
+      </div>
+    </section>
+  );
+}

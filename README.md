@@ -1,8 +1,6 @@
-# Block And Bond Hub
 
-Can you help me build a roblox workspace management system login with roblox and dsicord and it uses the project called Mantra like you can add a server and link it with a roblox group and configure it using the bot theres a custom discord bot that can help you build your discord its like bloxlink the dicord bot and its like hyra series hr and firefli and those type of stuff use these for refrences for style and animations use https://freshwayroblox.com https://freshwayroblox.com https://milo.is-a.dev and for the features and for the features and stuff https://series.hr https://hyra.io https://staff.bloxco.net/login and thats all the project is called mantra
 
-This project was built with [Lovable](https://lovable.dev).
+## This project was built with [Lovable](https://lovable.dev).
 
 **Live app**: https://block-and-bond-hub.lovable.app
 

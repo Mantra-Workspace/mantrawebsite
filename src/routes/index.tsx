@@ -1,22 +1,397 @@
-import { createFileRoute, Link, useHydrated } from '@tanstack/react-router';
-import { ArrowUpRight, Plus, UsersRound, Layers3, CalendarDays, TrendingUp, ArrowRight, Bot, Check, ChevronRight, Clock3, Activity, Sparkles, Zap } from 'lucide-react';
-import { Shell } from '@/components/mantra/shell';
-import { WorkspaceCards } from '@/components/mantra/workspace-cards';
-import { useMantraAuth } from '@/components/mantra/auth-context';
-import { CreateWorkspaceDialog } from '@/components/mantra/create-workspace';
-import { useState } from 'react';
-export const Route = createFileRoute('/')({ head: () => ({ meta: [{ title: 'Overview | Mantra' }, { name: 'description', content: 'Your Roblox communities, staff, sessions, and Discord tools in one connected workspace.' }, { property: 'og:title', content: 'Mantra — Your community, connected' }, { property: 'og:description', content: 'A calmer way to manage your Roblox community.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Overview });
-const stats = [ { name: 'Your workspaces', value: '2', note: 'Connected & running', icon: Layers3, change: '+1 this month', spark: '2,25 13,25 13,20 26,20 26,13 38,13 38,17 51,17 51,8 65,8 65,2 80,2' }, { name: 'Community members', value: '2,090', note: 'Across your workspaces', icon: UsersRound, change: '+12.8%', spark: '2,27 12,25 22,28 32,18 42,19 53,10 63,14 73,5 84,2' }, { name: 'Active staff', value: '128', note: 'Building something great', icon: Activity, change: '+8.4%', spark: '2,27 12,27 23,17 34,21 45,12 56,17 67,7 78,4 86,7' }, { name: 'Upcoming sessions', value: '4', note: 'In the next 7 days', icon: CalendarDays, change: 'View schedule', spark: '' } ];
-function Overview() {
- const [create, setCreate] = useState(false); const { user } = useMantraAuth(); const hydrated = useHydrated();
- return <Shell><section className="page-heading"><div><div className="eyebrow">YOUR COMMUNITY, CONNECTED</div><h1>Good things start here<span className="greeting-dot">.</span> <span className="wave">✦</span></h1><p>A little less managing. A lot more community.</p></div><button className="button-primary" disabled={!hydrated} onClick={() => setCreate(true)}><Plus size={17}/> Create workspace</button></section>
- {!user && <div className="demo-notice"><span className="demo-label">PREVIEW</span>You're exploring a sample workspace. <Link to="/auth">Sign in to make it yours <ArrowRight size={13}/></Link></div>}
- <section className="welcome-banner"><div className="banner-content"><span className="banner-kicker"><span className="banner-dot"/> A better way to build together</span><h2>Big communities.<br/>One connected workspace.</h2><p>Your Roblox group. Your Discord server. Your people.<br/>Bring it all together with Mantra.</p><Link to="/bot" className="button-dark">Meet your new sidekick <ArrowUpRight size={16}/></Link></div><div className="banner-art" aria-hidden="true"><div className="art-ring ring-a"/><div className="art-ring ring-b"/><div className="art-ring ring-c"/><div className="art-card art-roblox"><span className="art-icon">◈</span><span>Roblox group<small>Connected to your people</small></span><span className="mini-check"><Check size={14}/></span></div><div className="art-center"><span className="abstract-mark">m</span><span className="art-center-star">✦</span></div><div className="art-card art-discord"><span className="art-icon"><Bot size={22}/></span><span>Discord server<small>Powered by Mantra</small></span><span className="mini-check"><Check size={14}/></span></div><span className="art-spark spark-a">✧</span><span className="art-spark spark-b">✦</span><span className="art-point point-a"/><span className="art-point point-b"/></div></section>
- <section className="stats-grid" aria-label="Sample community statistics">{stats.map(s => <div className="stat-card" key={s.name}><div className="stat-label"><span>{s.name}</span><s.icon size={17}/></div><div className="stat-number-row"><strong>{user ? '—' : s.value}</strong>{s.spark && !user && <svg viewBox="0 0 90 34" width="83" height="34" aria-hidden="true"><polyline points={s.spark} fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>}</div><div className="stat-foot"><span>{user ? 'Connect your first workspace' : s.note}</span>{s.spark ? <span className="stat-change"><TrendingUp size={12}/>{user ? 'Not synced' : s.change}</span> : <Link to="/sessions">{s.change}<ArrowUpRight size={12}/></Link>}</div></div>)}</section>
- <section className="workspaces-section"><div className="section-heading"><div><h2>Your workspaces <span className="section-count">2</span></h2><p>A home for every community you build.</p></div><Link to="/workspaces" className="quiet-link">View all workspaces <ArrowRight size={15}/></Link></div><WorkspaceCards compact onCreate={() => setCreate(true)}/></section>
- <section className="overview-bottom"><div className="activity-panel panel"><div className="section-heading"><h2>Recent activity</h2><span className="subtle-pill">Sample activity</span></div><div className="activity-item"><span className="activity-icon activity-green"><UsersRound size={17}/></span><div><p><strong>12 new members</strong> found their community</p><span>Freshway Shopping <i/> Member verification</span></div><small>24m ago</small></div><div className="activity-item"><span className="activity-icon activity-purple"><CalendarDays size={17}/></span><div><p><strong>Evening training</strong> is on the calendar</p><span>Bloom Café <i/> Created by Alex</span></div><small>1h ago</small></div><div className="activity-item"><span className="activity-icon activity-pink"><Sparkles size={17}/></span><div><p><strong>Freshway Shopping</strong> joined your workspaces</p><span>Workspace created <i/> Ready to grow</span></div><small>3h ago</small></div><Link to="/workspaces" className="panel-bottom-link">Explore your workspaces <ArrowRight size={14}/></Link></div>
- <div className="sessions-panel panel"><div className="section-heading"><h2>Coming up next</h2><Link to="/sessions" aria-label="View session calendar"><ArrowUpRight size={17}/></Link></div><div className="next-session"><div className="date-tile"><span>DEC</span><strong>18</strong></div><div><span className="subtle-pill">Training</span><h3>Evening training</h3><p>Bloom Café <span>·</span> Training center</p></div></div><div className="session-detail"><span><Clock3 size={14}/>18:00 – 19:00 UTC</span><span><UsersRound size={14}/>24 attending</span></div><Link to="/sessions" className="session-button">View session <ChevronRight size={15}/></Link></div></section>
- <section className="bot-strip"><div className="bot-strip-icon"><Bot size={25}/></div><div><h3>Goodbye busywork. Hello, Mantra bot.</h3><p>Verification, role syncing, and a server that feels like you. All in one bot.</p></div><Link to="/bot">Discover the bot <ArrowUpRight size={15}/></Link></section>
- <CreateWorkspaceDialog open={create} onClose={() => setCreate(false)}/>
- </Shell>;
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  Activity,
+  ArrowRight,
+  BadgeCheck,
+  CalendarDays,
+  Check,
+  FileText,
+  Gauge,
+  IdCard,
+  KeyRound,
+  LogIn,
+  MessagesSquare,
+  Plane,
+  RefreshCw,
+  TrendingUp,
+  UserPlus,
+  UsersRound,
+} from "lucide-react";
+import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
+import { FlowAnimation } from "@/components/mantra/flow";
+import { DiscordIcon, MantraMark, RobloxIcon } from "@/components/mantra/brand";
+import { useReveal } from "@/components/mantra/ui";
+
+export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Mantra | Staff management for Roblox groups" },
+      {
+        name: "description",
+        content:
+          "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
+      },
+      { property: "og:title", content: "Mantra" },
+      {
+        property: "og:description",
+        content: "Staff management for Roblox groups.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Landing,
+});
+
+const useCases = [
+  "Cafés",
+  "Hotels",
+  "Airlines",
+  "Retail stores",
+  "Roleplay cities",
+  "Restaurants",
+  "Theme parks",
+  "Schools",
+  "Hospitals",
+  "Fan groups",
+  "Studios",
+];
+
+const featureGroups = [
+  {
+    title: "Staff",
+    items: [
+      {
+        icon: CalendarDays,
+        title: "Sessions",
+        text: "Put trainings and shifts on the calendar and the bot posts them in Discord for you.",
+      },
+      {
+        icon: TrendingUp,
+        title: "Promotions & infractions",
+        text: "Every promotion, warning and strike gets written down, along with who did it.",
+      },
+      {
+        icon: Plane,
+        title: "Leave of absence",
+        text: "Going on holiday? Staff fill in a request and a manager signs off on it.",
+      },
+    ],
+  },
+  {
+    title: "Track activity",
+    items: [
+      {
+        icon: Activity,
+        title: "Activity",
+        text: "Add our script to your game and it logs how long each staff member is in the server.",
+      },
+      {
+        icon: Gauge,
+        title: "Quota",
+        text: "Pick how many hours a week staff should do. Anyone under it shows up in amber.",
+      },
+      {
+        icon: UsersRound,
+        title: "Staff roster",
+        text: "Hit sync and it pulls everyone from your group ranks. No more copying names by hand.",
+      },
+    ],
+  },
+  {
+    title: "Your team",
+    items: [
+      {
+        icon: MessagesSquare,
+        title: "Team wall",
+        text: "Post updates for your staff without digging through Discord channels.",
+      },
+      {
+        icon: FileText,
+        title: "Documents",
+        text: "Keep the handbook and training guides somewhere staff can actually find them.",
+      },
+      {
+        icon: KeyRound,
+        title: "Team access",
+        text: "Send someone an invite code. You decide if they're an admin, manager or regular staff.",
+      },
+    ],
+  },
+];
+
+const botFeatures = [
+  {
+    icon: BadgeCheck,
+    title: "Verification",
+    text: "Members link their Roblox account once, either by logging in on our site or by pasting a code into their Roblox bio. After that it works in any server using Mantra.",
+  },
+  {
+    icon: RefreshCw,
+    title: "Role binds",
+    text: "Pick which group ranks get which Discord role. When someone gets promoted in game, /update swaps their roles over.",
+  },
+  {
+    icon: IdCard,
+    title: "Nicknames",
+    text: "Nicknames can follow a pattern like {rank} | {roblox-name}, so you can tell who is who at a glance.",
+  },
+  {
+    icon: UserPlus,
+    title: "Join roles",
+    text: "People who haven't verified get an unverified role. If someone leaves and rejoins, their roles come straight back.",
+  },
+];
+
+function Landing() {
+  const ref = useReveal<HTMLDivElement>();
+  return (
+    <div className="site" ref={ref}>
+      <SiteNav />
+
+      <section className="hero">
+        <div className="hero-inner">
+          <h1 className="hero-title intro-1">
+            Run your Roblox group
+            <br />
+            <span className="hero-title-muted">without the spreadsheets.</span>
+          </h1>
+          <p className="hero-sub intro-2">
+            Mantra links with your Roblox group and Discord server so you don't have to track
+            sessions, promotions and activity of staff in a Google Sheet.
+          </p>
+          <div className="hero-actions intro-3">
+            <Link to="/auth" className="btn btn-light btn-lg">
+              Get started <ArrowRight size={16} />
+            </Link>
+            <a href="#how" className="btn btn-outline btn-lg">
+              How it works
+            </a>
+          </div>
+          <div className="hero-flow intro-4">
+            <FlowAnimation />
+          </div>
+        </div>
+      </section>
+
+      <section className="marquee-section" aria-label="Works for any kind of group">
+        <p className="marquee-label">Built for every kind of Roblox group</p>
+        <div className="marquee">
+          <div className="marquee-track">
+            {[...useCases, ...useCases].map((u, i) => (
+              <span key={i} className="marquee-item">
+                {u}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="features" className="section">
+        <div className="section-head section-head-left reveal">
+          <span className="eyebrow">Features</span>
+          <h2>What you get</h2>
+          <p>The stuff most groups end up juggling across five different bots and a spreadsheet.</p>
+        </div>
+        <div className="feature-groups">
+          {featureGroups.map((g) => (
+            <div key={g.title} className="feature-group reveal">
+              <h3 className="feature-group-title">{g.title}</h3>
+              <div className="feature-list">
+                {g.items.map((f) => (
+                  <div key={f.title} className="feature">
+                    <f.icon size={20} strokeWidth={1.75} />
+                    <div>
+                      <h4>{f.title}</h4>
+                      <p>{f.text}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="bot" className="section bot-section">
+        <div className="bot-grid">
+          <div className="bot-copy reveal">
+            <span className="eyebrow">The bot</span>
+            <h2>Verification and roles, like Bloxlink</h2>
+            <p>
+              If you've used Bloxlink you already know how this works. The difference is it's hooked
+              up to your Mantra workspace, so it can also post your sessions and take leave
+              requests.
+            </p>
+            <ul className="command-list">
+              {[
+                ["/verify", "Link your Roblox account"],
+                ["/update", "Refresh your roles and nickname"],
+                ["/getinfo", "See someone's Roblox account and rank"],
+                ["/bind", "Give a Discord role to a range of ranks"],
+                ["/sessions", "List upcoming sessions"],
+                ["/loa", "Request a leave of absence"],
+              ].map(([c, d]) => (
+                <li key={c}>
+                  <code>{c}</code>
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ul>
+            <Link to="/auth" className="btn btn-light">
+              Add the bot <ArrowRight size={15} />
+            </Link>
+          </div>
+          <div className="bot-explain reveal">
+            {botFeatures.map((f) => (
+              <div key={f.title}>
+                <f.icon size={20} strokeWidth={1.75} />
+                <h3>{f.title}</h3>
+                <p>{f.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="how" className="section">
+        <div className="section-head reveal">
+          <span className="eyebrow">Setup</span>
+          <h2>Takes about five minutes</h2>
+        </div>
+        <ol className="steps">
+          {[
+            {
+              icon: LogIn,
+              title: "Sign in",
+              text: "Use your Roblox or Discord account. No new password.",
+            },
+            {
+              icon: RobloxIcon,
+              title: "Link your group",
+              text: "Paste in your group ID and we load your ranks.",
+            },
+            {
+              icon: DiscordIcon,
+              title: "Add the bot",
+              text: "Invite the bot, then run /setup with the code from your dashboard.",
+            },
+          ].map((s, i) => (
+            <li key={s.title} className="step reveal">
+              <span className="step-num">{i + 1}</span>
+              <span className="step-icon">
+                <s.icon size={20} />
+              </span>
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="pricing" className="section">
+        <div className="section-head reveal">
+          <span className="eyebrow">Pricing</span>
+          <h2>Free during the beta</h2>
+          <p>Pro and Ultra are coming later. We'll post the details when they're ready.</p>
+        </div>
+        <div className="pricing">
+          <article className="price-card reveal">
+            <h3>Free</h3>
+            <div className="price">
+              <strong>$0</strong>
+            </div>
+            <p>Everything on this page.</p>
+            <ul>
+              {[
+                "Unlimited staff",
+                "Sessions, promotions and notices",
+                "Activity and quota",
+                "Verification bot and role binds",
+              ].map((f) => (
+                <li key={f}>
+                  <Check size={15} /> {f}
+                </li>
+              ))}
+            </ul>
+            <Link to="/auth" className="btn btn-light btn-block">
+              Get started
+            </Link>
+          </article>
+          {[
+            { name: "Pro", text: "Details soon." },
+            { name: "Ultra", text: "Details soon." },
+          ].map((p) => (
+            <article key={p.name} className="price-card reveal">
+              <span className="price-badge">Coming soon</span>
+              <h3>{p.name}</h3>
+              <div className="price">
+                <strong className="price-soon">TBA</strong>
+              </div>
+              <p>{p.text}</p>
+              <ul />
+              <button className="btn btn-outline btn-block" disabled>
+                Coming soon
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section faq-section">
+        <div className="section-head reveal">
+          <span className="eyebrow">FAQ</span>
+          <h2>Questions</h2>
+        </div>
+        <div className="faq reveal">
+          {[
+            [
+              "Who can use Mantra?",
+              "Any group. We built it with cafés and hotels in mind but it works fine for airlines, roleplay groups or anything else with a staff team.",
+            ],
+            [
+              "How does activity tracking work?",
+              "You drop a script into ServerScriptService and paste in your game key. When a staff member leaves the game, it sends us how long they were on.",
+            ],
+            [
+              "Do you see my password?",
+              "No. You log in on Roblox's or Discord's own page and they just tell us who you are.",
+            ],
+            [
+              "Can I use it instead of Bloxlink?",
+              "Yes, it handles verification, rank roles and nicknames. You can also keep Bloxlink running alongside it if you want.",
+            ],
+            [
+              "I run more than one group. Is that ok?",
+              "Yep, make a workspace for each one and switch between them from the menu.",
+            ],
+          ].map(([q, a]) => (
+            <details key={q}>
+              <summary>
+                {q}
+                <span className="faq-plus" />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="cta reveal">
+        <MantraMark size={56} />
+        <h2>Give it a go</h2>
+        <p>It's free while we're in beta.</p>
+        <div className="hero-actions">
+          <Link to="/auth" className="btn btn-light btn-lg">
+            Get started <ArrowRight size={16} />
+          </Link>
+          <Link to="/help" className="btn btn-ghost btn-lg">
+            Docs
+          </Link>
+        </div>
+      </section>
+
+      <SiteFooter />
+    </div>
+  );
 }

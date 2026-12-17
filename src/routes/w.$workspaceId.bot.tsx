@@ -1,0 +1,553 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState, type ReactNode } from "react";
+import { ArrowUpRight, Check, Copy, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
+import { ErrorNote, Field, PageHeader, Toggle, timeAgo } from "@/components/mantra/ui";
+import { lookupRobloxGroup } from "@/lib/mantra/api.functions";
+import { getSiteSettings } from "@/lib/mantra/setup.functions";
+import {
+  can,
+  useDeleteRecord,
+  useRecords,
+  useSaveRecord,
+  useUpdateWorkspace,
+  useWorkspace,
+} from "@/lib/mantra/hooks";
+import { DISCORD_BOT_PERMISSIONS } from "@/lib/mantra/templates";
+import type { BotJob, RoleBind, WorkspaceSummary } from "@/lib/mantra/types";
+
+export const Route = createFileRoute("/w/$workspaceId/bot")({ component: BotPage });
+
+function inviteUrl(clientId: string | null, guildId: string | null) {
+  if (!clientId) return null;
+  const u = new URL("https://discord.com/oauth2/authorize");
+  u.searchParams.set("client_id", clientId);
+  u.searchParams.set("scope", "bot applications.commands");
+  u.searchParams.set("permissions", DISCORD_BOT_PERMISSIONS);
+  if (guildId) {
+    u.searchParams.set("guild_id", guildId);
+    u.searchParams.set("disable_guild_select", "true");
+  }
+  return u.toString();
+}
+
+function BotPage() {
+  const { workspaceId } = Route.useParams();
+  const ws = useWorkspace(workspaceId).data;
+  if (!ws) return null;
+  const admin = can(ws.my_role, "admin");
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="Mantra bot"
+        title="Discord bot"
+        text="Connect your server, verify members and keep roles in sync with group ranks."
+      />
+      {!admin && (
+        <div className="note note-info">
+          <strong>View only</strong>
+          <span>Only admins can change bot settings.</span>
+        </div>
+      )}
+      <Connection ws={ws} />
+      <fieldset disabled={!admin} className="bare">
+        <Verification ws={ws} />
+        <RoleBinds ws={ws} />
+        <MemberSync ws={ws} />
+      </fieldset>
+    </div>
+  );
+}
+
+function Section({
+  title,
+  text,
+  children,
+  aside,
+}: {
+  title: string;
+  text?: string;
+  children: ReactNode;
+  aside?: ReactNode;
+}) {
+  return (
+    <section className="card section-card">
+      <div className="card-head">
+        <div>
+          <h2>{title}</h2>
+          {text && <p>{text}</p>}
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Connection({ ws }: { ws: WorkspaceSummary }) {
+  const [copied, setCopied] = useState(false);
+  const loadSettings = useServerFn(getSiteSettings);
+  const settings = useQuery({ queryKey: ["site-settings"], queryFn: () => loadSettings() });
+  const url = inviteUrl(settings.data?.discordClientId ?? null, ws.discord_server_id);
+  const connected = !!ws.bot_connected_at;
+  const command = `/setup code:${ws.link_code ?? "…"}`;
+  return (
+    <Section
+      title="Connection"
+      aside={
+        <span className={`chip ${connected ? "chip-active" : "chip-pending"}`}>
+          {connected ? "Connected" : "Not connected"}
+        </span>
+      }
+    >
+      {connected ? (
+        <div className="connected-guild">
+          {ws.discord_guild_icon ? (
+            <img src={ws.discord_guild_icon} alt="" />
+          ) : (
+            <span className="ws-icon-fallback">
+              <DiscordIcon />
+            </span>
+          )}
+          <div>
+            <strong>{ws.discord_guild_name ?? "Discord server"}</strong>
+            <small>
+              Connected {timeAgo(ws.bot_connected_at!)} · {ws.discord_roles.length} roles ·{" "}
+              {ws.discord_channels.length} channels
+            </small>
+          </div>
+          <span className="link-chain">
+            <DiscordIcon size={15} />
+            <Link2 size={14} />
+            <RobloxIcon size={15} />
+          </span>
+          <strong className="muted">{ws.roblox_group_name ?? `Group ${ws.roblox_group_id}`}</strong>
+        </div>
+      ) : (
+        <ol className="connect-steps">
+          <li>
+            <span className="step-dot">1</span>
+            <div>
+              <strong>Invite Mantra to your server</strong>
+              <p>You need the Manage Server permission.</p>
+            </div>
+            {url ? (
+              <a className="btn btn-discord btn-sm" href={url} target="_blank" rel="noreferrer">
+                <DiscordIcon size={15} /> Invite bot <ArrowUpRight size={13} />
+              </a>
+            ) : (
+              <span
+                className="chip chip-pending"
+                title="A site admin needs to save the Discord application ID"
+              >
+                Bot client ID not configured
+              </span>
+            )}
+          </li>
+          <li>
+            <span className="step-dot">2</span>
+            <div>
+              <strong>Run this command in your server</strong>
+              <p>This links the server to this workspace. Keep the code private.</p>
+            </div>
+            <button
+              className="code-copy"
+              onClick={async () => {
+                await navigator.clipboard.writeText(command);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+            >
+              <code>{command}</code> {copied ? <Check size={14} /> : <Copy size={14} />}
+            </button>
+          </li>
+        </ol>
+      )}
+    </Section>
+  );
+}
+
+function RoleSelect({
+  ws,
+  value,
+  onChange,
+  label,
+}: {
+  ws: WorkspaceSummary;
+  value: string | null;
+  onChange: (v: string | null) => void;
+  label: string;
+}) {
+  if (!ws.discord_roles.length)
+    return (
+      <input
+        aria-label={label}
+        placeholder="Role ID"
+        defaultValue={value ?? ""}
+        onBlur={(e) => onChange(e.target.value.trim() || null)}
+      />
+    );
+  return (
+    <select
+      aria-label={label}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || null)}
+    >
+      <option value="">None</option>
+      {ws.discord_roles.map((r) => (
+        <option key={r.id} value={r.id}>
+          @{r.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function ChannelSelect({
+  ws,
+  value,
+  onChange,
+  label,
+}: {
+  ws: WorkspaceSummary;
+  value: string | null;
+  onChange: (v: string | null) => void;
+  label: string;
+}) {
+  if (!ws.discord_channels.length)
+    return (
+      <input
+        aria-label={label}
+        placeholder="Channel ID"
+        defaultValue={value ?? ""}
+        onBlur={(e) => onChange(e.target.value.trim() || null)}
+      />
+    );
+  return (
+    <select
+      aria-label={label}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || null)}
+    >
+      <option value="">None</option>
+      {ws.discord_channels.map((c) => (
+        <option key={c.id} value={c.id}>
+          #{c.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Verification({ ws }: { ws: WorkspaceSummary }) {
+  const update = useUpdateWorkspace(ws.id);
+  const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
+  return (
+    <Section
+      title="Verification & roles"
+      text="How members link Roblox and what they get once verified."
+    >
+      <div className="settings-list">
+        <div className="setting">
+          <div>
+            <strong>Verification</strong>
+            <p>Members run /verify to link their Roblox account.</p>
+          </div>
+          <Toggle
+            label="Verification"
+            checked={ws.verification_enabled}
+            onChange={(v) => set({ verification_enabled: v })}
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Verified role</strong>
+            <p>Given to everyone who verifies.</p>
+          </div>
+          <RoleSelect
+            ws={ws}
+            label="Verified role"
+            value={ws.verified_role_id}
+            onChange={(v) => set({ verified_role_id: v })}
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Unverified role</strong>
+            <p>Given to new members until they verify.</p>
+          </div>
+          <RoleSelect
+            ws={ws}
+            label="Unverified role"
+            value={ws.unverified_role_id}
+            onChange={(v) => set({ unverified_role_id: v })}
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Rank role sync</strong>
+            <p>Apply role binds automatically when members join or run /update.</p>
+          </div>
+          <Toggle
+            label="Rank role sync"
+            checked={ws.role_sync_enabled}
+            onChange={(v) => set({ role_sync_enabled: v })}
+          />
+        </div>
+        <div className="setting setting-stack">
+          <div>
+            <strong>Nickname template</strong>
+            <p>
+              Use {"{roblox-name}"}, {"{display-name}"}, {"{rank}"}, {"{discord-name}"}.
+            </p>
+          </div>
+          <input
+            defaultValue={ws.nickname_template}
+            maxLength={60}
+            onBlur={(e) =>
+              e.target.value !== ws.nickname_template &&
+              e.target.value.trim() &&
+              set({ nickname_template: e.target.value })
+            }
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Welcome message</strong>
+            <p>Greets new members. {"{user}"} mentions them.</p>
+          </div>
+          <Toggle
+            label="Welcome message"
+            checked={ws.welcome_enabled}
+            onChange={(v) => set({ welcome_enabled: v })}
+          />
+        </div>
+        {ws.welcome_enabled && (
+          <div className="setting setting-stack">
+            <div className="form-row">
+              <Field label="Channel">
+                <ChannelSelect
+                  ws={ws}
+                  label="Welcome channel"
+                  value={ws.welcome_channel_id}
+                  onChange={(v) => set({ welcome_channel_id: v })}
+                />
+              </Field>
+              <Field label="Message">
+                <input
+                  defaultValue={ws.welcome_message}
+                  maxLength={500}
+                  onBlur={(e) =>
+                    e.target.value !== ws.welcome_message &&
+                    e.target.value.trim() &&
+                    set({ welcome_message: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+          </div>
+        )}
+        <div className="setting">
+          <div>
+            <strong>Session announcements</strong>
+            <p>Where the bot posts sessions you announce.</p>
+          </div>
+          <ChannelSelect
+            ws={ws}
+            label="Session channel"
+            value={ws.session_channel_id}
+            onChange={(v) => set({ session_channel_id: v })}
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Log channel</strong>
+            <p>Verifications and role changes are logged here.</p>
+          </div>
+          <ChannelSelect
+            ws={ws}
+            label="Log channel"
+            value={ws.log_channel_id}
+            onChange={(v) => set({ log_channel_id: v })}
+          />
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
+  const binds = useRecords<RoleBind>("role_binds", ws.id);
+  const save = useSaveRecord("role_binds", ws.id, "Bind added.");
+  const remove = useDeleteRecord("role_binds", ws.id);
+  const lookup = useServerFn(lookupRobloxGroup);
+  const group = useQuery({
+    queryKey: ["group", ws.roblox_group_id],
+    queryFn: () => lookup({ data: { groupId: ws.roblox_group_id! } }),
+    enabled: !!ws.roblox_group_id,
+    staleTime: 600000,
+  });
+  const ranks = group.data?.roles.filter((r) => r.rank > 0) ?? [];
+  const [min, setMin] = useState("");
+  const [max, setMax] = useState("");
+  const [role, setRole] = useState("");
+  const rankName = (n: number) => ranks.find((r) => r.rank === n)?.name ?? `Rank ${n}`;
+
+  return (
+    <Section
+      title="Role binds"
+      text="Roblox group ranks that give a Discord role. Like Bloxlink binds."
+    >
+      {binds.error ? (
+        <ErrorNote error={binds.error} />
+      ) : (
+        <div className="list">
+          {binds.data?.map((b) => (
+            <div key={b.id} className="list-row bind-item">
+              <span className="bind-side">
+                <RobloxIcon size={13} />{" "}
+                {b.min_rank === b.max_rank
+                  ? rankName(b.min_rank)
+                  : `${rankName(b.min_rank)} → ${rankName(b.max_rank)}`}
+              </span>
+              <span className="bind-line">
+                <i />
+              </span>
+              <span className="bind-side bind-discord">
+                <DiscordIcon size={13} /> @{b.discord_role_name ?? b.discord_role_id}
+              </span>
+              <button
+                className="icon-btn"
+                aria-label="Remove bind"
+                onClick={() => remove.mutate(b.id)}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+          {binds.data?.length === 0 && <p className="muted">No binds yet.</p>}
+        </div>
+      )}
+      <form
+        className="bind-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const lo = Number(min);
+          const hi = Number(max || min);
+          const r = ws.discord_roles.find((x) => x.id === role);
+          save.mutate(
+            {
+              values: {
+                min_rank: Math.min(lo, hi),
+                max_rank: Math.max(lo, hi),
+                discord_role_id: role,
+                discord_role_name: r?.name ?? null,
+              },
+            },
+            {
+              onSuccess: () => {
+                setMin("");
+                setMax("");
+                setRole("");
+              },
+            },
+          );
+        }}
+      >
+        <select
+          aria-label="From rank"
+          value={min}
+          onChange={(e) => setMin(e.target.value)}
+          required
+        >
+          <option value="">From rank…</option>
+          {ranks.map((r) => (
+            <option key={r.id} value={r.rank}>
+              {r.rank} · {r.name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="To rank" value={max} onChange={(e) => setMax(e.target.value)}>
+          <option value="">…to (same)</option>
+          {ranks.map((r) => (
+            <option key={r.id} value={r.rank}>
+              {r.rank} · {r.name}
+            </option>
+          ))}
+        </select>
+        {ws.discord_roles.length ? (
+          <select
+            aria-label="Discord role"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            required
+          >
+            <option value="">Discord role…</option>
+            {ws.discord_roles.map((r) => (
+              <option key={r.id} value={r.id}>
+                @{r.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            aria-label="Discord role ID"
+            placeholder="Discord role ID"
+            value={role}
+            onChange={(e) => setRole(e.target.value.replace(/\D/g, ""))}
+            required
+          />
+        )}
+        <button className="btn btn-light btn-sm" disabled={save.isPending}>
+          <Plus size={14} /> Add bind
+        </button>
+      </form>
+    </Section>
+  );
+}
+
+function MemberSync({ ws }: { ws: WorkspaceSummary }) {
+  const jobs = useRecords<BotJob>("bot_jobs", ws.id, { refetchInterval: 5000 });
+  const queue = useSaveRecord("bot_jobs", ws.id);
+  const running = jobs.data?.some((j) => j.status === "pending" || j.status === "running");
+  return (
+    <Section
+      title="Member sync"
+      text="Re-checks every member of your server: verified role, rank binds and nickname. Use it after changing binds."
+      aside={
+        <button
+          className="btn btn-outline btn-sm"
+          disabled={!ws.bot_connected_at || queue.isPending || running}
+          title={ws.bot_connected_at ? undefined : "Connect the bot first"}
+          onClick={() =>
+            queue.mutate(
+              { values: { kind: "sync_all", payload: {} } },
+              { onSuccess: () => toast.success("The bot is syncing your members.") },
+            )
+          }
+        >
+          <RefreshCw size={14} className={running ? "spin" : ""} />{" "}
+          {running ? "Syncing…" : "Sync all members"}
+        </button>
+      }
+    >
+      {jobs.data?.length ? (
+        <div className="jobs">
+          {jobs.data.slice(0, 5).map((j) => (
+            <div key={j.id} className="job">
+              <span className={`job-dot job-${j.status}`} />
+              <span>{j.kind.replace("_", " ")}</span>
+              <span className="muted grow">{j.result ?? j.status}</span>
+              <small className="muted">{timeAgo(j.created_at)}</small>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">No syncs yet.</p>
+      )}
+    </Section>
+  );
+}

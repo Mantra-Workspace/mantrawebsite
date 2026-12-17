@@ -30,6 +30,11 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Mantra architecture
-- Keep the website on TanStack Start with public, clearly labeled sample screens; private data operations run in authenticated server functions and rely on caller-scoped Supabase RLS.
-- The user-managed Supabase project owns accounts, profiles, workspaces, and bot preferences; identity is verified server-side with getUser and never inferred from form input.
-- Social sign-in uses Supabase directly with Discord and a custom Roblox provider; no provider tokens or bot credentials enter browser code.
+- Website: TanStack Start. Marketing at `/`, sign-in at `/auth`, verification at `/verify`, workspace list at `/dashboard`, workspace app under `/w/$workspaceId/*`.
+- Data: server functions in `src/lib/mantra/api.functions.ts` run as the signed-in user (`requireMantraAuth`), so Supabase RLS through `workspace_members` roles (owner > admin > manager > staff) is the access boundary. Row types live in `src/lib/mantra/types.ts`.
+- Schema: `docs/database.sql` describes the v2 tables. It is applied through Lovable, never by adding files to `supabase/migrations/`.
+- Roblox web APIs are only called server-side (`src/lib/mantra/roblox.server.ts`); they don't allow browser CORS.
+- Discord bot: separate Node package in `bot/` using the Supabase service role key, which never goes into the website. Dashboard actions reach it through the `bot_jobs` queue.
+- Roblox game script: `roblox/MantraActivity.server.lua` calls the `mantra_log_activity` RPC with a hashed per-workspace game key.
+- Social sign-in uses Supabase with Discord and a custom `custom:roblox` OIDC provider; no provider tokens or bot credentials enter browser code.
+- Plans: `workspaces.plan` is free | pro | ultra. Pro and Ultra features are not defined yet.

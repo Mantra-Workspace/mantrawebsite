@@ -10,15 +10,32 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as BotRouteImport } from './routes/bot'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as HelpRouteImport } from './routes/help'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as WorkspacesRouteImport } from './routes/workspaces'
+import { Route as SetupRouteImport } from './routes/setup'
+import { Route as VerifyRouteImport } from './routes/verify'
+import { Route as WWorkspaceIdRouteImport } from './routes/w.$workspaceId'
+import { Route as WWorkspaceIdIndexRouteImport } from './routes/w.$workspaceId.index'
+import { Route as WWorkspaceIdActionsRouteImport } from './routes/w.$workspaceId.actions'
+import { Route as WWorkspaceIdActivityRouteImport } from './routes/w.$workspaceId.activity'
+import { Route as WWorkspaceIdBotRouteImport } from './routes/w.$workspaceId.bot'
+import { Route as WWorkspaceIdDocumentsRouteImport } from './routes/w.$workspaceId.documents'
+import { Route as WWorkspaceIdNoticesRouteImport } from './routes/w.$workspaceId.notices'
+import { Route as WWorkspaceIdSessionsRouteImport } from './routes/w.$workspaceId.sessions'
+import { Route as WWorkspaceIdSettingsRouteImport } from './routes/w.$workspaceId.settings'
+import { Route as WWorkspaceIdStaffRouteImport } from './routes/w.$workspaceId.staff'
+import { Route as WWorkspaceIdWallRouteImport } from './routes/w.$workspaceId.wall'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -26,9 +43,9 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BotRoute = BotRouteImport.update({
-  id: '/bot',
-  path: '/bot',
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HelpRoute = HelpRouteImport.update({
@@ -36,58 +53,203 @@ const HelpRoute = HelpRouteImport.update({
   path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkspacesRoute = WorkspacesRouteImport.update({
-  id: '/workspaces',
-  path: '/workspaces',
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
   getParentRoute: () => rootRouteImport,
+} as any)
+const WWorkspaceIdRoute = WWorkspaceIdRouteImport.update({
+  id: '/w/$workspaceId',
+  path: '/w/$workspaceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WWorkspaceIdIndexRoute = WWorkspaceIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdActionsRoute = WWorkspaceIdActionsRouteImport.update({
+  id: '/actions',
+  path: '/actions',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdActivityRoute = WWorkspaceIdActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdBotRoute = WWorkspaceIdBotRouteImport.update({
+  id: '/bot',
+  path: '/bot',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdDocumentsRoute = WWorkspaceIdDocumentsRouteImport.update({
+  id: '/documents',
+  path: '/documents',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdNoticesRoute = WWorkspaceIdNoticesRouteImport.update({
+  id: '/notices',
+  path: '/notices',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdSessionsRoute = WWorkspaceIdSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdSettingsRoute = WWorkspaceIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdStaffRoute = WWorkspaceIdStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdWallRoute = WWorkspaceIdWallRouteImport.update({
+  id: '/wall',
+  path: '/wall',
+  getParentRoute: () => WWorkspaceIdRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
-  '/bot': typeof BotRoute
+  '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
-  '/settings': typeof SettingsRoute
-  '/workspaces': typeof WorkspacesRoute
+  '/setup': typeof SetupRoute
+  '/verify': typeof VerifyRoute
+  '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
+  '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
+  '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
+  '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
+  '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
+  '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
+  '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
+  '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
-  '/bot': typeof BotRoute
+  '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
-  '/settings': typeof SettingsRoute
-  '/workspaces': typeof WorkspacesRoute
+  '/setup': typeof SetupRoute
+  '/verify': typeof VerifyRoute
+  '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
+  '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
+  '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
+  '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
+  '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
+  '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
+  '/w/$workspaceId': typeof WWorkspaceIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
-  '/bot': typeof BotRoute
+  '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
-  '/settings': typeof SettingsRoute
-  '/workspaces': typeof WorkspacesRoute
+  '/setup': typeof SetupRoute
+  '/verify': typeof VerifyRoute
+  '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
+  '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
+  '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
+  '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
+  '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
+  '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
+  '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
+  '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/bot' | '/help' | '/settings' | '/workspaces'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/help'
+    | '/setup'
+    | '/verify'
+    | '/w/$workspaceId'
+    | '/w/$workspaceId/actions'
+    | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/bot'
+    | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/notices'
+    | '/w/$workspaceId/sessions'
+    | '/w/$workspaceId/settings'
+    | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/wall'
+    | '/w/$workspaceId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/bot' | '/help' | '/settings' | '/workspaces'
+  to:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/help'
+    | '/setup'
+    | '/verify'
+    | '/w/$workspaceId/actions'
+    | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/bot'
+    | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/notices'
+    | '/w/$workspaceId/sessions'
+    | '/w/$workspaceId/settings'
+    | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/wall'
+    | '/w/$workspaceId'
   id:
-    '__root__' | '/' | '/auth' | '/bot' | '/help' | '/settings' | '/workspaces'
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/help'
+    | '/setup'
+    | '/verify'
+    | '/w/$workspaceId'
+    | '/w/$workspaceId/actions'
+    | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/bot'
+    | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/notices'
+    | '/w/$workspaceId/sessions'
+    | '/w/$workspaceId/settings'
+    | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/wall'
+    | '/w/$workspaceId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
-  BotRoute: typeof BotRoute
+  DashboardRoute: typeof DashboardRoute
   HelpRoute: typeof HelpRoute
-  SettingsRoute: typeof SettingsRoute
-  WorkspacesRoute: typeof WorkspacesRoute
+  SetupRoute: typeof SetupRoute
+  VerifyRoute: typeof VerifyRoute
+  WWorkspaceIdRoute: typeof WWorkspaceIdRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +261,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -106,11 +275,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/bot': {
-      id: '/bot'
-      path: '/bot'
-      fullPath: '/bot'
-      preLoaderRoute: typeof BotRouteImport
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/help': {
@@ -120,30 +289,139 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workspaces': {
-      id: '/workspaces'
-      path: '/workspaces'
-      fullPath: '/workspaces'
-      preLoaderRoute: typeof WorkspacesRouteImport
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/w/$workspaceId': {
+      id: '/w/$workspaceId'
+      path: '/w/$workspaceId'
+      fullPath: '/w/$workspaceId'
+      preLoaderRoute: typeof WWorkspaceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/w/$workspaceId/': {
+      id: '/w/$workspaceId/'
+      path: '/'
+      fullPath: '/w/$workspaceId/'
+      preLoaderRoute: typeof WWorkspaceIdIndexRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/actions': {
+      id: '/w/$workspaceId/actions'
+      path: '/actions'
+      fullPath: '/w/$workspaceId/actions'
+      preLoaderRoute: typeof WWorkspaceIdActionsRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/activity': {
+      id: '/w/$workspaceId/activity'
+      path: '/activity'
+      fullPath: '/w/$workspaceId/activity'
+      preLoaderRoute: typeof WWorkspaceIdActivityRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/bot': {
+      id: '/w/$workspaceId/bot'
+      path: '/bot'
+      fullPath: '/w/$workspaceId/bot'
+      preLoaderRoute: typeof WWorkspaceIdBotRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/documents': {
+      id: '/w/$workspaceId/documents'
+      path: '/documents'
+      fullPath: '/w/$workspaceId/documents'
+      preLoaderRoute: typeof WWorkspaceIdDocumentsRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/notices': {
+      id: '/w/$workspaceId/notices'
+      path: '/notices'
+      fullPath: '/w/$workspaceId/notices'
+      preLoaderRoute: typeof WWorkspaceIdNoticesRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/sessions': {
+      id: '/w/$workspaceId/sessions'
+      path: '/sessions'
+      fullPath: '/w/$workspaceId/sessions'
+      preLoaderRoute: typeof WWorkspaceIdSessionsRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/settings': {
+      id: '/w/$workspaceId/settings'
+      path: '/settings'
+      fullPath: '/w/$workspaceId/settings'
+      preLoaderRoute: typeof WWorkspaceIdSettingsRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/staff': {
+      id: '/w/$workspaceId/staff'
+      path: '/staff'
+      fullPath: '/w/$workspaceId/staff'
+      preLoaderRoute: typeof WWorkspaceIdStaffRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/wall': {
+      id: '/w/$workspaceId/wall'
+      path: '/wall'
+      fullPath: '/w/$workspaceId/wall'
+      preLoaderRoute: typeof WWorkspaceIdWallRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
     }
   }
 }
 
+interface WWorkspaceIdRouteChildren {
+  WWorkspaceIdActionsRoute: typeof WWorkspaceIdActionsRoute
+  WWorkspaceIdActivityRoute: typeof WWorkspaceIdActivityRoute
+  WWorkspaceIdBotRoute: typeof WWorkspaceIdBotRoute
+  WWorkspaceIdDocumentsRoute: typeof WWorkspaceIdDocumentsRoute
+  WWorkspaceIdNoticesRoute: typeof WWorkspaceIdNoticesRoute
+  WWorkspaceIdSessionsRoute: typeof WWorkspaceIdSessionsRoute
+  WWorkspaceIdSettingsRoute: typeof WWorkspaceIdSettingsRoute
+  WWorkspaceIdStaffRoute: typeof WWorkspaceIdStaffRoute
+  WWorkspaceIdWallRoute: typeof WWorkspaceIdWallRoute
+  WWorkspaceIdIndexRoute: typeof WWorkspaceIdIndexRoute
+}
+
+const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
+  WWorkspaceIdActionsRoute: WWorkspaceIdActionsRoute,
+  WWorkspaceIdActivityRoute: WWorkspaceIdActivityRoute,
+  WWorkspaceIdBotRoute: WWorkspaceIdBotRoute,
+  WWorkspaceIdDocumentsRoute: WWorkspaceIdDocumentsRoute,
+  WWorkspaceIdNoticesRoute: WWorkspaceIdNoticesRoute,
+  WWorkspaceIdSessionsRoute: WWorkspaceIdSessionsRoute,
+  WWorkspaceIdSettingsRoute: WWorkspaceIdSettingsRoute,
+  WWorkspaceIdStaffRoute: WWorkspaceIdStaffRoute,
+  WWorkspaceIdWallRoute: WWorkspaceIdWallRoute,
+  WWorkspaceIdIndexRoute: WWorkspaceIdIndexRoute,
+}
+
+const WWorkspaceIdRouteWithChildren = WWorkspaceIdRoute._addFileChildren(
+  WWorkspaceIdRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
-  BotRoute: BotRoute,
+  DashboardRoute: DashboardRoute,
   HelpRoute: HelpRoute,
-  SettingsRoute: SettingsRoute,
-  WorkspacesRoute: WorkspacesRoute,
+  SetupRoute: SetupRoute,
+  VerifyRoute: VerifyRoute,
+  WWorkspaceIdRoute: WWorkspaceIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
