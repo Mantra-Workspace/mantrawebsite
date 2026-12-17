@@ -2,7 +2,9 @@
    Smooth scrolling and scroll-linked reveal animations.
    Imported last so it wins over the older IntersectionObserver reveal.
    Uses CSS scroll-driven animations (compositor friendly, in sync with
-   the scroll position). Browsers without support keep the old reveal.
+   the scroll position). Only opacity and transform are animated, so text
+   stays crisp and colours stay clean. Browsers without support keep the
+   old reveal.
    ===================================================================== */
 
 html {
@@ -18,7 +20,7 @@ html {
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    /* Sections and cards rise and sharpen as they enter the viewport. */
+    /* Sections and cards rise and fade in as they enter the viewport. */
     .reveal {
       opacity: 1;
       transform: none;
@@ -26,19 +28,17 @@ html {
       transition: none;
       animation: mk-scroll-rise linear both;
       animation-timeline: view();
-      animation-range: entry 0% cover 30%;
+      animation-range: entry 0% cover 28%;
     }
 
     @keyframes mk-scroll-rise {
       from {
         opacity: 0;
-        transform: translateY(26px);
-        filter: blur(4px);
+        transform: translateY(22px);
       }
       to {
         opacity: 1;
         transform: translateY(0);
-        filter: blur(0);
       }
     }
 
@@ -66,24 +66,6 @@ html {
 
     .faq.reveal {
       animation-range: entry 0% cover 16%;
-    }
-
-    /* The hero drifts up and softens a little as you scroll past it. */
-    .hero-inner {
-      animation: mk-hero-scroll linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 640px;
-    }
-
-    @keyframes mk-hero-scroll {
-      from {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-      to {
-        opacity: 0.3;
-        transform: translateY(-34px) scale(0.985);
-      }
     }
 
     /* Marquee label fades in with the scroll. */

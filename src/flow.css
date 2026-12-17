@@ -1,9 +1,8 @@
 /* =====================================================================
    Hero flow diagram (FlowAnimation). Imported after site.css.
-   Bare logos and text on the page (no cards): the three founder logos are
-   pulled together like droplets, blend through a gooey filter and settle
-   into the Mantra mark at the centre on every page load. Then the connector
-   lines draw and continuous blue data streams flow along them.
+   Bare logos and text on the page (no cards). The merge itself is an SVG
+   scene driven by one rAF clock in flow.tsx; this file styles the lines,
+   dots, nodes and the merge overlay.
    ===================================================================== */
 
 .hf {
@@ -15,14 +14,6 @@
 
 .hf-phase-pending {
   visibility: hidden;
-}
-
-.hf-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  pointer-events: none;
 }
 
 .hf-lines {
@@ -63,27 +54,20 @@
   }
 }
 
-/* Data dots: continuous dotted streams. Every dot shares the same 4s loop
-   (25 units per second) and the dash patterns repeat evenly over the 100-unit
-   path, so the loop is seamless: no blink, no pause. Input lines carry 4 dots
-   (one every 1s), output lines carry 2 (one every 2s); the lines are staggered
-   by 500ms so arrivals and departures match at 2 dots per second each way. */
+/* Data dots: continuous streams. Every line carries 2 evenly spaced dots
+   moving at the same speed (4800ms per loop, 20.8 units per second). The six
+   lines are staggered by 800ms, so one dot passes every 800ms across the
+   diagram. The dash pattern repeats evenly over the 100-unit path, so the
+   loop is seamless: no blink, no pause. */
 .hf-dot {
   fill: none;
   stroke: var(--m-accent);
-  stroke-width: 6.5;
+  stroke-width: 5.5;
   stroke-linecap: round;
+  stroke-dasharray: 0.01 49.99;
   stroke-dashoffset: 0;
   opacity: 0;
-  animation: hf-flow 4000ms linear infinite;
-}
-
-.hf-dot-in {
-  stroke-dasharray: 0.01 24.99;
-}
-
-.hf-dot-out {
-  stroke-dasharray: 0.01 49.99;
+  animation: hf-flow 4800ms linear infinite;
 }
 
 @keyframes hf-flow {
@@ -143,15 +127,26 @@
   color: var(--m-blurple, #5865f2);
 }
 
-/* Mantra mark: grows from the exact centre (50% / 50%).
+/* Merge overlay: full-box SVG scene, above the lines and nodes. */
+.hf-merge-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Mantra mark: sits at the exact centre (50% / 50%).
    Centring uses the individual `translate` property so animating `scale`
    keeps the mark anchored at the centre point. */
-
 .hf-core {
   translate: -50% -50%;
   display: grid;
   place-items: center;
-  animation-delay: calc(var(--hf-t, 0ms) + 120ms);
+  animation: none;
+  opacity: 1;
 }
 
 .hf-core svg {
@@ -169,209 +164,23 @@
   white-space: nowrap;
 }
 
-.hf-core.is-merging {
-  animation: hf-core-in 950ms cubic-bezier(0.22, 0.8, 0.3, 1) 2450ms both;
+/* While the SVG scene shows the mark, hide the HTML mark and fade the label in
+   as the mark lands. When the scene ends the HTML mark takes over on exactly
+   the same spot. */
+.hf-core.is-merging svg {
+  visibility: hidden;
 }
 
-@keyframes hf-core-in {
+.hf-core.is-merging strong {
+  animation: hf-label-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 2620ms both;
+}
+
+@keyframes hf-label-in {
   from {
     opacity: 0;
-    scale: 0.2;
   }
   to {
     opacity: 1;
-    scale: 1;
-  }
-}
-
-/* Merge stage: a sized box centred on the merge point so the gooey filter has
-   a real filter region. The three founder silhouettes are pulled toward the
-   centre, stretch like droplets and blend together through the filter. */
-
-.hf-merge {
-  position: absolute;
-  z-index: 3;
-  width: 640px;
-  height: 360px;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  pointer-events: none;
-  filter: url(#hf-goo);
-}
-
-.hf-founder {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  background: #0a0a0a;
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-  opacity: 0;
-  will-change: translate, scale, opacity;
-}
-
-.hf-founder-1 {
-  width: 44px;
-  height: 62px;
-  --hf-far: -260px;
-  animation:
-    hf-pull-l 2900ms cubic-bezier(0.5, 0, 0.2, 1) both,
-    hf-stretch-l 2900ms cubic-bezier(0.45, 0, 0.2, 1) both,
-    hf-fade 2900ms linear both;
-}
-
-.hf-founder-2 {
-  z-index: 2;
-  width: 66px;
-  height: 45px;
-  animation:
-    hf-pull-m 2900ms cubic-bezier(0.5, 0, 0.2, 1) both,
-    hf-stretch-m 2900ms cubic-bezier(0.45, 0, 0.2, 1) both,
-    hf-fade 2900ms linear both;
-}
-
-.hf-founder-3 {
-  width: 44px;
-  height: 58px;
-  --hf-far: 260px;
-  animation:
-    hf-pull-r 2900ms cubic-bezier(0.5, 0, 0.2, 1) both,
-    hf-stretch-r 2900ms cubic-bezier(0.45, 0, 0.2, 1) both,
-    hf-fade 2900ms linear both;
-}
-
-/* Pull: one smooth two-point move with a single easing curve (no holds). */
-@keyframes hf-pull-l {
-  from {
-    translate: calc(-50% + var(--hf-far)) -50%;
-  }
-  to {
-    translate: -50% -50%;
-  }
-}
-
-@keyframes hf-pull-r {
-  from {
-    translate: calc(-50% + var(--hf-far)) -50%;
-  }
-  to {
-    translate: -50% -50%;
-  }
-}
-
-@keyframes hf-pull-m {
-  from {
-    translate: -50% calc(-50% + 16px);
-  }
-  to {
-    translate: -50% -50%;
-  }
-}
-
-/* Stretch: side marks elongate toward the centre, middle mark stretches
-   vertically, then everything compresses into the centre blob. */
-@keyframes hf-stretch-l {
-  0% {
-    scale: 0.7 0.7;
-  }
-  55% {
-    scale: 1.05 0.95;
-  }
-  80% {
-    scale: 1.3 0.74;
-  }
-  100% {
-    scale: 0.45 0.45;
-  }
-}
-
-@keyframes hf-stretch-r {
-  0% {
-    scale: 0.7 0.7;
-  }
-  55% {
-    scale: 1.05 0.95;
-  }
-  80% {
-    scale: 1.3 0.74;
-  }
-  100% {
-    scale: 0.45 0.45;
-  }
-}
-
-@keyframes hf-stretch-m {
-  0% {
-    scale: 0.7 0.7;
-  }
-  55% {
-    scale: 0.92 1.08;
-  }
-  80% {
-    scale: 0.74 1.26;
-  }
-  100% {
-    scale: 0.45 0.45;
-  }
-}
-
-@keyframes hf-fade {
-  0% {
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  82% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-/* Neutral ink ripples where the droplets meet (replaces the old blue glow). */
-.hf-ripples {
-  position: absolute;
-  z-index: 3;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.hf-ripple {
-  position: absolute;
-  left: -60px;
-  top: -60px;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(0, 0, 0, 0.16);
-  opacity: 0;
-  animation: hf-ripple 1100ms cubic-bezier(0.25, 0.6, 0.3, 1) 2350ms both;
-}
-
-.hf-ripple-2 {
-  animation-delay: 2600ms;
-}
-
-@keyframes hf-ripple {
-  0% {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  25% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(2.4);
   }
 }
 
@@ -452,34 +261,6 @@
     font-size: 12px;
   }
 
-  .hf-merge {
-    filter: url(#hf-goo-sm);
-  }
-
-  .hf-founder-1 {
-    width: 29px;
-    height: 41px;
-    --hf-far: -132px;
-  }
-
-  .hf-founder-2 {
-    width: 44px;
-    height: 30px;
-  }
-
-  .hf-founder-3 {
-    width: 29px;
-    height: 38px;
-    --hf-far: 132px;
-  }
-
-  .hf-ripple {
-    left: -45px;
-    top: -45px;
-    width: 90px;
-    height: 90px;
-  }
-
   .hf-out {
     left: auto !important;
     right: 2px;
@@ -506,6 +287,11 @@
 
   .hf-node,
   .hf-core {
+    animation: none;
+    opacity: 1;
+  }
+
+  .hf-core.is-merging strong {
     animation: none;
     opacity: 1;
   }

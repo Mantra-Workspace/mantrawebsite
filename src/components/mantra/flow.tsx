@@ -1,20 +1,24 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Activity, CalendarDays, Gauge, TrendingUp } from "lucide-react";
-import { DiscordIcon, MantraMark, RobloxIcon } from "./brand";
+import { DiscordIcon, MANTRA_PATH, MantraMark, RobloxIcon } from "./brand";
 
 /**
  * Hero flow diagram.
  *
- * Every time the page loads (including a refresh), the three founding logos are
- * pulled together like droplets, blend into one blob through a gooey filter and
- * settle into the Mantra mark at the centre. Then the connector lines draw out
- * to Roblox, Discord and the four outputs, and blue data dots flow along them.
+ * On every page load (including a refresh) the three founding marks are pulled
+ * together like droplets, fuse into one blob through a crisp gooey filter and
+ * settle into the exact Mantra mark at the centre. Then the connector lines
+ * draw out to Roblox, Discord and the four outputs, and blue data dots flow
+ * along them.
  *
- * Dots are continuous streams: each input line carries 4 evenly spaced dots and
- * each output line carries 2, all moving at the same speed. The two input lines
- * are offset by 500ms and the four output lines are staggered by 500ms, so dots
- * arrive at Mantra and leave toward the outputs at the same rhythm (2 per
- * second each way) with no blink and no pause.
+ * The merge runs on one requestAnimationFrame clock with smooth easing curves,
+ * so every property (position, stretch, fade, scale) stays in step: no holds,
+ * no bounce, no jumps. The gooey filter outputs pure black with a steep alpha
+ * edge, so the shapes stay sharp on desktop and mobile.
+ *
+ * Dots are continuous streams: every line carries 2 evenly spaced dots moving
+ * at the same speed (4800ms per loop). The six lines are staggered by 800ms,
+ * so one dot passes every 800ms across the diagram with no blink or pause.
  *
  * Coordinates live in a 1000 x 360 box; nodes are placed in percentages of
  * that box so they stay on the lines at any width.
@@ -37,19 +41,299 @@ const OUT = outputs.map((o, i) => ({
   id: `out-${i}`,
   d: `M568 180 C682 180 708 ${o.y} 834 ${o.y}`,
 }));
-const founders = ["/brand/founder-1.png", "/brand/founder-2.png", "/brand/founder-3.png"];
+
+const FOUNDERS = [
+  { src: "/brand/founder-1.png", w: 44, h: 62, side: -1 },
+  { src: "/brand/founder-2.png", w: 66, h: 45, side: 0 },
+  { src: "/brand/founder-3.png", w: 44, h: 58, side: 1 },
+];
 
 const pct = (x: number, y: number) => ({ left: `${x / 10}%`, top: `${(y / 360) * 100}%` });
 
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeInOutCubic = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+
 type Phase = "pending" | "merge" | "done";
 
+/**
+ * Merge stage: a single SVG scene driven by one rAF clock.
+ * The three founder marks pull toward the centre with trailing droplets,
+ * fuse through the gooey filter, then the Mantra mark emerges from the blob
+ * and settles to the exact size and position of the real logo.
+ */
+function MergeScene({
+  rootRef,
+  onDone,
+}: {
+  rootRef: React.RefObject<HTMLDivElement | null>;
+  onDone: () => void;
+}) {
+  const founderRefs = useRef<(SVGGElement | null)[]>([]);
+  const tailRefs = useRef<(SVGCircleElement | null)[][]>([[], [], []]);
+  const crispMarkRef = useRef<SVGPathElement | null>(null);
+  const rippleRefs = useRef<(SVGCircleElement | null)[]>([]);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    // Measure the real logo so the SVG mark lands on exactly the same spot.
+    // Re-measured on resize so the merge stays centred at any width.
+    const measure = () => {
+      const rootRect = root.getBoundingClientRect();
+      const coreSvg = root.querySelector<SVGSVGElement>(".hf-core svg");
+      if (!rootRect.width || !coreSvg) return null;
+      const coreRect = coreSvg.getBoundingClientRect();
+      const unit = 1000 / rootRect.width;
+      const narrow = rootRect.width < 720;
+      return {
+        cx: (coreRect.left + coreRect.width / 2 - rootRect.left) * unit,
+        cy: (coreRect.top + coreRect.height / 2 - rootRect.top) * unit,
+        markW: coreRect.width * unit,
+        k: narrow ? 1.85 : 1.05,
+        startX: narrow ? 205 : 250,
+      };
+    };
+    let geo = measure();
+    if (!geo) {
+      doneRef.current();
+      return;
+    }
+    let currentT = 0;
+
+    const apply = (t: number) => {
+      currentT = t;
+      const { cx, cy, markW, k, startX } = geo!;
+      const fadeIn = easeOutCubic(seg(t, 0, 420));
+      const pull = easeInOutCubic(seg(t, 300, 1850));
+      const fadeOut = easeInOutSine(seg(t, 1880, 2350));
+      const founderOp = fadeIn * (1 - fadeOut);
+      const stretch = Math.sin(Math.PI * pull);
+      const scaleIn = 0.86 + 0.14 * easeOutCubic(seg(t, 0, 480));
+      const swell = 1 + 0.06 * easeInOutSine(seg(t, 900, 1850));
+
+      FOUNDERS.forEach((f, i) => {
+        const g = founderRefs.current[i];
+        if (!g) return;
+        const x = cx + f.side * startX * (1 - pull);
+        let sx: number;
+        let sy: number;
+        if (f.side === 0) {
+          sx = (1 - 0.12 * stretch) * swell;
+          sy = (1 + 0.22 * stretch) * swell;
+        } else {
+          sx = 1 + 0.32 * stretch;
+          sy = 1 - 0.14 * stretch;
+        }
+        const s = k * scaleIn;
+        g.setAttribute(
+          "transform",
+          `translate(${x.toFixed(2)} ${cy.toFixed(2)}) scale(${(sx * s).toFixed(4)} ${(sy * s).toFixed(4)})`,
+        );
+        g.setAttribute("opacity", founderOp.toFixed(3));
+
+        if (f.side !== 0) {
+          [110, 220].forEach((lag, j) => {
+            const tail = tailRefs.current[i]?.[j];
+            if (!tail) return;
+            const pLag = easeInOutCubic(seg(t - lag, 300, 1850));
+            const tx = cx + f.side * startX * (1 - pLag);
+            const r = (j === 0 ? 11 : 7) * k * scaleIn;
+            tail.setAttribute("cx", tx.toFixed(2));
+            tail.setAttribute("cy", cy.toFixed(2));
+            tail.setAttribute("r", r.toFixed(2));
+            tail.setAttribute("opacity", founderOp.toFixed(3));
+          });
+        }
+      });
+
+      // The crisp Mantra mark grows out of the black blob while the founders
+      // fade away beneath it (black on black, so the seam is invisible). No
+      // filtered copy of the mark is drawn, so its edges stay sharp and clean.
+      const markScale = 0.55 + 0.45 * easeOutCubic(seg(t, 1900, 3100));
+      const markTransform = `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${((markW / 1265) * markScale).toFixed(5)}) translate(-632.5 -381)`;
+      const crispIn = easeOutCubic(seg(t, 1900, 2350));
+      if (crispMarkRef.current) {
+        crispMarkRef.current.setAttribute("opacity", crispIn.toFixed(3));
+        crispMarkRef.current.setAttribute("transform", markTransform);
+      }
+
+      // Two thin grey ink rings expand from the merge point as the mark lands.
+      [1750, 1900].forEach((start, i) => {
+        const ring = rippleRefs.current[i];
+        if (!ring) return;
+        const q = easeOutCubic(seg(t, start, start + 1100));
+        const active = t >= start && t <= start + 1100;
+        ring.setAttribute("cx", cx.toFixed(2));
+        ring.setAttribute("cy", cy.toFixed(2));
+        ring.setAttribute("r", (34 + 112 * q).toFixed(2));
+        ring.setAttribute("opacity", active ? (0.7 * Math.sin(Math.PI * q)).toFixed(3) : "0");
+      });
+    };
+
+    apply(0);
+
+    const onResize = () => {
+      const next = measure();
+      if (!next) return;
+      geo = next;
+      apply(currentT);
+    };
+    window.addEventListener("resize", onResize);
+
+    let raf = 0;
+    let startTime = 0;
+    let cancelled = false;
+
+    const preload = Promise.all(
+      FOUNDERS.map(
+        (f) =>
+          new Promise<void>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+            img.src = f.src;
+          }),
+      ),
+    );
+    const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 400));
+
+    Promise.race([preload, timeout]).then(() => {
+      if (cancelled) return;
+      const tick = (now: number) => {
+        if (cancelled) return;
+        if (!startTime) startTime = now;
+        const t = now - startTime;
+        if (t >= MERGE_MS) {
+          apply(MERGE_MS);
+          doneRef.current();
+          return;
+        }
+        apply(t);
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [rootRef]);
+
+  return (
+    <svg
+      className="hf-merge-svg"
+      viewBox="0 0 1000 360"
+      preserveAspectRatio="xMidYMid meet"
+      aria-hidden="true"
+    >
+      <defs>
+        {/* Gooey filter: blur the alpha, then threshold it back to a crisp
+            pure-black shape. No grey haze, no colour tint. */}
+        <filter
+          id="hf-goo"
+          filterUnits="userSpaceOnUse"
+          x="0"
+          y="0"
+          width="1000"
+          height="360"
+          colorInterpolationFilters="sRGB"
+        >
+          <feGaussianBlur in="SourceGraphic" stdDeviation="4.5" result="blur" />
+          <feColorMatrix
+            in="blur"
+            mode="matrix"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 30 -13"
+          />
+        </filter>
+      </defs>
+
+      <g filter="url(#hf-goo)">
+        {FOUNDERS.map((f, i) => (
+          <g
+            key={f.src}
+            ref={(el) => {
+              founderRefs.current[i] = el;
+            }}
+            opacity="0"
+          >
+            <image
+              href={f.src}
+              x={-f.w / 2}
+              y={-f.h / 2}
+              width={f.w}
+              height={f.h}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          </g>
+        ))}
+        {FOUNDERS.map((f, i) =>
+          f.side === 0 ? null : (
+            <g key={`tail-${i}`}>
+              <circle
+                ref={(el) => {
+                  (tailRefs.current[i] ??= [])[0] = el;
+                }}
+                r="0"
+                fill="#0a0a0a"
+                opacity="0"
+              />
+              <circle
+                ref={(el) => {
+                  (tailRefs.current[i] ??= [])[1] = el;
+                }}
+                r="0"
+                fill="#0a0a0a"
+                opacity="0"
+              />
+            </g>
+          ),
+        )}
+      </g>
+
+      <path ref={crispMarkRef} d={MANTRA_PATH} fill="currentColor" opacity="0" />
+
+      {[0, 1].map((i) => (
+        <circle
+          key={i}
+          ref={(el) => {
+            rippleRefs.current[i] = el;
+          }}
+          cx="500"
+          cy="180"
+          r="0"
+          fill="none"
+          stroke="rgba(0, 0, 0, 0.12)"
+          strokeWidth="1.5"
+          opacity="0"
+        />
+      ))}
+    </svg>
+  );
+}
+
 export function FlowAnimation({ compact = false }: { compact?: boolean }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("pending");
+  const [merging, setMerging] = useState(false);
 
   // Play the merge on every load (including refresh) unless motion is reduced.
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setPhase(compact || reduce ? "done" : "merge");
+    if (compact || reduce) {
+      setPhase("done");
+      setMerging(false);
+    } else {
+      setPhase("merge");
+      setMerging(true);
+    }
   }, [compact]);
 
   const wait = phase === "merge" ? MERGE_MS : 0;
@@ -58,49 +342,13 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
 
   return (
     <div
+      ref={rootRef}
       className={`hf hf-phase-${phase} ${compact ? "hf-compact" : ""}`}
-      style={{ "--hf-t": `${wait}ms` } as CSSProperties}
       role="img"
       aria-label="Roblox and Discord sync with Mantra, which runs sessions, promotions, activity and quota"
     >
       {phase !== "pending" && (
         <>
-          {/* Gooey metaball filter used by the merge stage */}
-          <svg className="hf-defs" width="0" height="0" aria-hidden="true">
-            <defs>
-              <filter
-                id="hf-goo"
-                x="-20%"
-                y="-20%"
-                width="140%"
-                height="140%"
-                colorInterpolationFilters="sRGB"
-              >
-                <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="blur" />
-                <feColorMatrix
-                  in="blur"
-                  mode="matrix"
-                  values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 30 -14"
-                />
-              </filter>
-              <filter
-                id="hf-goo-sm"
-                x="-20%"
-                y="-20%"
-                width="140%"
-                height="140%"
-                colorInterpolationFilters="sRGB"
-              >
-                <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
-                <feColorMatrix
-                  in="blur"
-                  mode="matrix"
-                  values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 30 -14"
-                />
-              </filter>
-            </defs>
-          </svg>
-
           <svg
             className="hf-lines"
             viewBox="0 0 1000 360"
@@ -133,7 +381,7 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
                   d={p.d}
                   pathLength={100}
                   className="hf-dot hf-dot-in"
-                  style={{ animationDelay: `${dotBase + i * 500}ms` }}
+                  style={{ animationDelay: `${dotBase + i * 800}ms` }}
                 />
               </g>
             ))}
@@ -150,7 +398,7 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
                   d={p.d}
                   pathLength={100}
                   className="hf-dot hf-dot-out"
-                  style={{ animationDelay: `${dotBase + i * 500}ms` }}
+                  style={{ animationDelay: `${dotBase + (i + 2) * 800}ms` }}
                 />
               </g>
             ))}
@@ -168,26 +416,10 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
             <span>Discord</span>
           </div>
 
-          {phase === "merge" && (
-            <>
-              <div className="hf-merge" style={pct(500, 180)} aria-hidden="true">
-                {founders.map((src, i) => (
-                  <span
-                    key={src}
-                    className={`hf-founder hf-founder-${i + 1}`}
-                    style={{ maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` }}
-                  />
-                ))}
-              </div>
-              <div className="hf-ripples" style={pct(500, 180)} aria-hidden="true">
-                <span className="hf-ripple" />
-                <span className="hf-ripple hf-ripple-2" />
-              </div>
-            </>
-          )}
+          {merging && <MergeScene rootRef={rootRef} onDone={() => setMerging(false)} />}
 
           <div
-            className={`hf-node hf-core ${phase === "merge" ? "is-merging" : ""}`}
+            className={`hf-node hf-core ${merging ? "is-merging" : ""}`}
             style={pct(500, 180)}
           >
             <MantraMark size={compact ? 52 : 104} />
