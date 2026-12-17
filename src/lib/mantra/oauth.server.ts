@@ -401,6 +401,7 @@ async function findOrCreateUser(profile: OAuthProfile) {
   const admin = service();
   const meta = metadataFor(profile);
   let user = await findUserByMetadata(admin, `${profile.provider}_id`, profile.providerId);
+  if (!user) user = await findUserThroughOtherProvider(admin, profile);
   if (!user && profile.email) user = await findUserByEmail(admin, profile.email);
   if (user) {
     const merged = { ...(user.user_metadata ?? {}), ...meta };
@@ -410,6 +411,7 @@ async function findOrCreateUser(profile: OAuthProfile) {
     });
     if (error) throw new Error("Your account could not be updated. Try again.");
     await updateProfileRow(admin, user.id, profile);
+    await saveVerifiedLink(admin, user.id, merged);
     return data.user ?? user;
   }
   const email = profile.email ?? `${profile.provider}-${profile.providerId}@login.mantra.invalid`;
@@ -436,10 +438,111 @@ async function linkProviderToUser(uid: string, profile: OAuthProfile) {
   const admin = service();
   const { data, error } = await admin.auth.admin.getUserById(uid);
   if (error || !data.user) throw new Error("Please sign in again.");
+  const key = `${profile.provider}_id`;
+  const other = await findUserByMetadata(admin, key, profile.providerId);
+  if (other && other.id !== uid) await mergeAccountInto(admin, other, uid, profile.provider);
   const merged = { ...(data.user.user_metadata ?? {}), ...metadataFor(profile) };
   const { error: upError } = await admin.auth.admin.updateUserById(uid, { user_metadata: merged });
   if (upError) throw new Error("Your account could not be updated. Try again.");
   await updateProfileRow(admin, uid, profile);
+  await saveVerifiedLink(admin, uid, merged);
+}
+
+/**
+ * Signed out and logging in with one provider: find the account that already has the other one,
+ * through the Discord <-> Roblox link the bot's /verify saved.
+ */
+async function findUserThroughOtherProvider(admin: Admin, profile: OAuthProfile) {
+  const q = admin.from("verified_accounts").select("discord_id, roblox_user_id, user_id");
+  const { data } = await (
+    profile.provider === "discord"
+      ? q.eq("discord_id", profile.providerId)
+      : q.eq("roblox_user_id", Number(profile.providerId))
+  ).limit(1);
+  const link = (data ?? [])[0] as
+    { discord_id: string; roblox_user_id: number; user_id: string | null } | undefined;
+  if (!link) return null;
+  if (link.user_id) {
+    const { data: byId } = await admin.auth.admin.getUserById(link.user_id);
+    if (byId?.user) return byId.user;
+  }
+  return profile.provider === "discord"
+    ? findUserByMetadata(admin, "roblox_id", String(link.roblox_user_id))
+    : findUserByMetadata(admin, "discord_id", link.discord_id);
+}
+
+/** When an account has both Discord and Roblox, record the link so the bot treats it as verified. */
+async function saveVerifiedLink(admin: Admin, uid: string, meta: Record<string, unknown>) {
+  const discordId = meta["discord_id"];
+  const robloxId = meta["roblox_id"];
+  if (typeof discordId !== "string" || !robloxId) return;
+  const { error } = await admin.from("verified_accounts").upsert(
+    {
+      discord_id: discordId,
+      roblox_user_id: Number(robloxId),
+      roblox_username: String(meta["roblox_username"] ?? meta["roblox_name"] ?? "Unknown"),
+      user_id: uid,
+      method: "oauth",
+      verified_at: new Date().toISOString(),
+    },
+    { onConflict: "discord_id" },
+  );
+  if (error) console.error("[oauth] verified link failed:", error.message);
+}
+
+/**
+ * Two accounts for one person: move what the other account owns into `uid`, then take the
+ * provider off the other account so that login always lands on `uid` from now on.
+ */
+async function mergeAccountInto(
+  admin: Admin,
+  other: { id: string; user_metadata?: Record<string, unknown> | null },
+  uid: string,
+  provider: Provider,
+) {
+  await admin.from("workspaces").update({ owner_id: uid }).eq("owner_id", other.id);
+  const { data: memberships } = await admin
+    .from("workspace_members")
+    .select("workspace_id, role")
+    .eq("user_id", other.id);
+  const rank: Record<string, number> = { staff: 1, manager: 2, admin: 3, owner: 4 };
+  for (const m of (memberships ?? []) as { workspace_id: string; role: string }[]) {
+    const { data: mine } = await admin
+      .from("workspace_members")
+      .select("role")
+      .eq("workspace_id", m.workspace_id)
+      .eq("user_id", uid)
+      .maybeSingle();
+    const current = (mine as { role: string } | null)?.role;
+    if (!current) {
+      await admin
+        .from("workspace_members")
+        .insert({ workspace_id: m.workspace_id, user_id: uid, role: m.role });
+    } else if ((rank[m.role] ?? 0) > (rank[current] ?? 0)) {
+      await admin
+        .from("workspace_members")
+        .update({ role: m.role })
+        .eq("workspace_id", m.workspace_id)
+        .eq("user_id", uid);
+    }
+  }
+  await admin.from("workspace_members").delete().eq("user_id", other.id);
+  for (const table of ["platform_admins", "site_staff"]) {
+    const { data: row } = await admin.from(table).select("*").eq("user_id", other.id).maybeSingle();
+    if (!row) continue;
+    const { data: mine } = await admin
+      .from(table)
+      .select("user_id")
+      .eq("user_id", uid)
+      .maybeSingle();
+    if (!mine) await admin.from(table).insert({ ...(row as object), user_id: uid });
+    await admin.from(table).delete().eq("user_id", other.id);
+  }
+  await admin.from("verified_accounts").update({ user_id: uid }).eq("user_id", other.id);
+  const meta = { ...(other.user_metadata ?? {}) };
+  for (const k of [`${provider}_id`, `${provider}_name`, "provider_id"]) delete meta[k];
+  meta["merged_into"] = uid;
+  await admin.auth.admin.updateUserById(other.id, { user_metadata: meta });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -531,7 +634,15 @@ async function finishOAuth(request: Request, provider: Provider) {
     return fail(e instanceof Error ? e.message : "Sign-in failed. Try again.");
   }
   const session = await getSessionFromRequest(request);
-  const linkUid = stateData.link ? (session?.uid ?? stateData.uid) : null;
+  const currentUid = session?.uid ?? stateData.uid;
+  let linkUid = stateData.link ? currentUid : null;
+  if (!linkUid && currentUid) {
+    // Already signed in with the other provider: add this one to the same account.
+    const { data: current } = await service().auth.admin.getUserById(currentUid);
+    const meta = (current?.user?.user_metadata ?? {}) as Record<string, unknown>;
+    const existing = meta[`${provider}_id`];
+    if (current?.user && (!existing || existing === profile.providerId)) linkUid = currentUid;
+  }
   try {
     if (linkUid) {
       await linkProviderToUser(linkUid, profile);

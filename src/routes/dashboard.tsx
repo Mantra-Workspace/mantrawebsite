@@ -9,6 +9,7 @@ import { SiteNav } from "@/components/mantra/site-chrome";
 import { CreateWorkspaceModal, JoinWorkspaceModal } from "@/components/mantra/create-workspace";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { ErrorNote } from "@/components/mantra/ui";
+import { LinkAccounts } from "@/components/mantra/link-accounts";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { getSiteAnnouncements } from "@/lib/mantra/site.functions";
 
@@ -73,6 +74,8 @@ function Dashboard() {
             </button>
           </div>
         </div>
+
+        <LinkAccounts user={user} />
 
         {(notices.data ?? []).map((n) => (
           <div key={n.id} className={`banner banner-${n.tone}`}>
