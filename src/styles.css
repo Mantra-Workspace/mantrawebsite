@@ -9,6 +9,7 @@
 @source "../src";
 @import "tw-animate-css";
 @import "./mantra.css";
+@import "./site.css";
 
 @custom-variant dark (&:is(.dark *));
 
