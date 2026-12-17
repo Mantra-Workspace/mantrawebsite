@@ -109,7 +109,7 @@ export const botFeatures = [
   },
   {
     icon: Lock,
-    title: "Alt locks",
+    title: "Alt locks (Pro)",
     text: "Stop throwaway accounts at the door. Set a minimum Discord and Roblox account age, require verification, then kick or hold anyone who doesn't pass.",
   },
   {
@@ -143,7 +143,8 @@ function usePlans() {
         "5 people per workspace",
         "Sessions, promotions, leave and announcements",
         "Activity and points quota",
-        "Verification, rank roles, alt lock and moderation",
+        "Verification, rank roles and moderation",
+        "A verify panel with /verifychannel",
         "500 API requests a day",
       ],
     },
@@ -156,6 +157,8 @@ function usePlans() {
         "Up to 15 workspaces",
         "20 people per workspace",
         "Your own invite codes",
+        "Alt lock against throwaway accounts",
+        "/update everyone and /update role",
         "Auto flag for scams and mass bans",
         "Live documents that update themselves",
         "Run Mantra as your own bot",
@@ -246,6 +249,7 @@ export function BotSection() {
             {[
               ["/verify", "Link your Roblox account"],
               ["/update", "Refresh your roles and nickname"],
+                ["/verifychannel", "Post a verify panel with buttons"],
               ["/warn", "Give someone a warning"],
               ["/ban", "Ban someone and log the case"],
               ["/history", "See everything on someone's record"],

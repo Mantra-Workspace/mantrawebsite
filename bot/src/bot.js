@@ -1,7 +1,7 @@
 import { ActivityType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { checkDatabase, db, forgetGuild, missingTables, workspaceForGuild } from './db.js';
 import { definitions, handleInteraction, syncGuildCommands } from './commands.js';
-import { logTo, refreshGuildCache, sessionCard, syncMember } from './sync.js';
+import { logTo, refreshGuildCache, sessionCard, syncMany, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
 import { applyCase, checkAltLock, notifyMember } from './moderation.js';
 import { decryptToken } from './crypto.js';
@@ -182,14 +182,7 @@ async function runJobs() {
 /** Applies roles and nicknames to every member, gently enough to stay under Discord's limits. */
 async function syncAll(guild, ws) {
   const members = await guild.members.fetch();
-  let n = 0;
-  for (const m of members.values()) {
-    if (m.user.bot) continue;
-    await syncMember(m, ws).catch(() => {});
-    if (++n % 10 === 0) await new Promise((r) => setTimeout(r, 1000));
-    if (n >= 2000) break;
-  }
-  return n;
+  return (await syncMany(members.values(), ws)).checked;
 }
 
 async function runJob(job, ws, guild, client) {

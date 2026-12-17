@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
@@ -10,17 +10,11 @@ import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { ErrorNote, Field, PageHeader, Toggle, timeAgo } from "@/components/mantra/ui";
 import { lookupRobloxGroup } from "@/lib/mantra/api.functions";
 import { getSiteSettings } from "@/lib/mantra/setup.functions";
-import {
-  can,
-  useDeleteRecord,
-  useRecords,
-  useSaveRecord,
-  useUpdateWorkspace,
-  useWorkspace,
-} from "@/lib/mantra/hooks";
+import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import { DISCORD_BOT_PERMISSIONS } from "@/lib/mantra/templates";
 import type { BotJob, RoleBind, WorkspaceSummary } from "@/lib/mantra/types";
 import { LinkedServers } from "@/components/mantra/linked-servers";
+import { WorkspaceDraft, useDraftSet } from "@/components/mantra/workspace-draft";
 
 export const Route = createFileRoute("/w/$workspaceId/bot")({
   validateSearch: (search: Record<string, unknown>): { tab?: "members" | "channels" | "safety" } =>
@@ -100,28 +94,32 @@ function BotPage() {
           )}
         </>
       )}
-      <fieldset disabled={!admin} className="bare">
-        {tab === "members" && (
-          <>
-            <Verification ws={ws} />
-            <Section
-              title="Rank roles"
-              text="One Discord role for each rank in your Roblox group. Pick names and colours, and the bot creates the roles and gives everyone the right one."
-            >
-              <RankRoles ws={ws} />
-            </Section>
-            <RoleBinds ws={ws} />
-            <MemberSync ws={ws} />
-          </>
+      <WorkspaceDraft ws={ws}>
+        {(ws) => (
+          <fieldset disabled={!admin} className="bare">
+            {tab === "members" && (
+              <>
+                <Verification ws={ws} />
+                <Section
+                  title="Rank roles"
+                  text="One Discord role for each rank in your Roblox group. Pick names and colours, and the bot creates the roles and gives everyone the right one."
+                >
+                  <RankRoles ws={ws} />
+                </Section>
+                <RoleBinds ws={ws} />
+                <MemberSync ws={ws} />
+              </>
+            )}
+            {tab === "channels" && <Channels ws={ws} />}
+            {tab === "safety" && (
+              <>
+                <ModerationCommands ws={ws} />
+                <AltLock ws={ws} />
+              </>
+            )}
+          </fieldset>
         )}
-        {tab === "channels" && <Channels ws={ws} />}
-        {tab === "safety" && (
-          <>
-            <ModerationCommands ws={ws} />
-            <AltLock ws={ws} />
-          </>
-        )}
-      </fieldset>
+      </WorkspaceDraft>
     </div>
   );
 }
@@ -157,7 +155,7 @@ function SetupGuide({ ws, go }: { ws: WorkspaceSummary; go: (t: BotTab) => void 
     {
       done: !!ws.moderation_commands_enabled || !!ws.alt_lock_enabled,
       title: "Decide on safety tools",
-      text: "Moderation commands and the alt lock are off until you want them.",
+      text: "Moderation commands and the alt lock (Pro) are off until you want them.",
       tab: "safety",
       optional: true,
     },
@@ -327,8 +325,8 @@ function RoleSelect({
       <input
         aria-label={label}
         placeholder="Role ID"
-        defaultValue={value ?? ""}
-        onBlur={(e) => onChange(e.target.value.trim() || null)}
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value.trim() || null)}
       />
     );
   return (
@@ -376,8 +374,8 @@ function ChannelSelect({
       <input
         aria-label={label}
         placeholder="Channel ID"
-        defaultValue={value ?? ""}
-        onBlur={(e) => onChange(e.target.value.trim() || null)}
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value.trim() || null)}
       />
     );
   return (
@@ -397,27 +395,9 @@ function ChannelSelect({
 }
 
 function Verification({ ws }: { ws: WorkspaceSummary }) {
-  const update = useUpdateWorkspace(ws.id);
-  const queue = useSaveRecord("bot_jobs", ws.id);
-  const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
-  const [nick, setNick] = useState(ws.nickname_template);
-  const saveNickname = () => {
-    const value = nick.trim();
-    if (!value || value === ws.nickname_template) return;
-    update.mutate(
-      { nickname_template: value },
-      {
-        onSuccess: () => {
-          if (!ws.bot_connected_at) return;
-          // Re-apply the new template to everyone in the server.
-          queue.mutate(
-            { values: { kind: "sync_all", payload: {} } },
-            { onSuccess: () => toast.success("Nickname saved. The bot is renaming members now.") },
-          );
-        },
-      },
-    );
-  };
+  const set = useDraftSet();
+  const nick = ws.nickname_template;
+  const setNick = (v: string) => set({ nickname_template: v.slice(0, 60) });
   return (
     <Section
       title="Verification"
@@ -478,13 +458,7 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
             </p>
           </div>
           <div className="nick-edit">
-            <input
-              value={nick}
-              maxLength={60}
-              onChange={(e) => setNick(e.target.value)}
-              onBlur={saveNickname}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            />
+            <input value={nick} maxLength={60} onChange={(e) => setNick(e.target.value)} />
             <div className="nick-tags">
               {["{roblox-name}", "{display-name}", "{rank}", "{discord-name}"].map((t) => (
                 <button
@@ -492,9 +466,7 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
                   type="button"
                   className="chip"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() =>
-                    setNick((v) => (v + (v && !v.endsWith(" ") ? " " : "") + t).slice(0, 60))
-                  }
+                  onClick={() => setNick(nick + (nick && !nick.endsWith(" ") ? " " : "") + t)}
                 >
                   {t}
                 </button>
@@ -510,7 +482,7 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
                   .replaceAll("{discord-name}", "builder")
                   .slice(0, 32) || "empty"}
               </strong>
-              . Saving renames everyone in the server.
+              . When you save, the bot renames everyone in the server.
             </small>
           </div>
         </div>
@@ -520,8 +492,7 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
 }
 
 function Channels({ ws }: { ws: WorkspaceSummary }) {
-  const update = useUpdateWorkspace(ws.id);
-  const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
+  const set = useDraftSet();
   return (
     <Section
       title="Channels & messages"
@@ -552,13 +523,9 @@ function Channels({ ws }: { ws: WorkspaceSummary }) {
               </Field>
               <Field label="Message">
                 <input
-                  defaultValue={ws.welcome_message}
+                  value={ws.welcome_message}
                   maxLength={500}
-                  onBlur={(e) =>
-                    e.target.value !== ws.welcome_message &&
-                    e.target.value.trim() &&
-                    set({ welcome_message: e.target.value })
-                  }
+                  onChange={(e) => set({ welcome_message: e.target.value })}
                 />
               </Field>
             </div>
@@ -736,8 +703,7 @@ function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
 }
 
 function ModerationCommands({ ws }: { ws: WorkspaceSummary }) {
-  const update = useUpdateWorkspace(ws.id);
-  const queue = useSaveRecord("bot_jobs", ws.id);
+  const set = useDraftSet();
   return (
     <Section
       title="Moderation commands"
@@ -746,16 +712,7 @@ function ModerationCommands({ ws }: { ws: WorkspaceSummary }) {
         <Toggle
           label="Moderation commands"
           checked={!!ws.moderation_commands_enabled}
-          onChange={(v) =>
-            update.mutate(
-              { moderation_commands_enabled: v },
-              {
-                onSuccess: () =>
-                  ws.bot_connected_at &&
-                  queue.mutate({ values: { kind: "refresh_guild", payload: {} } }),
-              },
-            )
-          }
+          onChange={(v) => set({ moderation_commands_enabled: v })}
         />
       }
     >
@@ -812,20 +769,36 @@ function MemberSync({ ws }: { ws: WorkspaceSummary }) {
 }
 
 function AltLock({ ws }: { ws: WorkspaceSummary }) {
-  const update = useUpdateWorkspace(ws.id);
-  const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
+  const set = useDraftSet();
+  const pro = ws.plan === "pro" || ws.plan === "ultra";
   return (
     <Section
       title="Alt lock"
       text="Checks everyone who joins your server and stops new or throwaway accounts."
       aside={
-        <Toggle
-          label="Alt lock"
-          checked={ws.alt_lock_enabled}
-          onChange={(v) => set({ alt_lock_enabled: v })}
-        />
+        pro ? (
+          <Toggle
+            label="Alt lock"
+            checked={ws.alt_lock_enabled}
+            onChange={(v) => set({ alt_lock_enabled: v })}
+          />
+        ) : (
+          <span className="chip chip-plan">Pro</span>
+        )
       }
     >
+      {!pro && (
+        <div className="pro-note">
+          <strong>Alt lock is part of Pro.</strong>
+          <span>
+            Pro also adds <code>/update everyone</code> and <code>/update role</code>, so you can
+            refresh a whole rank or server in one go.
+          </span>
+          <Link to="/pricing" className="btn btn-light btn-sm">
+            See Pro
+          </Link>
+        </div>
+      )}
       <div className={`settings-list ${ws.alt_lock_enabled ? "" : "is-dim"}`}>
         <div className="setting">
           <div>
@@ -836,10 +809,11 @@ function AltLock({ ws }: { ws: WorkspaceSummary }) {
             type="number"
             min={0}
             max={3650}
-            defaultValue={ws.alt_min_discord_days}
-            onBlur={(e) =>
-              Number(e.target.value) !== ws.alt_min_discord_days &&
-              set({ alt_min_discord_days: Number(e.target.value) })
+            value={ws.alt_min_discord_days}
+            onChange={(e) =>
+              set({
+                alt_min_discord_days: Math.max(0, Math.min(3650, Number(e.target.value) || 0)),
+              })
             }
           />
         </div>
@@ -852,10 +826,9 @@ function AltLock({ ws }: { ws: WorkspaceSummary }) {
             type="number"
             min={0}
             max={3650}
-            defaultValue={ws.alt_min_roblox_days}
-            onBlur={(e) =>
-              Number(e.target.value) !== ws.alt_min_roblox_days &&
-              set({ alt_min_roblox_days: Number(e.target.value) })
+            value={ws.alt_min_roblox_days}
+            onChange={(e) =>
+              set({ alt_min_roblox_days: Math.max(0, Math.min(3650, Number(e.target.value) || 0)) })
             }
           />
         </div>

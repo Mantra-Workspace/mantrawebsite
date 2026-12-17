@@ -91,7 +91,10 @@ export function ConfirmHost() {
         aria-label={pending.title}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <span className={`blk-confirm-icon ${pending.danger ? "is-danger" : ""}`} aria-hidden="true">
+        <span
+          className={`blk-confirm-icon ${pending.danger ? "is-danger" : ""}`}
+          aria-hidden="true"
+        >
           {pending.danger ? (
             <Trash2 size={22} />
           ) : input ? (
@@ -179,14 +182,18 @@ export function Checkbox({
 }
 
 // ------------------------------------------------------------------------ save bar
-/** Floats in from the bottom when there are unsaved changes. */
+/**
+ * Floats in from the bottom when there are unsaved changes, like Discord's.
+ * Bump `shake` to nudge it when someone tries to leave without saving.
+ */
 export function SaveBar({
   dirty,
   saving,
   onSave,
   onDiscard,
   form,
-  label = "You have unsaved changes",
+  shake = 0,
+  label = "Careful, you have unsaved changes",
 }: {
   dirty: boolean;
   saving?: boolean;
@@ -194,20 +201,28 @@ export function SaveBar({
   onDiscard: () => void;
   /** Submit this form id instead of calling onSave. */
   form?: string;
+  shake?: number;
   label?: string;
 }) {
+  const [shaking, setShaking] = useState(false);
+  useEffect(() => {
+    if (!shake) return;
+    setShaking(true);
+    const t = window.setTimeout(() => setShaking(false), 520);
+    return () => window.clearTimeout(t);
+  }, [shake]);
   if (!dirty || typeof document === "undefined") return null;
   return createPortal(
-    <div className="blk-savebar" role="status">
-      <span>{label}</span>
+    <div className={`blk-savebar ${shaking ? "is-shaking" : ""}`} role="status">
+      <span>{shaking ? "Save or reset your changes first" : label}</span>
       <div className="blk-savebar-actions">
-        <button type="button" className="blk-btn blk-btn-soft blk-btn-sm" onClick={onDiscard}>
-          Discard
+        <button type="button" className="blk-savebar-reset" onClick={onDiscard}>
+          Reset
         </button>
         <button
           type={form ? "submit" : "button"}
           form={form}
-          className="blk-btn blk-btn-sm"
+          className="blk-btn blk-btn-sm blk-btn-save"
           disabled={saving}
           onClick={form ? undefined : onSave}
         >
