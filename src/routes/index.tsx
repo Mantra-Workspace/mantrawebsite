@@ -336,7 +336,7 @@ function Landing() {
         </div>
       </section>
 
-      <section className="section faq-section">
+      <section id="faq" className="section faq-section">
         <div className="section-head reveal">
           <span className="eyebrow">FAQ</span>
           <h2>Questions</h2>
