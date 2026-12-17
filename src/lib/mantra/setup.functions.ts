@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { anonClient, authProviders, safeEqual, serviceClient } from "./service.server";
+import { isPlatformAdmin } from "./access.server";
+import { anonClient, safeEqual, serviceClient } from "./service.server";
 
 /**
  * Is the one-time admin setup still open? Public, and reveals nothing except
@@ -58,22 +59,21 @@ export type SetupCheck = { id: string; label: string; done: boolean; help: strin
 export const adminSetupStatus = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("mantra_is_platform_admin");
-    if (isAdmin !== true) throw new Error("You don't have access to this page.");
-    const [{ data: settings }, providers] = await Promise.all([
-      context.supabase
-        .from("site_settings")
-        .select("discord_client_id, bot_last_seen, setup_dismissed_at")
-        .eq("id", 1)
-        .maybeSingle(),
-      authProviders().catch(() => ({}) as Record<string, boolean>),
-    ]);
+    const isAdmin =
+      context.session === "cookie"
+        ? await isPlatformAdmin(context.supabase, context.userId)
+        : (await context.supabase.rpc("mantra_is_platform_admin")).data === true;
+    if (!isAdmin) throw new Error("You don't have access to this page.");
+    const { data: settings } = await context.supabase
+      .from("site_settings")
+      .select("discord_client_id, bot_last_seen, setup_dismissed_at")
+      .eq("id", 1)
+      .maybeSingle();
     const s = settings as {
       discord_client_id: string | null;
       bot_last_seen: string | null;
       setup_dismissed_at: string | null;
     } | null;
-    const robloxOn = Object.entries(providers).some(([k, v]) => k.includes("roblox") && v);
     const botOnline = !!s?.bot_last_seen && Date.now() - Date.parse(s.bot_last_seen) < 3 * 60000;
     const checks: SetupCheck[] = [
       {
@@ -85,14 +85,14 @@ export const adminSetupStatus = createServerFn({ method: "GET" })
       {
         id: "discord-login",
         label: "Discord sign-in turned on",
-        done: providers["discord"] === true,
-        help: "Supabase → Authentication → Providers → Discord. Paste your Discord app's client ID and secret there.",
+        done: !!process.env["DISCORD_CLIENT_SECRET"],
+        help: "Set DISCORD_CLIENT_SECRET on the server and add the /auth/discord/callback URL to your Discord app.",
       },
       {
         id: "roblox-login",
         label: "Roblox sign-in turned on",
-        done: robloxOn,
-        help: "Supabase → Authentication → Providers → add a custom OIDC provider named custom:roblox with your Roblox OAuth app.",
+        done: !!(process.env["ROBLOX_CLIENT_ID"] && process.env["ROBLOX_CLIENT_SECRET"]),
+        help: "Set ROBLOX_CLIENT_ID and ROBLOX_CLIENT_SECRET on the server and add the /auth/roblox/callback URL to your Roblox OAuth app.",
       },
       {
         id: "discord-client",
@@ -127,6 +127,17 @@ export const adminUpdateSettings = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    if (context.session === "cookie") {
+      if (!(await isPlatformAdmin(context.supabase, context.userId))) {
+        throw new Error("You don't have access to this page.");
+      }
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (data.discordClientId !== null) patch["discord_client_id"] = data.discordClientId;
+      if (data.dismiss) patch["setup_dismissed_at"] = new Date().toISOString();
+      const { error } = await context.supabase.from("site_settings").update(patch).eq("id", 1);
+      if (error) throw new Error("Settings could not be saved.");
+      return { ok: true };
+    }
     const { error } = await context.supabase.rpc("mantra_admin_update_settings", {
       p_discord_client_id: data.discordClientId,
       p_dismiss: data.dismiss,

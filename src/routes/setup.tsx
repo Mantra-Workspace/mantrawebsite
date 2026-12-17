@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BrandLockup, DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
+import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { ErrorNote, Field, Spinner } from "@/components/mantra/ui";
@@ -12,7 +13,7 @@ import { signInWith, type Provider } from "@/lib/mantra/oauth";
 
 export const Route = createFileRoute("/setup")({
   head: () => ({
-    meta: [{ title: "Set up Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Mantra Setup" }, { name: "robots", content: "noindex" }],
   }),
   component: SetupPage,
 });
@@ -47,25 +48,30 @@ function SetupPage() {
   if (status.isPending || !ready) return <Spinner />;
   if (!status.data?.open) {
     return (
-      <div className="verify-page">
-        <div className="verify-card">
-          <h1>{status.data?.databaseReady === false ? "Not ready yet" : "Page not found"}</h1>
+      <>
+        <SiteNav />
+        <div className="verify-page">
+          <div className="verify-card">
+            <h1>{status.data?.databaseReady === false ? "Not ready yet" : "Page not found"}</h1>
           <p>
             {status.data?.databaseReady === false
               ? "The database update (docs/database.sql) hasn't been applied yet. Once it is, come back here to create the admin account."
               : "This page doesn't exist."}
-          </p>
-          <Link to="/" className="btn btn-light">
-            Go home
-          </Link>
+            </p>
+            <Link to="/" className="btn btn-light">
+              Go home
+            </Link>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="verify-page">
-      <div className="verify-card setup-card-page intro-1">
+    <>
+      <SiteNav />
+      <div className="verify-page">
+        <div className="verify-card setup-card-page intro-1">
         <BrandLockup size={56} />
         <h1>Create the admin account</h1>
         <p>
@@ -116,8 +122,9 @@ function SetupPage() {
             </button>
           </form>
         )}
-        {(run.error ?? signInError) ? <ErrorNote error={run.error ?? signInError} /> : null}
+          {(run.error ?? signInError) ? <ErrorNote error={run.error ?? signInError} /> : null}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

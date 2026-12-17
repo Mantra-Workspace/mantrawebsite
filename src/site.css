@@ -881,3 +881,19 @@ h1.auth__title {
     transition: none;
   }
 }
+
+/* Links inside the How It Works steps */
+.step-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 14px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--m-text);
+  border-bottom: 1px solid transparent;
+}
+
+.step-link:hover {
+  border-bottom-color: var(--m-text);
+}

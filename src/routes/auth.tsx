@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
+import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { supabase } from "@/integrations/supabase/client";
 import { signInWith, type Provider } from "@/lib/mantra/oauth";
@@ -21,15 +22,16 @@ export const Route = createFileRoute("/auth")({
   validateSearch: z.object({
     next: z.string().startsWith("/").optional(),
     mode: z.enum(["login", "signup"]).optional(),
+    error: z.string().optional(),
   }),
   head: () => ({
     meta: [
-      { title: "Log in | Mantra" },
+      { title: "Mantra" },
       {
         name: "description",
         content: "Log in or create your Mantra account to open your Roblox studio workspace.",
       },
-      { property: "og:title", content: "Log in | Mantra" },
+      { property: "og:title", content: "Mantra" },
       { property: "og:description", content: "Log in or create your Mantra account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -41,16 +43,14 @@ export const Route = createFileRoute("/auth")({
 type Mode = "login" | "signup";
 type Busy = Provider | Mode | null;
 
-const COPY: Record<Mode, { title: string; sub: string; doc: string }> = {
+const COPY: Record<Mode, { title: string; sub: string }> = {
   login: {
-    title: "Welcome back",
+    title: "Welcome Back.",
     sub: "Log in to open your studio workspace.",
-    doc: "Log in | Mantra",
   },
   signup: {
-    title: "Create your account",
+    title: "Create Your Account.",
     sub: "Set up your studio workspace in a minute.",
-    doc: "Sign up | Mantra",
   },
 };
 
@@ -61,7 +61,8 @@ const REDIRECT_TIMEOUT_MS = 9000;
 
 function reduceMotion() {
   return (
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
 
@@ -90,7 +91,7 @@ function friendly(message: string) {
 
 function Auth() {
   const { user, ready } = useMantraAuth();
-  const { next, mode: modeParam } = Route.useSearch();
+  const { next, mode: modeParam, error: errorParam } = Route.useSearch();
   const navigate = useNavigate();
   const loadSetup = useServerFn(getSetupStatus);
   const setup = useQuery({
@@ -129,9 +130,17 @@ function Auth() {
     if (ready && user) navigate({ to: next ?? "/dashboard" });
   }, [ready, user, next, navigate]);
 
+  // The navbar links switch between /auth and /auth?mode=signup while this page is open.
   useEffect(() => {
-    document.title = COPY[mode].doc;
-  }, [mode]);
+    const target: Mode = modeParam === "signup" ? "signup" : "login";
+    if (target !== mode) switchMode(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modeParam]);
+
+  // Show an error passed back by the OAuth callback (/auth?error=...).
+  useEffect(() => {
+    if (errorParam) setError(errorParam);
+  }, [errorParam]);
 
   // Returning from an OAuth redirect (back button, bfcache) must never leave the
   // buttons stuck in the "Redirecting…" state.
@@ -213,6 +222,18 @@ function Auth() {
     prevHeight.current = el ? el.getBoundingClientRect().height : null;
     resetMessages();
     setMode(target);
+    // Keep the URL in sync with the tabs so the navbar Log In / Join the Beta links work here.
+    const urlMode: Mode = modeParam === "signup" ? "signup" : "login";
+    if (urlMode !== target) {
+      navigate({
+        to: "/auth",
+        search: {
+          ...(next ? { next } : {}),
+          ...(target === "signup" ? { mode: "signup" as const } : {}),
+        },
+        replace: true,
+      });
+    }
   }
 
   function fail(id: string, message: string) {
@@ -317,7 +338,9 @@ function Auth() {
   const copy = COPY[mode];
 
   return (
-    <main className={`auth ${isSignup ? "is-signup" : ""}`} id="auth">
+    <>
+      <SiteNav />
+      <main className={`auth ${isSignup ? "is-signup" : ""}`} id="auth">
       <section className="auth__visual" aria-hidden="true">
         <div className="auth__visual-card">
           <img
@@ -337,22 +360,6 @@ function Auth() {
 
       <section className="auth__panel">
         <div className="auth__form-wrap" id="auth-form">
-          <div className="auth__top">
-            <Link to="/" className="auth__logo" aria-label="Mantra home" translate="no">
-              <img
-                src="/logo.png"
-                alt="Mantra"
-                width={412}
-                height={85}
-                fetchPriority="high"
-                decoding="async"
-              />
-            </Link>
-            <Link to="/" className="auth__back">
-              Back to home
-            </Link>
-          </div>
-
           <div className="auth__tabs" role="group" aria-label="Account mode" ref={tabsRef}>
             <span className="auth__tabs-thumb" ref={thumbRef} aria-hidden="true" />
             <button
@@ -364,7 +371,7 @@ function Auth() {
               onClick={() => switchMode("login")}
             >
               <LogIn size={15} strokeWidth={2} aria-hidden="true" />
-              Log in
+              Log In
             </button>
             <button
               type="button"
@@ -375,7 +382,7 @@ function Auth() {
               onClick={() => switchMode("signup")}
             >
               <UserPlus size={15} strokeWidth={2} aria-hidden="true" />
-              Sign up
+              Sign Up
             </button>
           </div>
 
@@ -507,7 +514,7 @@ function Auth() {
                   ) : (
                     <>
                       <UserPlus size={16} aria-hidden="true" />
-                      Create account
+                      Create Account
                     </>
                   )}
                 </button>
@@ -571,7 +578,7 @@ function Auth() {
                   ) : (
                     <>
                       <LogIn size={16} aria-hidden="true" />
-                      Log in
+                      Log In
                     </>
                   )}
                 </button>
@@ -601,6 +608,7 @@ function Auth() {
           </p>
         </div>
       </section>
-    </main>
+      </main>
+    </>
   );
 }
