@@ -3,21 +3,14 @@ import { db, workspaceForGuild } from './db.js';
 import { definitions, handleInteraction } from './commands.js';
 import { logTo, refreshGuildCache, sessionEmbed, syncMember } from './sync.js';
 import { applyCase, checkAltLock, notifyMember } from './moderation.js';
-import { mirrorMessage, syncTickets } from './tickets.js';
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('Set DISCORD_TOKEN in bot/.env');
 
 const client = new Client({
   // GuildMembers is a privileged intent: enable "Server Members Intent" in the Developer Portal.
-  // GuildMembers and MessageContent are privileged: turn on "Server Members Intent" and
-  // "Message Content Intent" in the Developer Portal. MessageContent is used for tickets.
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMembers,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-  ],
+  // GuildMembers is privileged: turn on "Server Members Intent" in the Developer Portal.
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
   partials: [Partials.GuildMember],
 });
 
@@ -26,13 +19,6 @@ client.once(Events.ClientReady, async (c) => {
   c.user.setActivity({ name: 'your community', type: ActivityType.Watching });
   console.log(`Mantra bot online as ${c.user.tag} in ${c.guilds.cache.size} servers`);
   setInterval(runJobs, 5000);
-  let ticketBusy = false;
-  setInterval(async () => {
-    if (ticketBusy) return;
-    ticketBusy = true;
-    await syncTickets(c).catch((e) => console.error('ticket sync', e));
-    ticketBusy = false;
-  }, 5000);
   // Heartbeat so the website's admin Setup tab can show the bot is running.
   const beat = () => db.from('site_settings').update({ bot_last_seen: new Date().toISOString() }).eq('id', 1).then(() => {}, () => {});
   beat();
@@ -40,7 +26,6 @@ client.once(Events.ClientReady, async (c) => {
 });
 
 client.on(Events.InteractionCreate, handleInteraction);
-client.on(Events.MessageCreate, (m) => mirrorMessage(m).catch((e) => console.error('ticket mirror', e)));
 
 client.on(Events.GuildCreate, async (guild) => {
   const channel = guild.systemChannel ?? guild.channels.cache.find((c) => c.isTextBased() && c.permissionsFor(guild.members.me)?.has('SendMessages'));

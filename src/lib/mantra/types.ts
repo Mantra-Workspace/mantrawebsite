@@ -54,8 +54,6 @@ export interface Workspace {
   alt_require_verified: boolean;
   alt_action: "kick" | "quarantine";
   alt_quarantine_role_id: string | null;
-  support_channel_id: string | null;
-  support_role_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -202,32 +200,5 @@ export interface ModCase {
   duration_minutes: number | null;
   moderator_name: string | null;
   source: "discord" | "dashboard" | "auto";
-  created_at: string;
-}
-
-export interface Ticket {
-  id: string;
-  number: number;
-  workspace_id: string;
-  subject: string;
-  category: string;
-  status: "open" | "answered" | "closed";
-  opener_name: string;
-  opener_discord_id: string | null;
-  opener_avatar_url: string | null;
-  discord_thread_id: string | null;
-  created_at: string;
-  updated_at: string;
-  closed_at: string | null;
-}
-
-export interface TicketMessage {
-  id: string;
-  ticket_id: string;
-  author_name: string;
-  author_avatar_url: string | null;
-  from_staff: boolean;
-  source: "discord" | "dashboard";
-  content: string;
   created_at: string;
 }

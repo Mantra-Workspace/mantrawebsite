@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WWorkspaceIdRouteImport } from './routes/w.$workspaceId'
 import { Route as WWorkspaceIdIndexRouteImport } from './routes/w.$workspaceId.index'
@@ -27,7 +28,6 @@ import { Route as WWorkspaceIdNoticesRouteImport } from './routes/w.$workspaceId
 import { Route as WWorkspaceIdSessionsRouteImport } from './routes/w.$workspaceId.sessions'
 import { Route as WWorkspaceIdSettingsRouteImport } from './routes/w.$workspaceId.settings'
 import { Route as WWorkspaceIdStaffRouteImport } from './routes/w.$workspaceId.staff'
-import { Route as WWorkspaceIdSupportRouteImport } from './routes/w.$workspaceId.support'
 import { Route as WWorkspaceIdWallRouteImport } from './routes/w.$workspaceId.wall'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,6 +58,11 @@ const HelpRoute = HelpRouteImport.update({
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyRoute = VerifyRouteImport.update({
@@ -120,11 +125,6 @@ const WWorkspaceIdStaffRoute = WWorkspaceIdStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
-const WWorkspaceIdSupportRoute = WWorkspaceIdSupportRouteImport.update({
-  id: '/support',
-  path: '/support',
-  getParentRoute: () => WWorkspaceIdRoute,
-} as any)
 const WWorkspaceIdWallRoute = WWorkspaceIdWallRouteImport.update({
   id: '/wall',
   path: '/wall',
@@ -138,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
   '/setup': typeof SetupRoute
+  '/support': typeof SupportRoute
   '/verify': typeof VerifyRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
@@ -149,7 +150,6 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
-  '/w/$workspaceId/support': typeof WWorkspaceIdSupportRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
 }
@@ -160,6 +160,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
   '/setup': typeof SetupRoute
+  '/support': typeof SupportRoute
   '/verify': typeof VerifyRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
@@ -170,7 +171,6 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
-  '/w/$workspaceId/support': typeof WWorkspaceIdSupportRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId': typeof WWorkspaceIdIndexRoute
 }
@@ -182,6 +182,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
   '/setup': typeof SetupRoute
+  '/support': typeof SupportRoute
   '/verify': typeof VerifyRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
@@ -193,7 +194,6 @@ export interface FileRoutesById {
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
-  '/w/$workspaceId/support': typeof WWorkspaceIdSupportRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
 }
@@ -206,6 +206,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/help'
     | '/setup'
+    | '/support'
     | '/verify'
     | '/w/$workspaceId'
     | '/w/$workspaceId/actions'
@@ -217,7 +218,6 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
-    | '/w/$workspaceId/support'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId/'
   fileRoutesByTo: FileRoutesByTo
@@ -228,6 +228,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/help'
     | '/setup'
+    | '/support'
     | '/verify'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
@@ -238,7 +239,6 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
-    | '/w/$workspaceId/support'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId'
   id:
@@ -249,6 +249,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/help'
     | '/setup'
+    | '/support'
     | '/verify'
     | '/w/$workspaceId'
     | '/w/$workspaceId/actions'
@@ -260,7 +261,6 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
-    | '/w/$workspaceId/support'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId/'
   fileRoutesById: FileRoutesById
@@ -272,6 +272,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   HelpRoute: typeof HelpRoute
   SetupRoute: typeof SetupRoute
+  SupportRoute: typeof SupportRoute
   VerifyRoute: typeof VerifyRoute
   WWorkspaceIdRoute: typeof WWorkspaceIdRouteWithChildren
 }
@@ -318,6 +319,13 @@ declare module '@tanstack/react-router' {
       path: '/setup'
       fullPath: '/setup'
       preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify': {
@@ -404,13 +412,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdStaffRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
-    '/w/$workspaceId/support': {
-      id: '/w/$workspaceId/support'
-      path: '/support'
-      fullPath: '/w/$workspaceId/support'
-      preLoaderRoute: typeof WWorkspaceIdSupportRouteImport
-      parentRoute: typeof WWorkspaceIdRoute
-    }
     '/w/$workspaceId/wall': {
       id: '/w/$workspaceId/wall'
       path: '/wall'
@@ -431,7 +432,6 @@ interface WWorkspaceIdRouteChildren {
   WWorkspaceIdSessionsRoute: typeof WWorkspaceIdSessionsRoute
   WWorkspaceIdSettingsRoute: typeof WWorkspaceIdSettingsRoute
   WWorkspaceIdStaffRoute: typeof WWorkspaceIdStaffRoute
-  WWorkspaceIdSupportRoute: typeof WWorkspaceIdSupportRoute
   WWorkspaceIdWallRoute: typeof WWorkspaceIdWallRoute
   WWorkspaceIdIndexRoute: typeof WWorkspaceIdIndexRoute
 }
@@ -446,7 +446,6 @@ const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdSessionsRoute: WWorkspaceIdSessionsRoute,
   WWorkspaceIdSettingsRoute: WWorkspaceIdSettingsRoute,
   WWorkspaceIdStaffRoute: WWorkspaceIdStaffRoute,
-  WWorkspaceIdSupportRoute: WWorkspaceIdSupportRoute,
   WWorkspaceIdWallRoute: WWorkspaceIdWallRoute,
   WWorkspaceIdIndexRoute: WWorkspaceIdIndexRoute,
 }
@@ -462,6 +461,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   HelpRoute: HelpRoute,
   SetupRoute: SetupRoute,
+  SupportRoute: SupportRoute,
   VerifyRoute: VerifyRoute,
   WWorkspaceIdRoute: WWorkspaceIdRouteWithChildren,
 }

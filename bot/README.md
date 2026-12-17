@@ -1,11 +1,11 @@
 # Mantra bot
 
-The Discord bot for Mantra: verification, rank role binds, nicknames, alt locks, moderation cases, support tickets, session announcements and LOA requests, all connected to your Mantra workspace.
+The Discord bot for Mantra: verification, rank role binds, nicknames, alt locks, moderation cases, session announcements and LOA requests, all connected to your Mantra workspace.
 
 ## Setup
 
 1. Create an application at <https://discord.com/developers/applications> and add a bot.
-2. Under **Bot**, turn on **Server Members Intent** (join events, alt lock, "Sync all members") and **Message Content Intent** (copying ticket messages to the dashboard).
+2. Under **Bot**, turn on **Server Members Intent** (join events, alt lock, "Sync all members").
 3. Copy `.env.example` to `.env` and fill it in:
    - `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` from the Developer Portal
    - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` from Supabase → Project Settings → API
@@ -38,7 +38,6 @@ Slash commands are registered globally when the bot starts. Discord can take a f
 | `/bind add/remove/list` | Manage Roles | Manage rank → role binds |
 | `/warn`, `/timeout`, `/kick`, `/ban`, `/unban` | Moderators | Take action and log a numbered case |
 | `/history member` | Moderators | Someone's last 10 cases |
-| `/ticket subject [category]` | Everyone | Open a private support thread |
 | `/sessions` | Everyone | Upcoming sessions |
 | `/loa from until reason` | Verified members | Submit a leave request |
 

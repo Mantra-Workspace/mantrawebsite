@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeCheck, ChevronDown, LayoutGrid, LifeBuoy, LogOut, ShieldCheck } from "lucide-react";
+import {
+  BadgeCheck,
+  BookOpen,
+  ChevronDown,
+  LayoutGrid,
+  LifeBuoy,
+  LogOut,
+  ShieldCheck,
+} from "lucide-react";
 import { useMantraAuth } from "./auth-context";
 import { Avatar } from "./ui";
 import { signOut } from "@/lib/mantra/oauth";
@@ -54,7 +62,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
     user?.user_metadata?.["preferred_username"] ?? user?.user_metadata?.["user_name"] ?? name,
   );
   const item = (
-    to: "/dashboard" | "/verify" | "/admin" | "/help" | "/setup",
+    to: "/dashboard" | "/verify" | "/admin" | "/help" | "/setup" | "/support",
     label: string,
     Icon: typeof LayoutGrid,
   ) => (
@@ -92,7 +100,8 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
             {me.data?.isAdmin
               ? item("/admin", "Admin portal", ShieldCheck)
               : setupOpen && item("/setup", "Set up admin portal", ShieldCheck)}
-            {item("/help", "Help & docs", LifeBuoy)}
+            {item("/support", "Support Central", LifeBuoy)}
+            {item("/help", "Docs", BookOpen)}
           </div>
           <button
             className="am-item am-signout"

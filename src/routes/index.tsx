@@ -9,7 +9,6 @@ import {
   Gauge,
   Gavel,
   KeyRound,
-  LifeBuoy,
   Lock,
   LogIn,
   MessagesSquare,
@@ -137,9 +136,9 @@ const botFeatures = [
     text: "Warn, time out, kick and ban from Discord or the dashboard. Every action gets a case number, so you can pull up someone's history in seconds.",
   },
   {
-    icon: LifeBuoy,
-    title: "Support tickets",
-    text: "Members open a ticket with /ticket and get a private thread. Your staff can answer from Discord or from the dashboard, whichever is easier.",
+    icon: CalendarDays,
+    title: "Sessions & leave",
+    text: "Sessions you plan on the dashboard get posted with a role ping, and staff can request leave with /loa without leaving Discord.",
   },
 ];
 
@@ -219,7 +218,7 @@ function Landing() {
             <span className="eyebrow">The bot</span>
             <h2>One bot for your whole server</h2>
             <p>
-              Verification, alt protection, moderation and support tickets, all tied to your Mantra
+              Verification, alt protection, moderation and session posts, all tied to your Mantra
               workspace. Fewer bots to set up, and everything your staff do ends up in one log.
             </p>
             <ul className="command-list">
@@ -229,7 +228,7 @@ function Landing() {
                 ["/warn", "Give someone a warning"],
                 ["/ban", "Ban someone and log the case"],
                 ["/history", "See everything on someone's record"],
-                ["/ticket", "Open a support ticket"],
+                ["/loa", "Ask for time off"],
               ].map(([c, d]) => (
                 <li key={c}>
                   <code>{c}</code>
@@ -358,7 +357,7 @@ function Landing() {
             ],
             [
               "Do I still need other bots?",
-              "For most groups, no. Mantra covers verification, rank roles, alt protection, moderation and tickets. If you like another bot for something, it's fine to keep it.",
+              "For most groups, no. Mantra covers verification, rank roles, alt protection and moderation. If you like another bot for something, it's fine to keep it.",
             ],
             [
               "I run more than one group. Is that ok?",

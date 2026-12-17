@@ -28,6 +28,8 @@ import {
   getMe,
 } from "@/lib/mantra/admin.functions";
 import { adminSetupStatus, adminUpdateSettings } from "@/lib/mantra/setup.functions";
+import { listSupportTickets } from "@/lib/mantra/support.functions";
+import { TicketList, TicketThread } from "@/components/mantra/support";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -36,7 +38,7 @@ export const Route = createFileRoute("/admin")({
   component: AdminPage,
 });
 
-type Tab = "setup" | "overview" | "users" | "workspaces";
+type Tab = "setup" | "overview" | "support" | "users" | "workspaces";
 
 function AdminPage() {
   const { user, ready } = useMantraAuth();
@@ -53,7 +55,7 @@ function AdminPage() {
   // The Setup tab exists only until everything is configured (or an admin hides it).
   const showSetup = !!setupQ.data && !setupQ.data.complete && !setupQ.data.dismissed;
   // Configure is always there; it opens first while setup isn't finished.
-  const tabs: Tab[] = ["overview", "users", "workspaces", "setup"];
+  const tabs: Tab[] = ["overview", "support", "users", "workspaces", "setup"];
   const current: Tab = tab && tabs.includes(tab) ? tab : showSetup ? "setup" : "overview";
 
   useEffect(() => {
@@ -95,6 +97,7 @@ function AdminPage() {
             </div>
             {current === "setup" && <SetupTab />}
             {current === "overview" && <Overview />}
+            {current === "support" && <AdminSupport />}
             {current === "users" && <Users myId={meQ.data.userId} />}
             {current === "workspaces" && <Workspaces />}
           </>
@@ -195,6 +198,7 @@ function SetupTab() {
 const tabLabel: Record<Tab, string> = {
   setup: "Configure",
   overview: "Activity",
+  support: "Support",
   users: "Accounts",
   workspaces: "Workspaces",
 };
@@ -232,6 +236,57 @@ function AdminHero() {
         ))}
       </div>
     </section>
+  );
+}
+
+function AdminSupport() {
+  const load = useServerFn(listSupportTickets);
+  const [filter, setFilter] = useState<"open" | "answered" | "closed" | "all">("open");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const q = useQuery({
+    queryKey: ["support-tickets", "all"],
+    queryFn: () => load({ data: { scope: "all" } }),
+    refetchInterval: 15000,
+  });
+  if (openId) return <TicketThread id={openId} onBack={() => setOpenId(null)} asStaff />;
+  const all = q.data ?? [];
+  const shown = all.filter((t) => filter === "all" || t.status === filter);
+  const count = (s: "open" | "answered" | "closed") => all.filter((t) => t.status === s).length;
+  return (
+    <div className="page-wide">
+      <div className="segmented" role="tablist">
+        {(
+          [
+            ["open", `Waiting on staff (${count("open")})`],
+            ["answered", `Replied (${count("answered")})`],
+            ["closed", `Finished (${count("closed")})`],
+            ["all", "All"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={filter === k}
+            className={filter === k ? "is-active" : ""}
+            onClick={() => setFilter(k)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {q.error ? (
+        <ErrorNote error={q.error} />
+      ) : !q.data ? (
+        <Spinner />
+      ) : !shown.length ? (
+        <div className="empty">
+          <h3>Nothing here</h3>
+          <p>{filter === "open" ? "No one is waiting on a reply." : "No tickets in this list."}</p>
+        </div>
+      ) : (
+        <TicketList tickets={shown} onOpen={setOpenId} showOpener />
+      )}
+    </div>
   );
 }
 

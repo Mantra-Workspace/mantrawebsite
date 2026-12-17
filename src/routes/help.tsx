@@ -123,14 +123,6 @@ function Help() {
               </tr>
               <tr>
                 <td>
-                  <code>/ticket</code>
-                </td>
-                <td>
-                  Open a private support thread. Staff can reply from Discord or the Support page.
-                </td>
-              </tr>
-              <tr>
-                <td>
                   <code>/sessions</code>
                 </td>
                 <td>Show upcoming sessions.</td>

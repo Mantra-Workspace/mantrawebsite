@@ -20,9 +20,7 @@ type Table =
   | "role_binds"
   | "bot_jobs"
   | "staff_members"
-  | "mod_cases"
-  | "tickets"
-  | "ticket_messages";
+  | "mod_cases";
 
 export function useWorkspace(id: string) {
   const { user } = useMantraAuth();
