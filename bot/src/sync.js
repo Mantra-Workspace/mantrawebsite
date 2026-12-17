@@ -5,6 +5,16 @@ import { groupRank, userById } from './roblox.js';
 
 /** Stores the guild's roles and channels so the dashboard can show dropdowns. */
 export async function refreshGuildCache(guild, workspaceId) {
+  // Department servers only keep their name and picture; the dropdown cache is the main server's.
+  const { data: link } = await db.from('workspace_servers').select('kind').eq('guild_id', guild.id).maybeSingle();
+  await db
+    .from('workspace_servers')
+    .update({ name: guild.name, icon_url: guild.iconURL({ size: 128 }), member_count: guild.memberCount })
+    .eq('guild_id', guild.id);
+  if (link?.kind === 'department') {
+    forgetGuild(guild.id);
+    return;
+  }
   const roles = guild.roles.cache
     .filter((r) => r.id !== guild.id && !r.managed)
     .sort((a, b) => b.position - a.position)

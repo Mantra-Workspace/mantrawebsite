@@ -18,7 +18,7 @@ export const definitions = [
     .setName('setup')
     .setDescription('Link this server to your Mantra workspace')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addStringOption((o) => o.setName('code').setDescription('The link code from your workspace Bot page').setRequired(true)),
+    .addStringOption((o) => o.setName('code').setDescription('The link code (main server) or department code from your workspace Bot page').setRequired(true)),
   new SlashCommandBuilder().setName('verify').setDescription('Link your Roblox account'),
   new SlashCommandBuilder()
     .setName('update')
@@ -139,23 +139,58 @@ function describeSync(r) {
 const handlers = {
   async setup(i) {
     const code = i.options.getString('code', true).trim().toUpperCase();
-    const { data: ws, error } = await db.from('workspaces').select('*').eq('link_code', code).maybeSingle();
-    if (error) return i.reply(problem("Mantra can't reach its database right now, so it can't check the code. The bot owner needs to fix the database key."));
+    // Link code: the workspace's one main server. Department code: an extra department server.
+    const byLink = await db.from('workspaces').select('*').eq('link_code', code).maybeSingle();
+    const byDept = byLink.data ? { data: null, error: null } : await db.from('workspaces').select('*').eq('department_code', code).maybeSingle();
+    if (byLink.error && byDept.error) return i.reply(problem("Mantra can't reach its database right now, so it can't check the code. The bot owner needs to fix the database key."));
+    const ws = byLink.data ?? byDept.data;
     if (!ws) return i.reply(problem("That code doesn't match a workspace. Copy it again from the Bot page."));
-    const { data: other } = await db.from('workspaces').select('id, name').eq('discord_server_id', i.guildId).not('bot_connected_at', 'is', null).neq('id', ws.id).maybeSingle();
-    if (other) await db.from('workspaces').update({ bot_connected_at: null }).eq('id', other.id);
-    await db.from('workspaces').update({ discord_server_id: i.guildId, bot_connected_at: new Date().toISOString() }).eq('id', ws.id);
+    const asDepartment = !byLink.data;
+
+    // A server belongs to one workspace at a time.
+    const { data: existing } = await db.from('workspace_servers').select('workspace_id, kind').eq('guild_id', i.guildId).maybeSingle();
+    if (existing && existing.workspace_id !== ws.id) {
+      return i.reply(problem('This server is already linked to another workspace. Unlink it there first, from that workspace\'s Bot page.'));
+    }
+    const mainLinked = ws.discord_server_id && ws.bot_connected_at && ws.discord_server_id !== i.guildId;
+    if (!asDepartment && mainLinked) {
+      return i.reply(
+        problem(`**${ws.name}** already has its Discord server. A workspace has one main server; add this one as a department with the department code from the Bot page.`),
+      );
+    }
+    if (asDepartment && ws.discord_server_id === i.guildId) {
+      return i.reply(problem("This is already the workspace's main server."));
+    }
+    if (asDepartment) {
+      const { count } = await db.from('workspace_servers').select('guild_id', { count: 'exact', head: true }).eq('workspace_id', ws.id).eq('kind', 'department');
+      if ((count ?? 0) >= 10 && existing?.kind !== 'department') return i.reply(problem('A workspace can have up to 10 department servers.'));
+    }
+
+    const row = {
+      guild_id: i.guildId,
+      workspace_id: ws.id,
+      kind: asDepartment ? 'department' : 'main',
+      name: i.guild.name,
+      icon_url: i.guild.iconURL({ size: 128 }),
+      member_count: i.guild.memberCount,
+    };
+    await db.from('workspace_servers').upsert(row, { onConflict: 'guild_id' });
+    if (!asDepartment) {
+      await db.from('workspaces').update({ discord_server_id: i.guildId, bot_connected_at: new Date().toISOString() }).eq('id', ws.id);
+    }
     forgetGuild(i.guildId);
     await refreshGuildCache(i.guild, ws.id);
     await syncGuildCommands(i.guild, ws);
     return i.reply(
       msg(
         card({
-          eyebrow: 'Setup',
-          title: 'Server linked',
+          eyebrow: asDepartment ? 'Setup · Department' : 'Setup',
+          title: asDepartment ? 'Department server linked' : 'Server linked',
           size: 'lg',
           color: Color.good,
-          body: `This server is now part of **${ws.name}**${ws.roblox_group_name ? ` (${ws.roblox_group_name})` : ''}.`,
+          body: asDepartment
+            ? `This server is now a department of **${ws.name}**. Members can verify here, and role binds you add with \`/bind\` in this server work here.`
+            : `This server is now part of **${ws.name}**${ws.roblox_group_name ? ` (${ws.roblox_group_name})` : ''}.`,
           thumbnail: ws.roblox_group_icon,
           note: 'Next, set up verification and role binds on the dashboard Bot page.',
           buttons: SITE ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${SITE}/w/${ws.id}/bot`).setLabel('Open the Bot page')] : [],

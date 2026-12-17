@@ -1,5 +1,5 @@
 import { ActivityType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
-import { checkDatabase, db, missingTables, workspaceForGuild } from './db.js';
+import { checkDatabase, db, forgetGuild, missingTables, workspaceForGuild } from './db.js';
 import { definitions, handleInteraction, syncGuildCommands } from './commands.js';
 import { logTo, refreshGuildCache, sessionCard, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
@@ -60,6 +60,13 @@ function createBot({ token, workspaceId = null }) {
     if (i.isChatInputCommand() && i.commandName === 'setup') return handleInteraction(i);
     if (!handles(i.guildId)) return;
     return handleInteraction(i);
+  });
+
+  // Kicked from a department server: take it off the workspace's list.
+  client.on(Events.GuildDelete, async (guild) => {
+    if (!handles(guild.id)) return;
+    await db.from('workspace_servers').delete().eq('guild_id', guild.id).eq('kind', 'department');
+    forgetGuild(guild.id);
   });
 
   client.on(Events.GuildCreate, async (guild) => {

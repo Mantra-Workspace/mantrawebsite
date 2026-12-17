@@ -491,3 +491,153 @@ export const saveRankRoles = createServerFn({ method: "POST" })
     if (jobError) fail(jobError, "Saved, but the bot could not be asked to build the roles.");
     return { ok: true };
   });
+
+// ------------------------------------------------------------------ workspace picture
+const IMAGE_TYPES: Record<string, { ext: string; magic: (b: Uint8Array) => boolean }> = {
+  "image/png": {
+    ext: "png",
+    magic: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  },
+  "image/jpeg": { ext: "jpg", magic: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  "image/webp": {
+    ext: "webp",
+    magic: (b) =>
+      String.fromCharCode(b[0]!, b[1]!, b[2]!, b[3]!) === "RIFF" &&
+      String.fromCharCode(b[8]!, b[9]!, b[10]!, b[11]!) === "WEBP",
+  },
+};
+
+/**
+ * Upload a picture for the workspace. It waits for the Mantra team to approve it before it shows;
+ * until then the workspace keeps its current picture.
+ */
+export const uploadWorkspaceIcon = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      dataUrl: z.string().max(1_500_000, "Pick a picture under 1 MB."),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(data.dataUrl);
+    if (!m) throw new Error("Use a PNG, JPG or WEBP picture.");
+    const type = IMAGE_TYPES[m[1]!]!;
+    const bytes = Uint8Array.from(atob(m[2]!), (c) => c.charCodeAt(0));
+    if (bytes.length > 1_048_576) throw new Error("Pick a picture under 1 MB.");
+    if (!type.magic(bytes)) throw new Error("That file isn't a real picture.");
+    const db = serviceClient();
+    const path = `${data.id}/${crypto.randomUUID()}.${type.ext}`;
+    const up = await db.storage
+      .from("workspace-icons")
+      .upload(path, bytes, { contentType: m[1], upsert: false, cacheControl: "31536000" });
+    if (up.error)
+      throw new Error(
+        "The picture could not be uploaded. Run docs/database.sql if this keeps happening.",
+      );
+    const url = db.storage.from("workspace-icons").getPublicUrl(path).data.publicUrl;
+    const { error } = await db
+      .from("workspaces")
+      .update({
+        pending_icon_url: url,
+        icon_status: "pending",
+        icon_review_note: null,
+        icon_submitted_at: new Date().toISOString(),
+      })
+      .eq("id", data.id);
+    if (error) fail(error, "The picture could not be saved.");
+    return { url };
+  });
+
+export const removeWorkspaceIcon = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const { error } = await serviceClient()
+      .from("workspaces")
+      .update({
+        icon_url: null,
+        pending_icon_url: null,
+        icon_status: "none",
+        icon_review_note: null,
+      })
+      .eq("id", data.id);
+    if (error) fail(error);
+    return { ok: true };
+  });
+
+// -------------------------------------------------------------------- Discord servers
+export interface LinkedServer {
+  guild_id: string;
+  kind: "main" | "department";
+  name: string | null;
+  icon_url: string | null;
+  member_count: number | null;
+  linked_at: string;
+}
+
+/** The main server and any department servers linked to this workspace. */
+export const listServers = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "staff");
+    const [servers, ws] = await Promise.all([
+      context.supabase
+        .from("workspace_servers")
+        .select("guild_id, kind, name, icon_url, member_count, linked_at")
+        .eq("workspace_id", data.id)
+        .order("kind", { ascending: false })
+        .order("linked_at"),
+      context.supabase.from("workspaces").select("department_code").eq("id", data.id).single(),
+    ]);
+    if (servers.error) fail(servers.error, "Linked servers could not be loaded.");
+    return {
+      servers: (servers.data ?? []) as LinkedServer[],
+      departmentCode:
+        (ws.data as { department_code?: string | null } | null)?.department_code ?? null,
+    };
+  });
+
+export const unlinkServer = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, guildId: z.string().regex(/^\d{17,20}$/) }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const db = serviceClient();
+    const { data: row } = await db
+      .from("workspace_servers")
+      .select("kind")
+      .eq("guild_id", data.guildId)
+      .eq("workspace_id", data.id)
+      .maybeSingle();
+    if (!row) throw new Error("That server isn't linked to this workspace.");
+    await db.from("workspace_servers").delete().eq("guild_id", data.guildId);
+    if ((row as { kind: string }).kind === "main") {
+      await db
+        .from("workspaces")
+        .update({ discord_server_id: null, bot_connected_at: null })
+        .eq("id", data.id)
+        .eq("discord_server_id", data.guildId);
+    }
+    return { ok: true };
+  });
+
+export const rotateDepartmentCode = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const hex = [...crypto.getRandomValues(new Uint8Array(6))]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    const code = `D${hex.slice(0, 9)}`.toUpperCase();
+    const { error } = await serviceClient()
+      .from("workspaces")
+      .update({ department_code: code })
+      .eq("id", data.id);
+    if (error) fail(error, "A new code could not be made.");
+    return { code };
+  });

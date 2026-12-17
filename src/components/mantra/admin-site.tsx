@@ -2,12 +2,24 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Crown, ExternalLink, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import {
+  Check,
+  Crown,
+  ExternalLink,
+  Pencil,
+  Plus,
+  Trash2,
+  UsersRound,
+  ImageIcon,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, Empty, ErrorNote, Field, Modal, Spinner, Toggle, timeAgo } from "./ui";
 import { Select } from "./controls";
-import { adminWorkspaces } from "@/lib/mantra/admin.functions";
+import { adminUsers, adminWorkspaces } from "@/lib/mantra/admin.functions";
 import {
+  listIconReviews,
+  reviewIcon,
   adminDeleteTeamMember,
   adminSaveSitePage,
   adminSaveTeamMember,
@@ -19,7 +31,7 @@ import {
   type SiteConfig,
   type TeamMember,
 } from "@/lib/mantra/platform.functions";
-import { confirmed } from "./blocks";
+import { Checkbox, confirmed } from "./blocks";
 
 // Admin portal sections for running the site itself: switches, the team page and legal pages.
 
@@ -237,36 +249,39 @@ export function MantraWorkspaceTab() {
   );
 }
 
-const emptyMember = {
-  name: "",
-  role: "",
-  bio: "",
-  avatar_url: "",
-  roblox_username: "",
-  link: "",
-  is_founder: false,
-  position: 0,
+type TeamDraft = {
+  id?: string;
+  user_id: string;
+  name: string;
+  avatar_url: string | null;
+  role: string;
+  bio: string;
+  link: string;
+  is_founder: boolean;
+  position: number;
 };
 
-/** The people on the Mantra page. */
+/**
+ * The people on the Mantra page. Each one is a real Mantra account: pick who, then set
+ * their role, bio and badge. Name and picture always come from their account.
+ */
 export function TeamTab() {
   const load = useServerFn(listTeam);
   const save = useServerFn(adminSaveTeamMember);
   const remove = useServerFn(adminDeleteTeamMember);
   const client = useQueryClient();
   const q = useQuery({ queryKey: ["site-team"], queryFn: () => load() });
-  const [editing, setEditing] = useState<(typeof emptyMember & { id?: string }) | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [editing, setEditing] = useState<TeamDraft | null>(null);
   const done = () => client.invalidateQueries({ queryKey: ["site-team"] });
   const saveM = useMutation({
-    mutationFn: (v: typeof emptyMember & { id?: string }) =>
+    mutationFn: (v: TeamDraft) =>
       save({
         data: {
           ...(v.id ? { id: v.id } : {}),
-          name: v.name,
+          user_id: v.user_id,
           role: v.role,
           bio: v.bio.trim() || null,
-          avatar_url: v.avatar_url.trim() || null,
-          roblox_username: v.roblox_username.trim() || null,
           link: v.link.trim() || null,
           is_founder: v.is_founder,
           position: v.position,
@@ -284,22 +299,7 @@ export function TeamTab() {
     onSuccess: done,
     onError: (e) => toast.error(e.message),
   });
-  const open = (p?: TeamMember) =>
-    setEditing(
-      p
-        ? {
-            id: p.id,
-            name: p.name,
-            role: p.role,
-            bio: p.bio ?? "",
-            avatar_url: p.avatar_url ?? "",
-            roblox_username: p.roblox_username ?? "",
-            link: p.link ?? "",
-            is_founder: p.is_founder,
-            position: p.position,
-          }
-        : { ...emptyMember, position: (q.data?.length ?? 0) * 10 },
-    );
+  const onTeam = new Set((q.data ?? []).map((p) => p.user_id).filter(Boolean));
 
   return (
     <div className="portal-stack">
@@ -311,8 +311,8 @@ export function TeamTab() {
           <Link to="/mantra" hash="team" className="btn btn-ghost btn-sm" target="_blank">
             <ExternalLink size={14} /> View page
           </Link>
-          <button className="btn btn-light btn-sm" onClick={() => open()}>
-            <Plus size={14} /> Add person
+          <button className="btn btn-light btn-sm" onClick={() => setPicking(true)}>
+            <Plus size={14} /> Add to team
           </button>
         </div>
       </div>
@@ -340,9 +340,30 @@ export function TeamTab() {
                     </span>
                   )}
                 </strong>
-                <small>{p.role}</small>
+                <small>
+                  {p.role}
+                  {!p.user_id && " · not linked to an account, edit to pick one"}
+                </small>
               </div>
-              <button className="btn btn-ghost btn-sm" onClick={() => open(p)} aria-label="Edit">
+              <button
+                className="btn btn-ghost btn-sm"
+                aria-label="Edit"
+                onClick={() =>
+                  p.user_id
+                    ? setEditing({
+                        id: p.id,
+                        user_id: p.user_id,
+                        name: p.name,
+                        avatar_url: p.avatar_url,
+                        role: p.role,
+                        bio: p.bio ?? "",
+                        link: p.link ?? "",
+                        is_founder: p.is_founder,
+                        position: p.position,
+                      })
+                    : setPicking(true)
+                }
+              >
                 <Pencil size={14} />
               </button>
               <button
@@ -350,7 +371,7 @@ export function TeamTab() {
                 aria-label="Remove"
                 onClick={() =>
                   void confirmed(`Remove ${p.name}?`, {
-                    body: "They come off the team page straight away.",
+                    body: "They come off the team page straight away. Their account isn't touched.",
                     confirmLabel: "Remove",
                     danger: true,
                   }).then((ok) => ok && delM.mutate(p.id))
@@ -364,10 +385,34 @@ export function TeamTab() {
       )}
 
       <Modal
+        open={picking}
+        onClose={() => setPicking(false)}
+        title="Add to team"
+        description="Pick someone who has signed in to Mantra. Their name and picture come from their account."
+      >
+        <AccountPicker
+          exclude={onTeam}
+          onPick={(u) => {
+            setPicking(false);
+            setEditing({
+              user_id: u.id,
+              name: u.display_name ?? u.roblox_username ?? "Account",
+              avatar_url: u.avatar_url,
+              role: "",
+              bio: "",
+              link: "",
+              is_founder: false,
+              position: (q.data?.length ?? 0) * 10,
+            });
+          }}
+        />
+      </Modal>
+
+      <Modal
         open={!!editing}
         onClose={() => setEditing(null)}
-        title={editing?.id ? "Edit team member" : "Add to the team"}
-        description="Leave the picture empty to use their Roblox headshot."
+        title={editing?.id ? "Edit team member" : "Their role"}
+        description="What people see on the Mantra page."
       >
         {editing && (
           <form
@@ -377,24 +422,19 @@ export function TeamTab() {
               saveM.mutate(editing);
             }}
           >
-            <div className="form-row">
-              <Field label="Name">
-                <input
-                  required
-                  maxLength={60}
-                  value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                />
-              </Field>
-              <Field label="Role" hint="For example Founder, Developer, Head of support">
-                <input
-                  required
-                  maxLength={60}
-                  value={editing.role}
-                  onChange={(e) => setEditing({ ...editing, role: e.target.value })}
-                />
-              </Field>
-            </div>
+            <span className="terms-pill">
+              <Avatar name={editing.name} src={editing.avatar_url} size={32} />
+              {editing.name}
+            </span>
+            <Field label="Role" hint="For example Founder, Developer, Head of support">
+              <input
+                required
+                autoFocus
+                maxLength={60}
+                value={editing.role}
+                onChange={(e) => setEditing({ ...editing, role: e.target.value })}
+              />
+            </Field>
             <Field label="Short bio">
               <textarea
                 rows={2}
@@ -403,22 +443,6 @@ export function TeamTab() {
                 onChange={(e) => setEditing({ ...editing, bio: e.target.value })}
               />
             </Field>
-            <div className="form-row">
-              <Field label="Roblox username">
-                <input
-                  maxLength={20}
-                  value={editing.roblox_username}
-                  onChange={(e) => setEditing({ ...editing, roblox_username: e.target.value })}
-                />
-              </Field>
-              <Field label="Picture link (https)">
-                <input
-                  type="url"
-                  value={editing.avatar_url}
-                  onChange={(e) => setEditing({ ...editing, avatar_url: e.target.value })}
-                />
-              </Field>
-            </div>
             <div className="form-row">
               <Field label="Profile link">
                 <input
@@ -437,28 +461,92 @@ export function TeamTab() {
                 />
               </Field>
             </div>
-            <div className="setting">
-              <div>
-                <strong>Founder</strong>
-                <p>Shown first with a founder badge.</p>
-              </div>
-              <Toggle
-                label="Founder"
-                checked={editing.is_founder}
-                onChange={(v) => setEditing({ ...editing, is_founder: v })}
-              />
-            </div>
+            <Checkbox
+              checked={editing.is_founder}
+              onChange={(v) => setEditing({ ...editing, is_founder: v })}
+              label="Founder"
+              hint="Shown first, with a founder badge."
+            />
             <div className="form-actions">
               <button type="button" className="btn btn-outline" onClick={() => setEditing(null)}>
                 Cancel
               </button>
-              <button className="btn btn-light" disabled={saveM.isPending}>
-                Save
+              <button className="btn btn-light" disabled={saveM.isPending || !editing.role.trim()}>
+                {editing.id ? "Save" : "Add to team"}
               </button>
             </div>
           </form>
         )}
       </Modal>
+    </div>
+  );
+}
+
+type Account = {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  roblox_username: string | null;
+};
+
+/** Search accounts that have signed in to Mantra. */
+function AccountPicker({
+  onPick,
+  exclude,
+}: {
+  onPick: (a: Account) => void;
+  exclude: Set<string | null>;
+}) {
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const t = window.setTimeout(() => setQuery(search.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [search]);
+  const load = useServerFn(adminUsers);
+  const q = useQuery({
+    queryKey: ["admin-users", query],
+    queryFn: () => load({ data: { search: query } }),
+  });
+  const people = (q.data ?? []).filter((u) => !exclude.has(u.id)).slice(0, 30);
+  return (
+    <div className="form">
+      <input
+        autoFocus
+        placeholder="Search by name or Roblox username"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      {q.error ? (
+        <ErrorNote error={q.error} />
+      ) : q.isPending ? (
+        <Spinner />
+      ) : people.length ? (
+        <div className="account-list">
+          {people.map((u, i) => (
+            <button
+              key={u.id}
+              type="button"
+              className="account-option"
+              style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
+              onClick={() => onPick(u)}
+            >
+              <Avatar name={u.display_name ?? "?"} src={u.avatar_url} size={38} />
+              <span className="list-grow">
+                <strong>{u.display_name ?? "No name"}</strong>
+                <small>
+                  {[u.roblox_username && `@${u.roblox_username}`, `joined ${timeAgo(u.created_at)}`]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </span>
+              <Plus size={16} />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">No accounts match. They need to sign in to Mantra once first.</p>
+      )}
     </div>
   );
 }
@@ -545,6 +633,109 @@ export function LegalTab() {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+/** Workspace pictures waiting for a look. Approving puts the picture live; declining tells the owner why. */
+export function PicturesTab() {
+  const load = useServerFn(listIconReviews);
+  const review = useServerFn(reviewIcon);
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: ["icon-reviews"], queryFn: () => load(), refetchInterval: 30000 });
+  const [declining, setDeclining] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const m = useMutation({
+    mutationFn: (v: { workspaceId: string; approve: boolean; note?: string }) =>
+      review({ data: v }),
+    onSuccess: (_r, v) => {
+      toast.success(
+        v.approve ? "Approved. It's live now." : "Declined. The owner has been told why.",
+      );
+      setDeclining(null);
+      setNote("");
+      client.invalidateQueries({ queryKey: ["icon-reviews"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  if (q.error) return <ErrorNote error={q.error} />;
+  if (!q.data) return <Spinner />;
+  if (!q.data.length)
+    return (
+      <Empty
+        icon={<ImageIcon size={22} />}
+        title="Nothing to review"
+        text="New workspace pictures show up here before they go live."
+      />
+    );
+  return (
+    <div className="pic-grid">
+      {q.data.map((r) => (
+        <article key={r.id} className="pic-card">
+          <div className="pic-compare">
+            <figure>
+              {r.icon_url ? <img src={r.icon_url} alt="" /> : <span />}
+              <figcaption>Now</figcaption>
+            </figure>
+            <figure className="is-new">
+              <img src={r.pending_icon_url} alt={`New picture for ${r.name}`} />
+              <figcaption>New</figcaption>
+            </figure>
+          </div>
+          <strong>{r.name}</strong>
+          <small>
+            {[
+              r.roblox_group_name,
+              r.owner_name && `by ${r.owner_name}`,
+              r.icon_submitted_at && timeAgo(r.icon_submitted_at),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
+          {declining === r.id ? (
+            <div className="pic-decline">
+              <input
+                autoFocus
+                placeholder="Why? The owner sees this."
+                maxLength={300}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <div className="blk-actions">
+                <button
+                  className="blk-btn blk-btn-soft blk-btn-sm"
+                  onClick={() => setDeclining(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="blk-btn blk-btn-danger blk-btn-sm"
+                  disabled={m.isPending}
+                  onClick={() => m.mutate({ workspaceId: r.id, approve: false, note })}
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="blk-actions">
+              <button
+                className="blk-btn blk-btn-soft blk-btn-sm"
+                onClick={() => setDeclining(r.id)}
+              >
+                <X size={15} /> Decline
+              </button>
+              <button
+                className="blk-btn blk-btn-sm"
+                disabled={m.isPending}
+                onClick={() => m.mutate({ workspaceId: r.id, approve: true })}
+              >
+                <Check size={15} /> Approve
+              </button>
+            </div>
+          )}
+        </article>
+      ))}
     </div>
   );
 }

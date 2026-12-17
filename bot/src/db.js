@@ -39,10 +39,21 @@ export async function missingTables() {
 
 const cache = new Map(); // guildId -> { ws, at }
 
-/** The workspace linked to a guild (via /setup), cached for 30 seconds. */
+/**
+ * The workspace linked to a guild (via /setup), cached for 30 seconds.
+ * Department servers resolve to their workspace too; `ws.server_kind` says which kind it is.
+ */
 export async function workspaceForGuild(guildId, { fresh = false } = {}) {
   const hit = cache.get(guildId);
   if (!fresh && hit && Date.now() - hit.at < 30_000) return hit.ws;
+  const link = await db.from('workspace_servers').select('workspace_id, kind').eq('guild_id', guildId).maybeSingle();
+  if (!link.error && link.data) {
+    const { data: ws, error: wsError } = await db.from('workspaces').select('*').eq('id', link.data.workspace_id).maybeSingle();
+    if (wsError) throw wsError;
+    const result = ws ? { ...ws, server_kind: link.data.kind } : null;
+    cache.set(guildId, { ws: result, at: Date.now() });
+    return result;
+  }
   const { data, error } = await db
     .from('workspaces')
     .select('*')
@@ -52,8 +63,9 @@ export async function workspaceForGuild(guildId, { fresh = false } = {}) {
     .limit(1)
     .maybeSingle();
   if (error) throw error;
-  cache.set(guildId, { ws: data, at: Date.now() });
-  return data;
+  const result = data ? { ...data, server_kind: 'main' } : null;
+  cache.set(guildId, { ws: result, at: Date.now() });
+  return result;
 }
 
 export function forgetGuild(guildId) {

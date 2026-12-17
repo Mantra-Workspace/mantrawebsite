@@ -20,6 +20,7 @@ import {
 } from "@/lib/mantra/hooks";
 import { DISCORD_BOT_PERMISSIONS } from "@/lib/mantra/templates";
 import type { BotJob, RoleBind, WorkspaceSummary } from "@/lib/mantra/types";
+import { LinkedServers } from "@/components/mantra/linked-servers";
 
 export const Route = createFileRoute("/w/$workspaceId/bot")({ component: BotPage });
 
@@ -55,6 +56,14 @@ function BotPage() {
         </div>
       )}
       <Connection ws={ws} />
+      {ws.bot_connected_at && (
+        <Section
+          title="Discord servers"
+          text="Your main server, plus any department servers linked to this workspace."
+        >
+          <LinkedServers ws={ws} admin={admin} />
+        </Section>
+      )}
       <fieldset disabled={!admin} className="bare">
         <Verification ws={ws} />
         <ModerationCommands ws={ws} />

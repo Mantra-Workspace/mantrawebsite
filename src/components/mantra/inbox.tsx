@@ -5,6 +5,7 @@ import {
   BellRing,
   CheckCheck,
   Gavel,
+  ImageIcon,
   Inbox as InboxIcon,
   LifeBuoy,
   Megaphone,
@@ -23,6 +24,7 @@ const ICONS: Record<string, typeof BellRing> = {
   announcement: Megaphone,
   notice: Plane,
   action: Gavel,
+  picture: ImageIcon,
 };
 
 export function useInbox(enabled = true) {

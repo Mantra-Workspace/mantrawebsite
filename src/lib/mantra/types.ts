@@ -23,6 +23,9 @@ export interface Workspace {
   name: string;
   description: string | null;
   icon_url: string | null;
+  pending_icon_url?: string | null;
+  icon_status?: "none" | "pending" | "approved" | "rejected";
+  icon_review_note?: string | null;
   plan: Plan;
   discord_server_id: string | null;
   roblox_group_id: string | null;

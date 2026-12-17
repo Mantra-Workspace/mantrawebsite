@@ -14,6 +14,7 @@ import {
   Search,
   Trash2,
   Gauge,
+  Image as ImageIcon,
   Lightbulb,
   Scale,
   Server,
@@ -24,7 +25,13 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import { LegalTab, MantraWorkspaceTab, SiteTab, TeamTab } from "@/components/mantra/admin-site";
+import {
+  LegalTab,
+  MantraWorkspaceTab,
+  PicturesTab,
+  SiteTab,
+  TeamTab,
+} from "@/components/mantra/admin-site";
 import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
@@ -84,6 +91,7 @@ type Tab =
   | "team"
   | "legal"
   | "mantra"
+  | "pictures"
   | "support"
   | "moderation"
   | "accounts"
@@ -99,6 +107,7 @@ const tabLabel: Record<Tab, string> = {
   team: "Team page",
   legal: "Legal pages",
   mantra: "Mantra workspace",
+  pictures: "Pictures",
   support: "Support",
   moderation: "Moderation",
   accounts: "Accounts",
@@ -115,6 +124,7 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   team: "admin",
   legal: "admin",
   mantra: "admin",
+  pictures: "moderator",
   support: "staff",
   moderation: "moderator",
   accounts: "moderator",
@@ -131,6 +141,7 @@ const tabIcon: Record<Tab, typeof LayoutGrid> = {
   team: UsersRound,
   legal: Scale,
   mantra: Server,
+  pictures: ImageIcon,
   support: LifeBuoy,
   moderation: Flag,
   accounts: UserRound,
@@ -143,7 +154,7 @@ const tabIcon: Record<Tab, typeof LayoutGrid> = {
 /** The side nav: one group per portal. Each person sees the groups their site role opens. */
 const groups: { title: string; tabs: Tab[] }[] = [
   { title: "Staff portal", tabs: ["overview", "support"] },
-  { title: "Moderation portal", tabs: ["moderation", "accounts", "workspaces"] },
+  { title: "Moderation portal", tabs: ["moderation", "pictures", "accounts", "workspaces"] },
   {
     title: "Admin portal",
     tabs: ["site", "announcements", "team", "legal", "mantra", "plans", "requests", "configure"],
@@ -240,6 +251,7 @@ function PortalPage() {
               {current === "team" && <TeamTab />}
               {current === "legal" && <LegalTab />}
               {current === "mantra" && <MantraWorkspaceTab />}
+              {current === "pictures" && <PicturesTab />}
             </div>
           </div>
         )}
@@ -265,9 +277,7 @@ function PortalHero({ role }: { role: Exclude<SiteRole, null> }) {
         <Avatar name={name} src={avatar} size={64} />
         <div>
           <span className="eyebrow">{roleTitle[role]}</span>
-          <h1>
-            Hey, {name.split(" ")[0]}
-          </h1>
+          <h1>Hey, {name.split(" ")[0]}</h1>
           <p>You're signed in as Mantra {role}.</p>
         </div>
       </div>

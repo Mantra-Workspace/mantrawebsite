@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, CircleHelp, Trash2 } from "lucide-react";
 
 // Mantra's own versions of the browser's built-in bits: the "are you sure" dialog,
 // checkboxes and the "save changes" bar. Big rounded blocks, black buttons, one easing curve.
@@ -61,6 +61,9 @@ export function ConfirmHost() {
         aria-label={pending.title}
         onMouseDown={(e) => e.stopPropagation()}
       >
+        <span className={`blk-confirm-icon ${pending.danger ? "is-danger" : ""}`} aria-hidden="true">
+          {pending.danger ? <Trash2 size={22} /> : <CircleHelp size={22} />}
+        </span>
         <h2>{pending.title}</h2>
         {pending.body && <p>{pending.body}</p>}
         <div className="blk-actions">

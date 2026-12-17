@@ -199,8 +199,8 @@ function WorkspaceSwitcher({ current }: { current: string }) {
   return (
     <div className="switcher" ref={ref}>
       <button className="switcher-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {ws?.roblox_group_icon ? (
-          <img src={ws.roblox_group_icon} alt="" />
+        {(ws?.icon_url ?? ws?.roblox_group_icon) ? (
+          <img src={ws?.icon_url ?? ws?.roblox_group_icon ?? ""} alt="" />
         ) : (
           <span className="switcher-fallback">{ws?.name.slice(0, 1) ?? "M"}</span>
         )}
