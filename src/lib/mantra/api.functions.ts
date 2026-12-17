@@ -7,9 +7,11 @@ import {
   fetchRoleMembers,
   fetchUserGroups,
 } from "./roblox.server";
+import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from "./points";
 import type {
   ActivityLog,
   MemberRole,
+  QuotaMode,
   StaffMember,
   Workspace,
   WorkspaceMember,
@@ -149,6 +151,8 @@ const workspacePatch = z
     discord_server_id: snowflake.nullable(),
     min_staff_rank: z.number().int().min(0).max(255),
     activity_quota_minutes: z.number().int().min(0).max(10080),
+    quota_mode: z.enum(["game", "discord", "both"]),
+    quota_points: z.number().int().min(0).max(100000),
     nickname_template: z.string().trim().min(1).max(60),
     verification_enabled: z.boolean(),
     role_sync_enabled: z.boolean(),
@@ -370,48 +374,117 @@ export const activitySummary = createServerFn({ method: "GET" })
   .inputValidator(z.object({ id, days: z.number().int().min(1).max(90) }))
   .handler(async ({ context, data }) => {
     const since = new Date(Date.now() - data.days * 86400000);
-    const { data: logs, error } = await context.supabase
-      .from("activity_logs")
-      .select("roblox_user_id, roblox_username, started_at, ended_at, minutes")
-      .eq("workspace_id", data.id)
-      .gte("started_at", since.toISOString())
-      .order("started_at", { ascending: false })
-      .limit(5000);
-    if (error) fail(error, "Activity could not be loaded.");
-    const rows = logs as Omit<ActivityLog, "id" | "workspace_id">[];
-    const people = new Map<
-      number,
-      {
-        roblox_user_id: number;
-        roblox_username: string;
-        minutes: number;
-        sessions: number;
-        last_seen: string;
-      }
-    >();
-    const daily = new Map<string, number>();
+    const [logsRes, msgRes, wsRes] = await Promise.all([
+      context.supabase
+        .from("activity_logs")
+        .select("roblox_user_id, roblox_username, started_at, ended_at, minutes")
+        .eq("workspace_id", data.id)
+        .gte("started_at", since.toISOString())
+        .order("started_at", { ascending: false })
+        .limit(5000),
+      context.supabase
+        .from("message_activity")
+        .select("discord_id, roblox_user_id, roblox_username, day, messages")
+        .eq("workspace_id", data.id)
+        .gte("day", since.toISOString().slice(0, 10))
+        .limit(5000),
+      context.supabase.from("workspaces").select("quota_mode").eq("id", data.id).maybeSingle(),
+    ]);
+    if (logsRes.error) fail(logsRes.error, "Activity could not be loaded.");
+    const mode = ((wsRes.data as { quota_mode?: QuotaMode } | null)?.quota_mode ??
+      "game") as QuotaMode;
+    // Before the points update is run in Supabase the message table is missing: treat it as empty.
+    const msgs = (msgRes.error ? [] : msgRes.data) as {
+      discord_id: string;
+      roblox_user_id: number | null;
+      roblox_username: string | null;
+      day: string;
+      messages: number;
+    }[];
+    const countGame = mode !== "discord";
+    const countMessages = mode !== "game";
+    const rows = (countGame ? logsRes.data : []) as Omit<ActivityLog, "id" | "workspace_id">[];
+
+    type Person = {
+      key: string;
+      roblox_user_id: number | null;
+      roblox_username: string;
+      discord_id: string | null;
+      minutes: number;
+      messages: number;
+      points: number;
+      sessions: number;
+      last_seen: string;
+    };
+    const people = new Map<string, Person>();
+    const daily = new Map<string, { minutes: number; messages: number }>();
     for (let i = data.days - 1; i >= 0; i--)
-      daily.set(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10), 0);
+      daily.set(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10), {
+        minutes: 0,
+        messages: 0,
+      });
+
+    const personFor = (
+      key: string,
+      init: Omit<Person, "key" | "minutes" | "messages" | "points" | "sessions">,
+    ) => {
+      const p = people.get(key) ?? {
+        key,
+        minutes: 0,
+        messages: 0,
+        points: 0,
+        sessions: 0,
+        ...init,
+      };
+      people.set(key, p);
+      return p;
+    };
     for (const r of rows) {
-      const p = people.get(r.roblox_user_id) ?? {
+      const p = personFor(`r${r.roblox_user_id}`, {
         roblox_user_id: r.roblox_user_id,
         roblox_username: r.roblox_username,
-        minutes: 0,
-        sessions: 0,
+        discord_id: null,
         last_seen: r.ended_at,
-      };
+      });
       p.minutes += r.minutes;
       p.sessions += 1;
       if (r.ended_at > p.last_seen) p.last_seen = r.ended_at;
-      people.set(r.roblox_user_id, p);
-      const day = r.started_at.slice(0, 10);
-      if (daily.has(day)) daily.set(day, (daily.get(day) ?? 0) + r.minutes);
+      const d = daily.get(r.started_at.slice(0, 10));
+      if (d) d.minutes += r.minutes;
     }
+    if (countMessages) {
+      for (const m of msgs) {
+        const key = m.roblox_user_id ? `r${m.roblox_user_id}` : `d${m.discord_id}`;
+        const p = personFor(key, {
+          roblox_user_id: m.roblox_user_id,
+          roblox_username: m.roblox_username ?? "Not verified",
+          discord_id: m.discord_id,
+          last_seen: `${m.day}T12:00:00Z`,
+        });
+        p.discord_id = m.discord_id;
+        p.messages += m.messages;
+        if (`${m.day}T12:00:00Z` > p.last_seen) p.last_seen = `${m.day}T12:00:00Z`;
+        const d = daily.get(m.day);
+        if (d) d.messages += m.messages;
+      }
+    }
+    for (const p of people.values())
+      p.points = p.minutes * POINTS_PER_MINUTE + p.messages * POINTS_PER_MESSAGE;
+    const totalMinutes = rows.reduce((s, r) => s + r.minutes, 0);
+    const totalMessages = countMessages ? msgs.reduce((s, m) => s + m.messages, 0) : 0;
     return {
-      totalMinutes: rows.reduce((s, r) => s + r.minutes, 0),
+      mode,
+      totalMinutes,
+      totalMessages,
+      totalPoints: totalMinutes * POINTS_PER_MINUTE + totalMessages * POINTS_PER_MESSAGE,
       sessions: rows.length,
-      people: [...people.values()].sort((a, b) => b.minutes - a.minutes),
-      daily: [...daily.entries()].map(([day, minutes]) => ({ day, minutes })),
+      people: [...people.values()].sort((a, b) => b.points - a.points),
+      daily: [...daily.entries()].map(([day, d]) => ({
+        day,
+        minutes: d.minutes,
+        messages: d.messages,
+        points: d.minutes * POINTS_PER_MINUTE + d.messages * POINTS_PER_MESSAGE,
+      })),
       recent: rows.slice(0, 15),
     };
   });

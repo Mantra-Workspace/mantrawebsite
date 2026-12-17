@@ -32,7 +32,7 @@ Slash commands are registered globally when the bot starts. Discord can take a f
 | Command | Who | What |
 | --- | --- | --- |
 | `/setup code` | Manage Server | Link the server to a workspace |
-| `/verify` | Everyone | Link Roblox via the website, or with a phrase in the Roblox profile |
+| `/verify` | Everyone | Link Roblox by logging in with Roblox and Discord on the website (OAuth) |
 | `/update [member]` | Everyone (others: Manage Roles) | Apply verified role, rank binds and nickname |
 | `/getinfo [member]` | Everyone | Show a linked Roblox profile and group rank |
 | `/bind add/remove/list` | Manage Roles | Manage rank → role binds |

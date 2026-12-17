@@ -5390,3 +5390,73 @@ tr.is-suspended {
   font-size: 13px;
   overflow-x: auto;
 }
+
+/* Activity points: stacked gameplay + message bars */
+.chart-stack {
+  width: 100%;
+  max-width: 38px;
+  min-height: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: bottom;
+  animation: m-grow 0.9s var(--m-ease) backwards;
+}
+.chart-stack .chart-bar {
+  max-width: none;
+  min-height: 0;
+  flex-basis: 0;
+  animation: none;
+  background: #0a0a0a;
+}
+.chart-stack .chart-bar:last-child {
+  border-radius: 6px 6px 2px 2px;
+}
+.chart-stack .chart-bar:not(:last-child) {
+  border-radius: 6px 6px 2px 2px;
+}
+.chart-stack .chart-bar.is-msg {
+  background: var(--m-green);
+}
+.chart-col:hover .chart-stack {
+  opacity: 0.75;
+}
+.chart-legend {
+  display: flex;
+  gap: 14px;
+  font-size: 12.5px;
+  color: var(--m-muted);
+}
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chart-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: #0a0a0a;
+}
+.chart-legend i.lg-msg {
+  background: var(--m-green);
+}
+.stat-of {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--m-dim);
+}
+.list-grow .quota-bar {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  margin-top: 6px;
+}
+.ws-chips {
+  display: inline-flex;
+  gap: 6px;
+}
+.chip-plan {
+  background: var(--m-green);
+  color: #ffffff;
+}

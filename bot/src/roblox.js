@@ -6,13 +6,6 @@ async function getJson(url, init) {
   return res.json();
 }
 
-/** Looks up a user by username. Returns { id, name, displayName } or null. */
-export async function userByName(username) {
-  const body = JSON.stringify({ usernames: [username], excludeBannedUsers: true });
-  const res = await getJson('https://users.roblox.com/v1/usernames/users', { method: 'POST', body });
-  return res.data?.[0] ?? null;
-}
-
 export async function userById(id) {
   return getJson(`https://users.roblox.com/v1/users/${id}`);
 }
@@ -31,10 +24,3 @@ export async function headshot(userId) {
   return res?.data?.[0]?.imageUrl ?? null;
 }
 
-const WORDS = ['apple', 'river', 'cloud', 'tiger', 'maple', 'ocean', 'piano', 'comet', 'lemon', 'forest', 'candle', 'rocket', 'meadow', 'pepper', 'violet', 'harbor', 'falcon', 'cobalt', 'willow', 'ember'];
-
-/** A short phrase the member puts in their Roblox "About" to prove ownership. */
-export function verificationPhrase() {
-  const pick = () => WORDS[Math.floor(Math.random() * WORDS.length)];
-  return `mantra ${pick()} ${pick()} ${pick()} ${Math.floor(100 + Math.random() * 900)}`;
-}

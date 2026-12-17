@@ -11,7 +11,7 @@ import {
   InviteCodeEditor,
   PlanSection,
 } from "@/components/mantra/workspace-plan";
-import { Avatar, ErrorNote, Field, PageHeader } from "@/components/mantra/ui";
+import { Avatar, ErrorNote, Field, formatMinutes, PageHeader } from "@/components/mantra/ui";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import {
   deleteWorkspace,
@@ -20,7 +20,9 @@ import {
   setMemberRole,
 } from "@/lib/mantra/api.functions";
 import { can, useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
-import type { WorkspaceSummary } from "@/lib/mantra/types";
+import type { QuotaMode, WorkspaceSummary } from "@/lib/mantra/types";
+import { Select } from "@/components/mantra/controls";
+import { formatPoints, POINTS_PER_MINUTE, QUOTA_MODES } from "@/lib/mantra/points";
 
 export const Route = createFileRoute("/w/$workspaceId/settings")({ component: SettingsPage });
 
@@ -54,6 +56,7 @@ function SettingsPage() {
 
 function General({ ws }: { ws: WorkspaceSummary }) {
   const update = useUpdateWorkspace(ws.id);
+  const [quotaMode, setQuotaMode] = useState<QuotaMode>(ws.quota_mode ?? "game");
   return (
     <section className="card section-card">
       <div className="card-head">
@@ -72,7 +75,8 @@ function General({ ws }: { ws: WorkspaceSummary }) {
             name: String(f.get("name")),
             description: String(f.get("description") || "") || null,
             min_staff_rank: Number(f.get("min_staff_rank")),
-            activity_quota_minutes: Math.round(Number(f.get("quota_hours")) * 60),
+            quota_mode: quotaMode,
+            quota_points: Math.round(Number(f.get("quota_points"))),
             ...(groupId !== ws.roblox_group_id ? { roblox_group_id: groupId } : {}),
           });
         }}
@@ -108,18 +112,29 @@ function General({ ws }: { ws: WorkspaceSummary }) {
               required
             />
           </Field>
-          <Field label="Weekly activity quota (hours)">
-            <input
-              name="quota_hours"
-              type="number"
-              min={0}
-              max={168}
-              step={0.5}
-              defaultValue={ws.activity_quota_minutes / 60}
-              required
+          <Field label="Quota counts">
+            <Select
+              value={quotaMode}
+              onChange={setQuotaMode}
+              options={QUOTA_MODES}
+              label="Quota counts"
             />
           </Field>
         </div>
+        <Field
+          label="Weekly quota (points)"
+          hint={`A minute in game and a Discord message are worth ${POINTS_PER_MINUTE} points each. Messages count once a minute per person. ${(ws.quota_points ?? 0) > 0 ? `${formatPoints(ws.quota_points)} points is about ${formatMinutes(Math.round(ws.quota_points / POINTS_PER_MINUTE))} in game.` : "0 turns the quota off."}`}
+        >
+          <input
+            name="quota_points"
+            type="number"
+            min={0}
+            max={100000}
+            step={1}
+            defaultValue={ws.quota_points ?? 360}
+            required
+          />
+        </Field>
         {update.error && <ErrorNote error={update.error} />}
         <div className="form-actions">
           <button className="btn btn-light" disabled={update.isPending}>

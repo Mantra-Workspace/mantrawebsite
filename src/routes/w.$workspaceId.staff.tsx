@@ -11,7 +11,6 @@ import {
   Empty,
   ErrorNote,
   Field,
-  formatMinutes,
   Modal,
   PageHeader,
   Spinner,
@@ -20,6 +19,7 @@ import {
 import { activitySummary, robloxHeadshots, syncRoster } from "@/lib/mantra/api.functions";
 import { can, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { StaffMember } from "@/lib/mantra/types";
+import { formatPoints } from "@/lib/mantra/points";
 
 export const Route = createFileRoute("/w/$workspaceId/staff")({ component: StaffPage });
 
@@ -71,12 +71,17 @@ function StaffPage() {
     onError: (e) => toast.error(e.message),
   });
 
-  const minutes = useMemo(
-    () => new Map((activity.data?.people ?? []).map((p) => [Number(p.roblox_user_id), p.minutes])),
+  const points = useMemo(
+    () =>
+      new Map(
+        (activity.data?.people ?? [])
+          .filter((p) => p.roblox_user_id)
+          .map((p) => [Number(p.roblox_user_id), p.points]),
+      ),
     [activity.data],
   );
   const ranks = [...new Set((staff.data ?? []).map((s) => s.rank_name))];
-  const quota = ws?.activity_quota_minutes ?? 0;
+  const quota = ws?.quota_points ?? 0;
   const rows = (staff.data ?? []).filter(
     (s) =>
       (showInactive || s.status !== "inactive") &&
@@ -90,7 +95,7 @@ function StaffPage() {
       <PageHeader
         eyebrow="Staff"
         title="Your team"
-        text={`Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group. Weekly quota: ${formatMinutes(quota)}.`}
+        text={`Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group. Weekly quota: ${quota ? `${formatPoints(quota)} points` : "not set"}.`}
         actions={
           manager && (
             <>
@@ -173,7 +178,7 @@ function StaffPage() {
             </thead>
             <tbody>
               {rows.map((s) => {
-                const m = minutes.get(Number(s.roblox_user_id)) ?? 0;
+                const m = points.get(Number(s.roblox_user_id)) ?? 0;
                 const pct = quota ? Math.min(100, (m / quota) * 100) : 100;
                 return (
                   <tr
@@ -200,7 +205,7 @@ function StaffPage() {
                     </td>
                     <td>
                       <div className="quota">
-                        <span>{formatMinutes(m)}</span>
+                        <span>{formatPoints(m)} pts</span>
                         <span className={`quota-bar ${pct >= 100 ? "is-met" : ""}`}>
                           <i style={{ width: `${pct}%` }} />
                         </span>

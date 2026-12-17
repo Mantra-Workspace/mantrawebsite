@@ -1338,4 +1338,49 @@ grant execute on function public.mantra_rotate_invite(uuid) to authenticated;
 grant execute on function public.mantra_rotate_game_key(uuid) to authenticated;
 grant execute on function public.mantra_verify_self() to authenticated;
 
+
+-- ---------------------------------------------------------------------
+-- Points quota: 1 minute in game = 3 points, 1 counted Discord message = 3 points.
+-- quota_mode picks what counts: game, discord or both.
+-- The bot counts at most one message per person per minute, so spam earns nothing extra.
+-- ---------------------------------------------------------------------
+alter table public.workspaces
+  add column if not exists quota_mode text not null default 'game',
+  add column if not exists quota_points int not null default 360;
+alter table public.workspaces drop constraint if exists workspaces_quota_mode_check;
+alter table public.workspaces add constraint workspaces_quota_mode_check check (quota_mode in ('game', 'discord', 'both'));
+
+create table if not exists public.message_activity (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  discord_id text not null,
+  day date not null,
+  roblox_user_id bigint,
+  roblox_username text,
+  messages int not null default 0,
+  primary key (workspace_id, discord_id, day)
+);
+create index if not exists message_activity_ws_day_idx on public.message_activity(workspace_id, day desc);
+alter table public.message_activity enable row level security;
+grant select on public.message_activity to authenticated;
+grant all on public.message_activity to service_role;
+drop policy if exists message_activity_read on public.message_activity;
+create policy message_activity_read on public.message_activity for select to authenticated
+  using (public.mantra_can_view(workspace_id));
+
+-- Bot only: adds counted messages in one call. rows: [{workspace_id, discord_id, roblox_user_id, roblox_username, messages}]
+create or replace function public.mantra_add_messages(rows jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.message_activity as m (workspace_id, discord_id, day, roblox_user_id, roblox_username, messages)
+  select (r->>'workspace_id')::uuid, r->>'discord_id', (now() at time zone 'utc')::date,
+         nullif(r->>'roblox_user_id', '')::bigint, r->>'roblox_username', least(greatest((r->>'messages')::int, 0), 60)
+  from jsonb_array_elements(rows) r
+  on conflict (workspace_id, discord_id, day) do update
+    set messages = least(m.messages + excluded.messages, 1440),
+        roblox_user_id = coalesce(excluded.roblox_user_id, m.roblox_user_id),
+        roblox_username = coalesce(excluded.roblox_username, m.roblox_username);
+end $$;
+revoke all on function public.mantra_add_messages(jsonb) from public, anon, authenticated;
+grant execute on function public.mantra_add_messages(jsonb) to service_role;
+
 commit;

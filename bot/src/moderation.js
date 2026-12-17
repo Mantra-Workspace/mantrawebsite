@@ -1,7 +1,7 @@
-import { EmbedBuilder } from 'discord.js';
 import { db, verifiedAccount } from './db.js';
 import { userById } from './roblox.js';
 import { logTo } from './sync.js';
+import { card, Color, msg } from './ui.js';
 
 const DAY = 86_400_000;
 
@@ -47,12 +47,18 @@ export async function applyCase(guild, c) {
 export async function notifyMember(user, ws, c) {
   const verb = { warn: 'warned', timeout: 'timed out', kick: 'kicked', ban: 'banned', alt_lock: 'stopped by the alt lock' }[c.kind];
   if (!verb) return;
-  const e = new EmbedBuilder()
-    .setColor(0x141712)
-    .setTitle(`You were ${verb} in ${ws.discord_guild_name ?? ws.name}`)
-    .setDescription(c.reason)
-    .setFooter({ text: `Case #${c.number}` });
-  await user.send({ embeds: [e] }).catch(() => {});
+  const container = card({
+    title: `You were ${verb} in ${ws.discord_guild_name ?? ws.name}`,
+    body: c.reason,
+    color: Color.dark,
+    thumbnail: ws.discord_guild_icon,
+    details: [
+      ...(c.duration_minutes ? [['Length', `${c.duration_minutes} minutes`]] : []),
+      ['Case', `#${c.number}`],
+    ],
+    note: 'If you think this was a mistake, contact the server staff.',
+  });
+  await user.send(msg(container)).catch(() => {});
 }
 
 /**
@@ -95,6 +101,6 @@ export async function checkAltLock(member, ws) {
   } else {
     await member.kick(reason).catch(() => {});
   }
-  await logTo(member.guild, ws, `🔒 Alt lock stopped <@${member.id}> · ${reasons.join(', ')} · case #${c.number}`);
+  await logTo(member.guild, ws, `Alt lock stopped <@${member.id}>`, [['Why', reasons.join(', ')], ['Case', `#${c.number}`]], Color.warn);
   return reason;
 }

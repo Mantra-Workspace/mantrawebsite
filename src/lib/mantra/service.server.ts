@@ -4,6 +4,17 @@ import { supabasePublishableKey, supabaseUrl } from "./public-env.server";
 // Server-only Supabase clients. This file must never be imported from browser code
 // (the .server.ts suffix keeps it out of client bundles).
 
+/** New Supabase keys (sb_...) are not JWTs: send them only as the apikey header. */
+function keyFetch(key: string): typeof fetch {
+  const isNew = key.startsWith("sb_secret_") || key.startsWith("sb_publishable_");
+  return (input, init) => {
+    const headers = new Headers(init?.headers);
+    if (isNew && headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+    headers.set("apikey", key);
+    return fetch(input, { ...init, headers });
+  };
+}
+
 const url = () => {
   const u = supabaseUrl();
   if (!u) throw new Error("Account connection is not configured.");
@@ -14,14 +25,20 @@ const url = () => {
 export function anonClient() {
   const key = supabasePublishableKey();
   if (!key) throw new Error("Account connection is not configured.");
-  return createClient(url(), key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url(), key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: keyFetch(key) },
+  });
 }
 
 /** Service-role client: bypasses row level security. Use for the few server-only actions. */
 export function serviceClient() {
   const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!key) throw new Error("The server is missing SUPABASE_SERVICE_ROLE_KEY.");
-  return createClient(url(), key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url(), key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: keyFetch(key) },
+  });
 }
 
 /** Which sign-in providers are switched on in Supabase Auth (public information). */

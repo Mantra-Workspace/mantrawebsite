@@ -11,8 +11,9 @@ import {
   Plane,
   UsersRound,
 } from "lucide-react";
-import { DateTile, formatMinutes, PageHeader, timeAgo } from "@/components/mantra/ui";
+import { DateTile, PageHeader, timeAgo } from "@/components/mantra/ui";
 import { activitySummary } from "@/lib/mantra/api.functions";
+import { formatPoints } from "@/lib/mantra/points";
 import { useRecords, useWorkspace } from "@/lib/mantra/hooks";
 import type { Notice, Session, StaffAction, StaffMember, WallPost } from "@/lib/mantra/types";
 
@@ -39,12 +40,17 @@ function Overview() {
     .slice(0, 4);
   const activeStaff = (staff.data ?? []).filter((s) => s.status !== "inactive");
   const pending = (notices.data ?? []).filter((n) => n.status === "pending");
+  const quota = ws?.quota_points ?? 0;
 
   const checklist = [
     { done: !!ws?.roblox_group_id, label: "Link a Roblox group", to: "settings" },
     { done: activeStaff.length > 0, label: "Sync your staff roster", to: "staff" },
     { done: !!ws?.bot_connected_at, label: "Invite the bot and run /setup", to: "bot" },
-    { done: !!ws?.game_key_hash, label: "Add activity tracking to your game", to: "settings" },
+    {
+      done: !!ws?.game_key_hash || ws?.quota_mode === "discord",
+      label: "Add activity tracking to your game",
+      to: "settings",
+    },
   ];
   const progress = checklist.filter((c) => c.done).length;
 
@@ -56,8 +62,8 @@ function Overview() {
       to: "staff",
     },
     {
-      label: "Activity, 7 days",
-      value: activity.data ? formatMinutes(activity.data.totalMinutes) : "–",
+      label: "Points, 7 days",
+      value: activity.data ? formatPoints(activity.data.totalPoints) : "–",
       icon: Activity,
       to: "activity",
     },
@@ -191,6 +197,43 @@ function Overview() {
           )}
         </section>
       </div>
+
+      {activity.data && activity.data.people.length > 0 && (
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h2>This week</h2>
+              <p>
+                {quota
+                  ? `${activity.data.people.filter((p) => p.points >= quota).length} of ${activity.data.people.length} active people met the ${formatPoints(quota)} point quota`
+                  : "Most active people over the last 7 days"}
+              </p>
+            </div>
+            <Link to="/w/$workspaceId/activity" params={{ workspaceId }} className="link">
+              Leaderboard <ArrowRight size={13} />
+            </Link>
+          </div>
+          <div className="list">
+            {activity.data.people.slice(0, 5).map((p, i) => {
+              const pct = quota ? Math.min(100, (p.points / quota) * 100) : 100;
+              return (
+                <div key={p.key} className="list-row">
+                  <span className="lb-rank">{i + 1}</span>
+                  <div className="list-grow">
+                    <strong>{p.roblox_username}</strong>
+                    <span className={`quota-bar ${pct >= 100 ? "is-met" : ""}`}>
+                      <i style={{ width: `${pct}%` }} />
+                    </span>
+                  </div>
+                  <span className={`chip ${quota && p.points >= quota ? "chip-active" : ""}`}>
+                    {formatPoints(p.points)} pts
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="card">
         <div className="card-head">
