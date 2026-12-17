@@ -150,7 +150,7 @@ function Verify() {
         {error ? <ErrorNote error={error} /> : null}
         {!s?.verified && (
           <p className="fine">
-            Don't want to log in? Run /verify in Discord and pick "Verify with a code".
+            We only use Roblox and Discord's official login. We never see your password.
           </p>
         )}
       </div>

@@ -5,7 +5,27 @@ const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in bot/.env');
 
 // Service-role client: bypasses RLS, so every query below scopes by workspace or guild itself.
-export const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+// New Supabase keys (sb_secret_...) are not JWTs: send them only as the apikey header.
+const isNewKey = key.startsWith('sb_secret_') || key.startsWith('sb_publishable_');
+const keyFetch = (input, init = {}) => {
+  const headers = new Headers(init.headers);
+  if (isNewKey && headers.get('Authorization') === `Bearer ${key}`) headers.delete('Authorization');
+  headers.set('apikey', key);
+  return fetch(input, { ...init, headers });
+};
+export const db = createClient(url, key, {
+  auth: { persistSession: false, autoRefreshToken: false },
+  global: { fetch: keyFetch },
+});
+
+/** Checks the key works. Returns null when fine, or a message to show. */
+export async function checkDatabase() {
+  const { error, status } = await db.from('workspaces').select('id', { head: true, count: 'exact' });
+  if (!error) return null;
+  if (status === 401) return 'Supabase rejected SUPABASE_SERVICE_ROLE_KEY. Copy the secret key again from Supabase -> Project Settings -> API Keys.';
+  if (error.code === '42P01' || error.code === 'PGRST205') return 'The database tables are missing. Run docs/database.sql in the Supabase SQL editor.';
+  return `Database problem: ${error.message || status}`;
+}
 
 const cache = new Map(); // guildId -> { ws, at }
 

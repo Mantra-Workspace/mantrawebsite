@@ -1,9 +1,11 @@
-import { ActivityType, Client, EmbedBuilder, Events, GatewayIntentBits, Partials } from 'discord.js';
-import { db, workspaceForGuild } from './db.js';
+import { ActivityType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
+import { checkDatabase, db, workspaceForGuild } from './db.js';
 import { definitions, handleInteraction } from './commands.js';
-import { logTo, refreshGuildCache, sessionEmbed, syncMember } from './sync.js';
+import { logTo, refreshGuildCache, sessionCard, syncMember } from './sync.js';
+import { card, msg } from './ui.js';
 import { applyCase, checkAltLock, notifyMember } from './moderation.js';
 import { decryptToken } from './crypto.js';
+import { countMessage, startMessageFlush } from './messages.js';
 
 // One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
 // A workspace's own bot only handles that workspace's server; the main bot stays out of it.
@@ -20,7 +22,8 @@ function createBot({ token, workspaceId = null }) {
   const isMain = workspaceId === null;
   const client = new Client({
     // GuildMembers is privileged: turn on "Server Members Intent" in the Developer Portal.
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
+    // GuildMessages is not privileged: Mantra only counts messages for the points quota, it never reads them.
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages],
     partials: [Partials.GuildMember],
   });
 
@@ -40,6 +43,11 @@ function createBot({ token, workspaceId = null }) {
     }
   });
 
+  client.on(Events.MessageCreate, (message) => {
+    if (!handles(message.guildId)) return;
+    countMessage(message).catch(() => {});
+  });
+
   client.on(Events.InteractionCreate, (i) => {
     // /setup is allowed anywhere so a new server can be linked; everything else follows ownership.
     if (i.isChatInputCommand() && i.commandName === 'setup') return handleInteraction(i);
@@ -51,7 +59,14 @@ function createBot({ token, workspaceId = null }) {
     if (!isMain) return;
     const channel = guild.systemChannel ?? guild.channels.cache.find((c) => c.isTextBased() && c.permissionsFor(guild.members.me)?.has('SendMessages'));
     await channel
-      ?.send('Thanks for adding Mantra. An admin can link this server by running `/setup` with the code from the workspace Bot page.')
+      ?.send(
+        msg(
+          card({
+            title: 'Thanks for adding Mantra',
+            body: 'An admin can link this server by running `/setup` with the code from the workspace Bot page.',
+          }),
+        ),
+      )
       .catch(() => {});
   });
 
@@ -141,7 +156,7 @@ async function runJob(job, ws, guild, client) {
       if (!s) throw new Error('Session not found.');
       if (!channel?.isTextBased()) throw new Error('Pick a session channel on the Bot page first.');
       const ping = guild.roles.cache.find((r) => r.name === 'Session Ping');
-      await channel.send({ content: ping ? `<@&${ping.id}>` : undefined, embeds: [sessionEmbed(s, ws)], allowedMentions: { roles: ping ? [ping.id] : [] } });
+      await channel.send(msg(sessionCard(s, ws, ping?.id ?? null), { mentions: { roles: ping ? [ping.id] : [] } }));
       await db.from('sessions').update({ announced: true }).eq('id', s.id);
       return `Posted in #${channel.name}.`;
     }
@@ -150,13 +165,9 @@ async function runJob(job, ws, guild, client) {
       const channel = guild.channels.cache.get(ws.announce_channel_id ?? '');
       if (!a) throw new Error('Announcement not found.');
       if (!channel?.isTextBased()) throw new Error('Pick an announcement channel on the Bot page first.');
-      const e = new EmbedBuilder()
-        .setColor(0x2f6b45)
-        .setTitle(a.title)
-        .setDescription(a.body.slice(0, 4000))
-        .setFooter({ text: a.author_name ? `Posted by ${a.author_name}` : ws.name })
-        .setTimestamp(new Date(a.created_at));
-      await channel.send({ embeds: [e], allowedMentions: { parse: [] } });
+      await channel.send(
+        msg(card({ title: a.title, body: a.body, note: `-# Posted by ${a.author_name ?? ws.name}` })),
+      );
       await db.from('announcements').update({ posted_to_discord: true }).eq('id', a.id);
       return `Posted in #${channel.name}.`;
     }
@@ -166,7 +177,7 @@ async function runJob(job, ws, guild, client) {
       const user = modCase.target_discord_id ? await client.users.fetch(modCase.target_discord_id).catch(() => null) : null;
       if (user && modCase.kind !== 'unban') await notifyMember(user, ws, modCase);
       const result = await applyCase(guild, modCase);
-      await logTo(guild, ws, `Case #${modCase.number} · **${modCase.kind}** <@${modCase.target_discord_id}> from the dashboard by ${modCase.moderator_name ?? 'staff'} · ${modCase.reason}`);
+      await logTo(guild, ws, `Case #${modCase.number} · ${modCase.kind} <@${modCase.target_discord_id}> from the dashboard`, [['Reason', modCase.reason], ['Moderator', modCase.moderator_name ?? 'Staff']]);
       return result;
     }
     case 'sync_all': {
@@ -225,7 +236,10 @@ async function syncCustomBots() {
 // ------------------------------------------------------------------------------ start
 
 const main = createBot({ token });
-main.once(Events.ClientReady, () => {
+main.once(Events.ClientReady, async () => {
+  startMessageFlush();
+  const dbProblem = await checkDatabase().catch((e) => String(e));
+  console.log(dbProblem ? `Database: NOT CONNECTED. ${dbProblem}` : 'Database: connected');
   setInterval(runJobs, 5000);
   // Heartbeat so the website's admin Configure tab can show the bot is running.
   const beat = () => db.from('site_settings').update({ bot_last_seen: new Date().toISOString() }).eq('id', 1).then(() => {}, () => {});

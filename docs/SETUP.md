@@ -35,15 +35,15 @@ Supabase → **Authentication → Sign In / Providers** → turn on **Allow manu
 
 ### Redirect URLs (the most common reason Discord login "breaks")
 Supabase → **Authentication → URL Configuration**:
-- **Site URL**: your main address, for example `https://mantra.vercel.app`
+- **Site URL**: your main address, for example `https://mantra.bydeer.dev`
 - **Redirect URLs**: add each of these for every address the site runs on (Vercel, Lovable preview,
   your own domain):
-  - `https://YOUR-SITE/dashboard`
-  - `https://YOUR-SITE/verify`
-  - `https://YOUR-SITE/setup`
-  - `https://YOUR-SITE/support`
-  - `https://YOUR-SITE/admin`
-  - or simply `https://YOUR-SITE/**`
+  - `https://mantra.bydeer.dev/dashboard`
+  - `https://mantra.bydeer.dev/verify`
+  - `https://mantra.bydeer.dev/setup`
+  - `https://mantra.bydeer.dev/support`
+  - `https://mantra.bydeer.dev/admin`
+  - or simply `https://mantra.bydeer.dev/**`
 
 If Discord login sends you back to the home page or shows "redirect not allowed", one of these
 is missing.
@@ -76,7 +76,7 @@ In the portal → **Accounts**, give other people a site role:
 In `bot/.env` (already filled in for you, except the service key):
 - `SUPABASE_SERVICE_ROLE_KEY`: same value as the website
 - `MANTRA_TOKEN_KEY`: same value as the website
-- `MANTRA_URL`: your website address
+- `MANTRA_URL`: `https://mantra.bydeer.dev` (already set)
 
 Developer Portal → your app → **Bot** → turn on **Server Members Intent**.
 

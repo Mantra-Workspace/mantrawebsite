@@ -86,8 +86,8 @@ function Help() {
                   <code>/verify</code>
                 </td>
                 <td>
-                  Link your Roblox account, through the website or with a code in your Roblox
-                  profile.
+                  Link your Roblox account. It opens the website, where you log in with Roblox and
+                  Discord.
                 </td>
               </tr>
               <tr>

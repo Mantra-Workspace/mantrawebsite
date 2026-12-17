@@ -1,4 +1,5 @@
-import { ChannelType, EmbedBuilder } from 'discord.js';
+import { ChannelType } from 'discord.js';
+import { card, Color, msg } from './ui.js';
 import { db, forgetGuild, roleBinds, verifiedAccount } from './db.js';
 import { groupRank, userById } from './roblox.js';
 
@@ -24,10 +25,13 @@ export async function refreshGuildCache(guild, workspaceId) {
   forgetGuild(guild.id);
 }
 
-export async function logTo(guild, ws, text) {
+/** Posts to the workspace's log channel. `details` are optional label/value pairs. */
+export async function logTo(guild, ws, text, details = [], color = Color.dark) {
   if (!ws?.log_channel_id) return;
   const channel = guild.channels.cache.get(ws.log_channel_id);
-  if (channel?.isTextBased()) await channel.send({ embeds: [new EmbedBuilder().setColor(0xffffff).setDescription(text).setTimestamp()] }).catch(() => {});
+  if (!channel?.isTextBased()) return;
+  const when = `<t:${Math.floor(Date.now() / 1000)}:f>`;
+  await channel.send(msg(card({ body: `${text}\n-# ${when}`, details, color }))).catch(() => {});
 }
 
 function nickname(template, { roblox, rank, member }) {
@@ -92,18 +96,20 @@ async function apply(member, add, remove, canManage) {
   return { added: toAdd, removed: toRemove };
 }
 
-export function sessionEmbed(s, ws) {
+/** The card the bot posts when a session is announced. */
+export function sessionCard(s, ws, ping = null) {
   const start = Math.floor(new Date(s.starts_at).getTime() / 1000);
-  return new EmbedBuilder()
-    .setColor(0xffffff)
-    .setAuthor({ name: ws.name, ...(ws.roblox_group_icon ? { iconURL: ws.roblox_group_icon } : {}) })
-    .setTitle(s.title)
-    .setDescription(s.description || null)
-    .addFields(
-      { name: 'When', value: `<t:${start}:F> (<t:${start}:R>)`, inline: false },
-      { name: 'Type', value: s.kind[0].toUpperCase() + s.kind.slice(1), inline: true },
-      { name: 'Duration', value: `${s.duration_minutes} min`, inline: true },
-      { name: 'Host', value: s.host_name || 'TBA', inline: true },
-    )
-    .setFooter({ text: 'Mantra sessions' });
+  const kind = s.kind[0].toUpperCase() + s.kind.slice(1);
+  return card({
+    title: s.title,
+    body: [ping ? `<@&${ping}>` : null, s.description || null].filter(Boolean).join('\n') || null,
+    thumbnail: ws.roblox_group_icon,
+    details: [
+      ['When', `<t:${start}:F> (<t:${start}:R>)`],
+      ['Type', kind],
+      ['Length', `${s.duration_minutes} minutes`],
+      ['Host', s.host_name || 'TBA'],
+    ],
+    note: `-# ${ws.name}`,
+  });
 }

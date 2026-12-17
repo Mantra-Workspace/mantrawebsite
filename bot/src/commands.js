@@ -1,26 +1,17 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-  MessageFlags,
-  ModalBuilder,
-  PermissionFlagsBits,
-  SlashCommandBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-} from 'discord.js';
+import { ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { pointsFor } from './messages.js';
 import { db, forgetGuild, roleBinds, verifiedAccount, workspaceForGuild } from './db.js';
-import { groupRank, headshot, userById, userByName, verificationPhrase } from './roblox.js';
+import { groupRank, headshot, userById } from './roblox.js';
 import { logTo, refreshGuildCache, syncMember } from './sync.js';
 import { applyCase, logCase, notifyMember } from './moderation.js';
+import { card, Color, msg, problem, problemCard } from './ui.js';
 
 const SITE = (process.env.MANTRA_URL ?? '').replace(/\/$/, '');
 const ephemeral = MessageFlags.Ephemeral;
-const embed = (title, description, color = 0xffffff) => new EmbedBuilder().setColor(color).setTitle(title).setDescription(description ?? null);
 /** Always a full GuildMember (interaction members can be partial API objects). */
 const memberOf = (i, id = i.user.id) => i.guild.members.fetch(id);
-const fail = (text) => ({ embeds: [embed('Something went wrong', text, 0xf87171)], flags: ephemeral });
+const ts = (iso, style = 'F') => `<t:${Math.floor(Date.parse(iso) / 1000)}:${style}>`;
+const fmtMinutes = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 
 export const definitions = [
   new SlashCommandBuilder()
@@ -39,15 +30,15 @@ export const definitions = [
     .addUserOption((o) => o.setName('member').setDescription('Who to look up')),
   new SlashCommandBuilder()
     .setName('bind')
-    .setDescription('Manage Roblox rank → Discord role binds')
+    .setDescription('Manage Roblox rank to Discord role binds')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
     .addSubcommand((s) =>
       s
         .setName('add')
         .setDescription('Give a role to a range of group ranks')
         .addRoleOption((o) => o.setName('role').setDescription('Discord role').setRequired(true))
-        .addIntegerOption((o) => o.setName('min_rank').setDescription('Lowest rank (0–255)').setMinValue(0).setMaxValue(255).setRequired(true))
-        .addIntegerOption((o) => o.setName('max_rank').setDescription('Highest rank (defaults to min)').setMinValue(0).setMaxValue(255)),
+        .addIntegerOption((o) => o.setName('min_rank').setDescription('Lowest rank (0 to 255)').setMinValue(0).setMaxValue(255).setRequired(true))
+        .addIntegerOption((o) => o.setName('max_rank').setDescription('Highest rank (defaults to the lowest)').setMinValue(0).setMaxValue(255)),
     )
     .addSubcommand((s) =>
       s.setName('remove').setDescription('Remove all binds for a role').addRoleOption((o) => o.setName('role').setDescription('Discord role').setRequired(true)),
@@ -62,7 +53,7 @@ export const definitions = [
     .addStringOption((o) => o.setName('reason').setDescription('Why you will be away').setRequired(true).setMaxLength(500)),
   new SlashCommandBuilder()
     .setName('activity')
-    .setDescription('In-game time over the last 7 days')
+    .setDescription('Activity points over the last 7 days')
     .addUserOption((o) => o.setName('member').setDescription('Someone else (defaults to you)')),
   new SlashCommandBuilder()
     .setName('announce')
@@ -88,7 +79,7 @@ function modCommands() {
       .setDescription('Time someone out')
       .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
       .addUserOption(member)
-      .addIntegerOption((o) => o.setName('minutes').setDescription('How long (max 40320 = 28 days)').setMinValue(1).setMaxValue(40320).setRequired(true))
+      .addIntegerOption((o) => o.setName('minutes').setDescription('How long (up to 40320, which is 28 days)').setMinValue(1).setMaxValue(40320).setRequired(true))
       .addStringOption(reason),
     new SlashCommandBuilder().setName('kick').setDescription('Kick someone').setDefaultMemberPermissions(PermissionFlagsBits.KickMembers).addUserOption(member).addStringOption(reason),
     new SlashCommandBuilder().setName('ban').setDescription('Ban someone').setDefaultMemberPermissions(PermissionFlagsBits.BanMembers).addUserOption(member).addStringOption(reason),
@@ -102,16 +93,31 @@ function modCommands() {
 }
 
 async function requireWorkspace(interaction) {
-  const ws = await workspaceForGuild(interaction.guildId);
+  let ws;
+  try {
+    ws = await workspaceForGuild(interaction.guildId);
+  } catch {
+    await interaction.reply(problem("Mantra can't reach its database right now. Try again in a minute."));
+    return null;
+  }
   if (!ws) {
-    await interaction.reply(fail('This server is not linked to Mantra yet. An admin can run `/setup` with the code from the dashboard.'));
+    await interaction.reply(problem('This server isn\'t linked to Mantra yet. An admin can run `/setup` with the code from the dashboard.'));
     return null;
   }
   if (ws.suspended_at) {
-    await interaction.reply(fail('This workspace is suspended by Mantra moderators, so the bot is paused here.'));
+    await interaction.reply(problem('This workspace is suspended by Mantra moderators, so the bot is paused here.'));
     return null;
   }
   return ws;
+}
+
+function describeSync(r) {
+  const details = [];
+  if (r.rank) details.push(['Group rank', `${r.rank.name} (${r.rank.rank})`]);
+  if (r.added?.length) details.push(['Roles added', r.added.map((id) => `<@&${id}>`).join(' ')]);
+  if (r.removed?.length) details.push(['Roles removed', r.removed.map((id) => `<@&${id}>`).join(' ')]);
+  if (r.nick) details.push(['Nickname', r.nick]);
+  return details;
 }
 
 // ---------------------------------------------------------------------------------- handlers
@@ -119,40 +125,64 @@ async function requireWorkspace(interaction) {
 const handlers = {
   async setup(i) {
     const code = i.options.getString('code', true).trim().toUpperCase();
-    const { data: ws } = await db.from('workspaces').select('*').eq('link_code', code).maybeSingle();
-    if (!ws) return i.reply(fail('That code does not match any workspace. Copy it again from the Bot page.'));
+    const { data: ws, error } = await db.from('workspaces').select('*').eq('link_code', code).maybeSingle();
+    if (error) return i.reply(problem("Mantra can't reach its database right now, so it can't check the code. The bot owner needs to fix the database key."));
+    if (!ws) return i.reply(problem("That code doesn't match a workspace. Copy it again from the Bot page."));
     const { data: other } = await db.from('workspaces').select('id, name').eq('discord_server_id', i.guildId).not('bot_connected_at', 'is', null).neq('id', ws.id).maybeSingle();
     if (other) await db.from('workspaces').update({ bot_connected_at: null }).eq('id', other.id);
     await db.from('workspaces').update({ discord_server_id: i.guildId, bot_connected_at: new Date().toISOString() }).eq('id', ws.id);
     forgetGuild(i.guildId);
     await refreshGuildCache(i.guild, ws.id);
-    return i.reply({
-      embeds: [
-        embed('Connected to Mantra', `This server is now linked to **${ws.name}**${ws.roblox_group_name ? ` (${ws.roblox_group_name})` : ''}.\n\nNext: set up verification and role binds on the dashboard.`, 0x4ade80),
-      ],
-      flags: ephemeral,
-    });
+    return i.reply(
+      msg(
+        card({
+          title: 'Server linked',
+          body: `This server is now part of **${ws.name}**${ws.roblox_group_name ? ` (${ws.roblox_group_name})` : ''}.`,
+          thumbnail: ws.roblox_group_icon,
+          note: 'Next, set up verification and role binds on the dashboard Bot page.',
+          buttons: SITE ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${SITE}/w/${ws.id}/bot`).setLabel('Open the Bot page')] : [],
+        }),
+        { ephemeral: true },
+      ),
+    );
   },
 
   async verify(i) {
     const existing = await verifiedAccount(i.user.id);
-    const buttons = [];
-    if (SITE) buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${SITE}/verify`).setLabel('Verify on the website'));
-    buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId('verify:code').setLabel('Verify with a code'));
+    const website = SITE
+      ? new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${SITE}/verify`).setLabel(existing ? 'Switch account' : 'Verify with Roblox')
+      : null;
     if (existing) {
       const ws = await workspaceForGuild(i.guildId);
       if (ws) {
         await i.deferReply({ flags: ephemeral });
         const r = await syncMember(await memberOf(i), ws);
-        return i.editReply({ embeds: [embed(`Welcome back, ${existing.roblox_username}`, describeSync(r), 0x4ade80)], components: [new ActionRowBuilder().addComponents(buttons.at(-1).setLabel('Switch account'))] });
+        const pic = await headshot(existing.roblox_user_id);
+        return i.editReply(
+          msg(
+            card({
+              title: `Welcome back, ${existing.roblox_username}`,
+              body: 'Your roles are up to date.',
+              thumbnail: pic,
+              details: describeSync(r),
+              buttons: website ? [website] : [],
+            }),
+          ),
+        );
       }
-      return i.reply({ embeds: [embed('Already verified', `You are linked to **${existing.roblox_username}**.`)], flags: ephemeral });
+      return i.reply(msg(card({ title: 'Already verified', body: `You're linked to **${existing.roblox_username}**.`, buttons: website ? [website] : [] }), { ephemeral: true }));
     }
-    return i.reply({
-      embeds: [embed('Verify your Roblox account', 'Link once and every Mantra server will know who you are.\n\n**Website**: sign in with Discord and Roblox.\n**Code**: paste a short phrase into your Roblox profile.')],
-      components: [new ActionRowBuilder().addComponents(buttons)],
-      flags: ephemeral,
-    });
+    if (!website) return i.reply(problem('Verification isn\'t set up on this bot yet. Ask a server admin.'));
+    return i.reply(
+      msg(
+        card({
+          title: 'Verify your Roblox account',
+          body: 'Log in with Roblox and Discord on the Mantra website. It takes a few seconds and works in every server that uses Mantra. When you\'re done, run `/update` here to get your roles.',
+          buttons: [website],
+        }),
+        { ephemeral: true },
+      ),
+    );
   },
 
   async update(i) {
@@ -160,17 +190,20 @@ const handlers = {
     if (!ws) return;
     const target = await memberOf(i, i.options.getUser('member')?.id ?? i.user.id);
     if (target.id !== i.user.id && !i.memberPermissions.has(PermissionFlagsBits.ManageRoles))
-      return i.reply(fail('You need Manage Roles to update someone else.'));
+      return i.reply(problem('You need Manage Roles to update someone else.'));
     await i.deferReply({ flags: target.id === i.user.id ? ephemeral : undefined });
     const r = await syncMember(target, ws);
-    if (r.verified && (r.added.length || r.removed.length)) await logTo(i.guild, ws, `Updated <@${target.id}> · ${describeSync(r)}`);
-    return i.editReply({ embeds: [embed(r.verified ? 'Roles updated' : 'Not verified', r.verified ? describeSync(r) : `<@${target.id}> needs to run \`/verify\` first.`, r.verified ? 0x4ade80 : 0xfbbf24)] });
+    if (r.verified && (r.added.length || r.removed.length)) await logTo(i.guild, ws, `Updated <@${target.id}>`, describeSync(r));
+    if (!r.verified) {
+      return i.editReply(msg(card({ title: 'Not verified yet', body: `<@${target.id}> needs to run \`/verify\` first.`, color: Color.warn })));
+    }
+    return i.editReply(msg(card({ title: 'Roles updated', body: `<@${target.id}>`, details: describeSync(r) })));
   },
 
   async getinfo(i) {
     const user = i.options.getUser('member') ?? i.user;
     const acc = await verifiedAccount(user.id);
-    if (!acc) return i.reply({ embeds: [embed('Not verified', `<@${user.id}> has not linked a Roblox account.`)], flags: ephemeral });
+    if (!acc) return i.reply(msg(card({ title: 'Not verified', body: `<@${user.id}> hasn't linked a Roblox account.`, color: Color.warn }), { ephemeral: true }));
     await i.deferReply();
     const ws = await workspaceForGuild(i.guildId);
     const [profile, rank, image] = await Promise.all([
@@ -178,17 +211,23 @@ const handlers = {
       ws?.roblox_group_id ? groupRank(acc.roblox_user_id, ws.roblox_group_id).catch(() => null) : null,
       headshot(acc.roblox_user_id),
     ]);
-    const e = embed(profile?.displayName ?? acc.roblox_username, profile?.description?.slice(0, 200) || null)
-      .setURL(`https://www.roblox.com/users/${acc.roblox_user_id}/profile`)
-      .addFields(
-        { name: 'Username', value: `@${profile?.name ?? acc.roblox_username}`, inline: true },
-        { name: 'User ID', value: String(acc.roblox_user_id), inline: true },
-        ...(rank ? [{ name: 'Group rank', value: `${rank.name} (${rank.rank})`, inline: true }] : []),
-        ...(profile?.created ? [{ name: 'Joined Roblox', value: `<t:${Math.floor(new Date(profile.created).getTime() / 1000)}:D>`, inline: true }] : []),
-      )
-      .setFooter({ text: `Verified via ${acc.method}` });
-    if (image) e.setThumbnail(image);
-    return i.editReply({ embeds: [e] });
+    const details = [
+      ['Username', `@${profile?.name ?? acc.roblox_username}`],
+      ['User ID', String(acc.roblox_user_id)],
+      ...(rank ? [['Group rank', `${rank.name} (${rank.rank})`]] : []),
+      ...(profile?.created ? [['On Roblox since', ts(profile.created, 'D')]] : []),
+    ];
+    return i.editReply(
+      msg(
+        card({
+          title: profile?.displayName ?? acc.roblox_username,
+          body: profile?.description?.slice(0, 200) || null,
+          thumbnail: image,
+          details,
+          buttons: [new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`https://www.roblox.com/users/${acc.roblox_user_id}/profile`).setLabel('Roblox profile')],
+        }),
+      ),
+    );
   },
 
   async bind(i) {
@@ -197,18 +236,22 @@ const handlers = {
     const sub = i.options.getSubcommand();
     if (sub === 'list') {
       const binds = await roleBinds(ws.id);
-      const lines = binds.sort((a, b) => a.min_rank - b.min_rank).map((b) => `\`${b.min_rank === b.max_rank ? b.min_rank : `${b.min_rank}–${b.max_rank}`}\` → <@&${b.discord_role_id}>`);
-      return i.reply({ embeds: [embed('Role binds', lines.join('\n') || 'No binds yet. Add one with `/bind add`.')], flags: ephemeral });
+      const lines = binds
+        .sort((a, b) => a.min_rank - b.min_rank)
+        .map((b) => `\`${b.min_rank === b.max_rank ? b.min_rank : `${b.min_rank}-${b.max_rank}`}\` gets <@&${b.discord_role_id}>`);
+      return i.reply(msg(card({ title: 'Role binds', body: lines.join('\n') || 'No binds yet. Add one with `/bind add`.' }), { ephemeral: true }));
     }
     const role = i.options.getRole('role', true);
     if (sub === 'remove') {
       await db.from('role_binds').delete().eq('workspace_id', ws.id).eq('discord_role_id', role.id);
-      return i.reply({ embeds: [embed('Bind removed', `<@&${role.id}> is no longer bound.`)], flags: ephemeral });
+      return i.reply(msg(card({ title: 'Bind removed', body: `<@&${role.id}> is no longer tied to a rank.` }), { ephemeral: true }));
     }
     const min = i.options.getInteger('min_rank', true);
     const max = i.options.getInteger('max_rank') ?? min;
-    await db.from('role_binds').insert({ workspace_id: ws.id, min_rank: Math.min(min, max), max_rank: Math.max(min, max), discord_role_id: role.id, discord_role_name: role.name });
-    return i.reply({ embeds: [embed('Bind added', `Ranks \`${Math.min(min, max)}–${Math.max(min, max)}\` now get <@&${role.id}>.`, 0x4ade80)], flags: ephemeral });
+    const lo = Math.min(min, max);
+    const hi = Math.max(min, max);
+    await db.from('role_binds').insert({ workspace_id: ws.id, min_rank: lo, max_rank: hi, discord_role_id: role.id, discord_role_name: role.name });
+    return i.reply(msg(card({ title: 'Bind added', body: `Ranks \`${lo === hi ? lo : `${lo}-${hi}`}\` now get <@&${role.id}>.` }), { ephemeral: true }));
   },
 
   async sessions(i) {
@@ -222,23 +265,27 @@ const handlers = {
       .gte('starts_at', new Date(Date.now() - 3600_000).toISOString())
       .order('starts_at')
       .limit(5);
-    if (!data?.length) return i.reply({ embeds: [embed('No upcoming sessions', 'Nothing is scheduled right now.')], flags: ephemeral });
-    const lines = data.map((s) => `**${s.title}** · ${s.kind}\n<t:${Math.floor(new Date(s.starts_at).getTime() / 1000)}:F> · hosted by ${s.host_name ?? 'TBA'}`);
-    return i.reply({ embeds: [embed(`Upcoming at ${ws.name}`, lines.join('\n\n'))] });
+    if (!data?.length) return i.reply(msg(card({ title: 'Nothing scheduled', body: 'There are no upcoming sessions right now.' }), { ephemeral: true }));
+    const body = data
+      .map((s) => `**${s.title}** · ${s.kind}\n${ts(s.starts_at)} (${ts(s.starts_at, 'R')}) · hosted by ${s.host_name ?? 'TBA'}`)
+      .join('\n\n');
+    return i.reply(msg(card({ title: `Coming up at ${ws.name}`, body, thumbnail: ws.roblox_group_icon })));
   },
 
   async loa(i) {
     const ws = await requireWorkspace(i);
     if (!ws) return;
     const acc = await verifiedAccount(i.user.id);
-    if (!acc) return i.reply(fail('Run `/verify` first so your team knows who you are.'));
+    if (!acc) return i.reply(problem('Run `/verify` first so your team knows who you are.'));
     const from = i.options.getString('from', true);
     const until = i.options.getString('until', true);
     const valid = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
-    if (!valid(from) || !valid(until) || until < from) return i.reply(fail('Use dates like 2026-12-24, with the end on or after the start.'));
+    if (!valid(from) || !valid(until) || until < from) return i.reply(problem('Use dates like 2026-12-24, with the end on or after the start.'));
     await db.from('notices').insert({ workspace_id: ws.id, member_name: acc.roblox_username, reason: i.options.getString('reason', true), starts_on: from, ends_on: until, status: 'pending', created_by: acc.user_id ?? null });
-    await logTo(i.guild, ws, `<@${i.user.id}> (${acc.roblox_username}) requested leave ${from} → ${until}.`);
-    return i.reply({ embeds: [embed('Notice submitted', `Your leave from **${from}** to **${until}** is waiting for a manager.`, 0x4ade80)], flags: ephemeral });
+    await logTo(i.guild, ws, `<@${i.user.id}> asked for time off`, [['Dates', `${from} to ${until}`], ['Roblox', acc.roblox_username]]);
+    return i.reply(
+      msg(card({ title: 'Leave requested', body: 'A manager will look at it on the dashboard.', details: [['Dates', `${from} to ${until}`]] }), { ephemeral: true }),
+    );
   },
 
   async activity(i) {
@@ -246,35 +293,36 @@ const handlers = {
     if (!ws) return;
     const user = i.options.getUser('member') ?? i.user;
     const acc = await verifiedAccount(user.id);
-    if (!acc) return i.reply(fail(`<@${user.id}> hasn't linked a Roblox account yet. They can run /verify.`));
-    const since = new Date(Date.now() - 7 * 86400000).toISOString();
-    const { data } = await db
-      .from('activity_logs')
-      .select('minutes')
-      .eq('workspace_id', ws.id)
-      .eq('roblox_user_id', acc.roblox_user_id)
-      .gte('started_at', since);
-    const minutes = (data ?? []).reduce((n, r) => n + r.minutes, 0);
-    const quota = ws.activity_quota_minutes ?? 0;
-    const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
-    const met = quota === 0 || minutes >= quota;
-    return i.reply({
-      embeds: [
-        embed(
-          `${acc.roblox_username} · last 7 days`,
-          `**${fmt(minutes)}** in game across ${(data ?? []).length} sessions.\n${quota ? `Weekly quota: ${fmt(quota)} · ${met ? 'met' : `${fmt(quota - minutes)} to go`}` : 'No weekly quota set.'}`,
-          met ? 0x2f6b45 : 0xc98a46,
-        ),
-      ],
-      flags: user.id === i.user.id ? ephemeral : undefined,
-    });
+    if (!acc) return i.reply(problem(`<@${user.id}> hasn't linked a Roblox account yet. They can run /verify.`));
+    const a = await pointsFor(ws, acc.roblox_user_id, user.id);
+    const quota = ws.quota_points ?? 0;
+    const met = quota === 0 || a.points >= quota;
+    const pic = await headshot(acc.roblox_user_id);
+    const counts = { game: 'Time in game', discord: 'Messages in this server', both: 'Time in game and messages in this server' }[a.mode];
+    return i.reply(
+      msg(
+        card({
+          title: acc.roblox_username,
+          body: `${counts} over the last 7 days. A minute in game and a message are worth 3 points each, and messages count once a minute at most.`,
+          color: met ? Color.good : Color.warn,
+          thumbnail: pic,
+          details: [
+            ['Points', `${a.points.toLocaleString('en-US')}`],
+            ...(a.mode !== 'discord' ? [['In game', `${fmtMinutes(a.minutes)} across ${a.sessions} sessions`]] : []),
+            ...(a.mode !== 'game' ? [['Messages', `${a.messages.toLocaleString('en-US')} counted`]] : []),
+            ['Weekly quota', quota ? `${quota.toLocaleString('en-US')} points · ${met ? 'met' : `${(quota - a.points).toLocaleString('en-US')} to go`}` : 'Not set'],
+          ],
+        }),
+        { ephemeral: user.id === i.user.id },
+      ),
+    );
   },
 
   async announce(i) {
     const ws = await requireWorkspace(i);
     if (!ws) return;
     const channel = i.guild.channels.cache.get(ws.announce_channel_id ?? '');
-    if (!channel?.isTextBased()) return i.reply(fail('Pick an announcement channel on the dashboard Bot page first.'));
+    if (!channel?.isTextBased()) return i.reply(problem('Pick an announcement channel on the dashboard Bot page first.'));
     const title = i.options.getString('title', true);
     const body = i.options.getString('message', true);
     await i.deferReply({ flags: ephemeral });
@@ -284,9 +332,8 @@ const handlers = {
       .insert({ workspace_id: ws.id, title, body, author_name: name, author_avatar_url: i.user.displayAvatarURL({ size: 128 }), posted_to_discord: true, author_id: null })
       .select('id')
       .single();
-    const e = new EmbedBuilder().setColor(0x2f6b45).setTitle(title).setDescription(body).setFooter({ text: `Posted by ${name}` }).setTimestamp();
-    await channel.send({ embeds: [e], allowedMentions: { parse: [] } });
-    return i.editReply({ embeds: [embed('Posted', `In <#${channel.id}>${a ? ' and on the dashboard' : ''}.`, 0x2f6b45)] });
+    await channel.send(msg(card({ title, body, note: `-# Posted by ${name}` })));
+    return i.editReply(msg(card({ title: 'Posted', body: `In <#${channel.id}>${a ? ' and on the dashboard' : ''}.` })));
   },
 
   warn: (i) => moderate(i, 'warn'),
@@ -306,11 +353,22 @@ const handlers = {
       .eq('target_discord_id', user.id)
       .order('created_at', { ascending: false })
       .limit(10);
-    const lines = (data ?? []).map((c) => `\`#${c.number}\` **${c.kind.replace('_', ' ')}** · <t:${Math.floor(Date.parse(c.created_at) / 1000)}:R> · ${c.reason.slice(0, 80)}`);
-    return i.reply({ embeds: [embed(`Record for ${user.username}`, lines.join('\n') || 'Clean record. Nothing logged.')], flags: ephemeral });
+    const lines = (data ?? []).map((c) => `\`#${c.number}\` **${c.kind.replace('_', ' ')}** · ${ts(c.created_at, 'R')}\n${c.reason.slice(0, 120)}`);
+    return i.reply(
+      msg(
+        card({
+          title: `Record for ${user.username}`,
+          body: lines.join('\n\n') || 'Nothing on record.',
+          thumbnail: user.displayAvatarURL({ size: 128 }),
+          color: lines.length ? Color.warn : Color.good,
+        }),
+        { ephemeral: true },
+      ),
+    );
   },
-
 };
+
+const verb = { warn: 'Warned', timeout: 'Timed out', kick: 'Kicked', ban: 'Banned', unban: 'Unbanned' };
 
 /** Shared logic for /warn, /timeout, /kick, /ban and /unban. */
 async function moderate(i, kind) {
@@ -320,15 +378,15 @@ async function moderate(i, kind) {
   let target;
   if (kind === 'unban') {
     const id = i.options.getString('user_id', true).trim();
-    if (!/^\d{17,20}$/.test(id)) return i.reply(fail('That doesn\'t look like a Discord user ID.'));
+    if (!/^\d{17,20}$/.test(id)) return i.reply(problem("That doesn't look like a Discord user ID."));
     target = { id, username: id };
   } else {
     target = i.options.getUser('member', true);
-    if (target.id === i.user.id) return i.reply(fail("You can't do that to yourself."));
+    if (target.id === i.user.id) return i.reply(problem("You can't do that to yourself."));
     const m = await i.guild.members.fetch(target.id).catch(() => null);
     const me = await memberOf(i);
     if (m && m.roles.highest.position >= me.roles.highest.position && i.guild.ownerId !== i.user.id) {
-      return i.reply(fail('They have the same or a higher role than you.'));
+      return i.reply(problem('They have the same or a higher role than you.'));
     }
   }
   await i.deferReply();
@@ -344,68 +402,32 @@ async function moderate(i, kind) {
   });
   if (kind !== 'unban' && target.send) await notifyMember(target, ws, c);
   const result = await applyCase(i.guild, c);
-  await logTo(i.guild, ws, `Case #${c.number} · **${kind}** <@${target.id}> by <@${i.user.id}> · ${reason}`);
-  return i.editReply({ embeds: [embed(`Case #${c.number} · ${kind}`, `<@${target.id}>: ${reason}\n${result}`, 0x141712)] });
-}
-
-function describeSync(r) {
-  const parts = [];
-  if (r.rank) parts.push(`Rank **${r.rank.name}** (${r.rank.rank})`);
-  if (r.added?.length) parts.push(`Added ${r.added.map((id) => `<@&${id}>`).join(' ')}`);
-  if (r.removed?.length) parts.push(`Removed ${r.removed.map((id) => `<@&${id}>`).join(' ')}`);
-  if (r.nick) parts.push(`Nickname **${r.nick}**`);
-  return parts.join('\n') || 'Everything is already up to date.';
-}
-
-// ------------------------------------------------------------------ code-based verification
-
-const pending = new Map(); // discordId -> { userId, name, phrase, expires }
-
-async function handleComponent(i) {
-  if (i.customId === 'verify:code') {
-    const modal = new ModalBuilder()
-      .setCustomId('verify:username')
-      .setTitle('Verify with a code')
-      .addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('username').setLabel('Your Roblox username').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(20)));
-    return i.showModal(modal);
-  }
-  if (i.customId === 'verify:username') {
-    const name = i.fields.getTextInputValue('username').trim();
-    const user = await userByName(name).catch(() => null);
-    if (!user) return i.reply(fail(`No Roblox user called **${name}**.`));
-    const phrase = verificationPhrase();
-    pending.set(i.user.id, { userId: user.id, name: user.name, phrase, expires: Date.now() + 15 * 60_000 });
-    return i.reply({
-      embeds: [embed(`Almost there, ${user.name}`, `1. Open your Roblox profile and edit your **About**.\n2. Paste this phrase anywhere in it:\n\`\`\`${phrase}\`\`\`3. Save, then press **Done**. You can remove the phrase afterwards.`)],
-      components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('verify:check').setStyle(ButtonStyle.Success).setLabel('Done'))],
-      flags: ephemeral,
-    });
-  }
-  if (i.customId === 'verify:check') {
-    const p = pending.get(i.user.id);
-    if (!p || p.expires < Date.now()) return i.reply(fail('That code expired. Run `/verify` again.'));
-    await i.deferUpdate();
-    const profile = await userById(p.userId).catch(() => null);
-    if (!profile?.description?.includes(p.phrase))
-      return i.followUp({ ...fail("We couldn't find the phrase in your About yet. Roblox can take a minute to update; try **Done** again."), flags: ephemeral });
-    pending.delete(i.user.id);
-    await db.from('verified_accounts').upsert({ discord_id: i.user.id, roblox_user_id: p.userId, roblox_username: p.name, method: 'code', verified_at: new Date().toISOString() });
-    const ws = await workspaceForGuild(i.guildId);
-    const r = ws ? await syncMember(await memberOf(i), ws) : null;
-    if (ws) await logTo(i.guild, ws, `<@${i.user.id}> verified as **${p.name}**.`);
-    return i.editReply({ embeds: [embed(`Verified as ${p.name}`, r ? describeSync(r) : 'You are all set.', 0x4ade80)], components: [] });
-  }
+  const details = [
+    ['Reason', reason],
+    ...(c.duration_minutes ? [['Length', fmtMinutes(c.duration_minutes)]] : []),
+    ['Moderator', `<@${i.user.id}>`],
+  ];
+  await logTo(i.guild, ws, `Case #${c.number} · ${verb[kind]} <@${target.id}>`, details);
+  return i.editReply(
+    msg(
+      card({
+        title: `Case #${c.number}`,
+        body: `${verb[kind]} <@${target.id}>. ${result}`,
+        color: kind === 'unban' || kind === 'warn' ? Color.warn : Color.dark,
+        thumbnail: target.displayAvatarURL?.({ size: 128 }) ?? null,
+        details,
+      }),
+    ),
+  );
 }
 
 export async function handleInteraction(i) {
   try {
     if (i.isChatInputCommand()) return await handlers[i.commandName]?.(i);
-    if (i.isButton() || i.isModalSubmit()) return await handleComponent(i);
   } catch (err) {
     console.error(`[${i.commandName ?? i.customId}]`, err);
-    const reply = fail('That did not work. Check that Mantra has the Manage Roles permission and that its role is above the roles it manages.');
-    if (i.deferred || i.replied) await i.editReply(reply).catch(() => {});
-    else await i.reply(reply).catch(() => {});
+    const body = 'Check that Mantra has the Manage Roles permission and that its role is above the roles it manages.';
+    if (i.deferred || i.replied) await i.editReply(msg(problemCard(body))).catch(() => {});
+    else await i.reply(problem(body)).catch(() => {});
   }
 }
-

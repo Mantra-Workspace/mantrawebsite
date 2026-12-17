@@ -32,6 +32,8 @@ export interface Workspace {
   invite_code: string | null;
   min_staff_rank: number;
   activity_quota_minutes: number;
+  quota_mode: QuotaMode;
+  quota_points: number;
   nickname_template: string;
   verification_enabled: boolean;
   role_sync_enabled: boolean;
@@ -98,6 +100,8 @@ export interface ActivityLog {
   ended_at: string;
   minutes: number;
 }
+
+export type QuotaMode = "game" | "discord" | "both";
 
 export type SessionKind = "training" | "shift" | "interview" | "meeting" | "event";
 export interface Session {

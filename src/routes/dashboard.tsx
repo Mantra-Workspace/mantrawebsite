@@ -112,7 +112,10 @@ function Dashboard() {
                 ) : (
                   <span className="ws-icon ws-icon-fallback">{w.name.slice(0, 1)}</span>
                 )}
-                <span className="chip">{w.my_role}</span>
+                <span className="ws-chips">
+                  {w.plan !== "free" && <span className="chip chip-plan">{w.plan}</span>}
+                  <span className="chip">{w.my_role}</span>
+                </span>
               </div>
               <h3>{w.name}</h3>
               <p>{w.description || w.roblox_group_name || "Roblox community"}</p>
