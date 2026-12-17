@@ -1,0 +1,142 @@
+/* Navbar refinements, shared across every page. Imported after site.css. */
+
+:root {
+  --mk-nav-h: 68px;
+}
+
+.mk-nav__inner {
+  max-width: 1100px;
+}
+
+.mk-nav__menu,
+.mk-nav__sheet {
+  display: none;
+}
+
+/* Section anchors clear the sticky navbar. */
+#features,
+#bot,
+#how,
+#pricing,
+#faq,
+.prose h2[id],
+.prose h3[id] {
+  scroll-margin-top: calc(var(--mk-nav-h) + 24px);
+}
+
+/* App pages sit under the shared navbar. */
+.dash-main {
+  padding-top: 40px;
+}
+
+.docs-page {
+  padding-top: 56px;
+}
+
+.docs-toc {
+  top: 92px;
+}
+
+.verify-page {
+  min-height: calc(100svh - var(--mk-nav-h));
+}
+
+/* Auth page: the split view fills the space below the navbar. */
+.auth {
+  height: calc(100svh - var(--mk-nav-h));
+  min-height: 0;
+}
+
+.auth__visual,
+.auth__panel {
+  height: 100%;
+}
+
+@media (max-width: 920px) {
+  .auth {
+    height: auto;
+    min-height: calc(100svh - var(--mk-nav-h));
+  }
+
+  .auth__visual,
+  .auth__panel {
+    height: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --mk-nav-h: 60px;
+  }
+
+  .mk-nav__inner {
+    gap: 12px;
+  }
+
+  .mk-nav__right {
+    gap: 10px;
+  }
+
+  .mk-nav__login {
+    font-size: 0.8rem;
+  }
+
+  .mk-nav__cta {
+    height: 36px;
+    padding: 0 13px;
+    font-size: 0.78rem;
+  }
+
+  .mk-nav__menu {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 999px;
+    border: 1px solid var(--m-line-2);
+    background: #fff;
+    color: var(--m-text);
+    cursor: pointer;
+  }
+
+  .mk-nav__sheet {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    padding: 4px 20px 14px;
+    background: rgba(252, 252, 252, 0.98);
+    border-top: 1px solid var(--m-line);
+    border-bottom: 1px solid var(--m-line);
+    box-shadow: 0 18px 30px -22px rgba(0, 0, 0, 0.22);
+  }
+
+  .mk-nav__sheet a {
+    padding: 13px 4px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--m-text);
+    border-bottom: 1px solid var(--m-line);
+  }
+
+  .mk-nav__sheet a:last-child {
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 400px) {
+  .mk-nav__inner {
+    padding-inline: 16px;
+  }
+
+  .mk-brand img {
+    height: 21px;
+  }
+
+  .mk-nav__cta {
+    padding: 0 11px;
+  }
+}

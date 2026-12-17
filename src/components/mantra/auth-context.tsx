@@ -1,18 +1,29 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { User } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-const AuthContext = createContext<{ user: User | null; ready: boolean }>({
+import { getSessionUser } from "@/lib/mantra/session.functions";
+
+export type MantraUser = {
+  id: string;
+  email?: string | null;
+  user_metadata?: Record<string, unknown>;
+  identities?: { provider: string; id: string; identity_data?: { [key: string]: unknown } }[];
+};
+
+const AuthContext = createContext<{ user: MantraUser | null; ready: boolean }>({
   user: null,
   ready: false,
 });
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<MantraUser | null>(null);
   const [ready, setReady] = useState(false);
   const queryClient = useQueryClient();
   const router = useRouter();
+
   useEffect(() => {
+    let cancelled = false;
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
@@ -22,17 +33,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         router.invalidate();
       }
       if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-        setUser(session?.user ?? null);
+        setUser((session?.user as MantraUser | null) ?? null);
         queryClient.invalidateQueries();
         router.invalidate();
       }
     });
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user);
-      setReady(true);
-    });
-    return () => subscription.unsubscribe();
+
+    (async () => {
+      let nextUser: MantraUser | null = null;
+      try {
+        const res = await getSessionUser();
+        nextUser = res.user ?? null;
+      } catch {
+        /* fall back to the Supabase session below */
+      }
+      if (!nextUser) {
+        try {
+          const { data } = await supabase.auth.getUser();
+          nextUser = (data.user as MantraUser | null) ?? null;
+        } catch {
+          /* not signed in */
+        }
+      }
+      if (!cancelled) {
+        setUser(nextUser);
+        setReady(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
   }, [queryClient, router]);
+
   return <AuthContext.Provider value={{ user, ready }}>{children}</AuthContext.Provider>;
 }
+
 export const useMantraAuth = () => useContext(AuthContext);

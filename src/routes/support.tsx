@@ -26,7 +26,7 @@ import { topicInfo, type SupportTopic } from "@/lib/mantra/support-topics";
 export const Route = createFileRoute("/support")({
   head: () => ({
     meta: [
-      { title: "Support | Mantra" },
+      { title: "Mantra Support" },
       { name: "description", content: "Get help with Mantra." },
       { property: "og:title", content: "Mantra support" },
       { property: "og:description", content: "Get help with Mantra." },

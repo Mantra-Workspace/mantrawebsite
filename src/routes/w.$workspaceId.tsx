@@ -30,7 +30,7 @@ import { can, useWorkspace } from "@/lib/mantra/hooks";
 export const Route = createFileRoute("/w/$workspaceId")({
   head: () => ({
     meta: [
-      { title: "Workspace | Mantra" },
+      { title: "Mantra Workspace" },
       { name: "description", content: "Manage your Roblox community with Mantra." },
       { name: "robots", content: "noindex" },
     ],

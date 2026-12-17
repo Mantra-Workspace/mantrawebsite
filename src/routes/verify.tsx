@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowRight, Check } from "lucide-react";
 import { Brand, DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
+import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
 import { getMyVerification, verifySelf } from "@/lib/mantra/api.functions";
@@ -12,7 +13,7 @@ import { linkProvider, signInWith, type Provider } from "@/lib/mantra/oauth";
 export const Route = createFileRoute("/verify")({
   head: () => ({
     meta: [
-      { title: "Verify | Mantra" },
+      { title: "Mantra Verify" },
       { name: "description", content: "Link your Discord and Roblox accounts." },
       { property: "og:title", content: "Verify with Mantra" },
       { property: "og:description", content: "Link your Discord and Roblox accounts." },
@@ -76,8 +77,10 @@ function Verify() {
   const error = linkError ?? run.error ?? status.error;
 
   return (
-    <div className="verify-page">
-      <div className="verify-card intro-1">
+    <>
+      <SiteNav />
+      <div className="verify-page">
+        <div className="verify-card intro-1">
         <Link to="/" className="verify-brand">
           <Brand />
         </Link>
@@ -153,8 +156,9 @@ function Verify() {
             Don't want to log in? Run /verify in Discord and pick "Verify with a code".
           </p>
         )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
