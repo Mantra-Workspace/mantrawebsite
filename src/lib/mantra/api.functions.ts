@@ -165,8 +165,6 @@ const workspacePatch = z
     alt_require_verified: z.boolean(),
     alt_action: z.enum(["kick", "quarantine"]),
     alt_quarantine_role_id: snowflake.nullable(),
-    support_channel_id: snowflake.nullable(),
-    support_role_id: snowflake.nullable(),
   })
   .partial();
 
@@ -485,20 +483,6 @@ const recordSchemas = {
     moderator_name: z.string().trim().max(60).nullable(),
     source: z.literal("dashboard"),
   }),
-  tickets: z.object({
-    subject: z.string().trim().min(2).max(120),
-    category: z.string().trim().min(2).max(40),
-    status: z.enum(["open", "answered", "closed"]),
-    opener_name: z.string().trim().min(1).max(60),
-  }),
-  ticket_messages: z.object({
-    ticket_id: id,
-    author_name: z.string().trim().min(1).max(60),
-    author_avatar_url: z.string().url().max(500).nullable(),
-    content: z.string().trim().min(1).max(4000),
-    from_staff: z.literal(true),
-    source: z.literal("dashboard"),
-  }),
   staff_members: z.object({
     status: z.enum(["active", "loa", "suspended", "inactive"]),
     notes: z.string().max(1000).nullable(),
@@ -519,8 +503,6 @@ const orderBy: Record<RecordTable, { column: string; ascending: boolean }> = {
   bot_jobs: { column: "created_at", ascending: false },
   staff_members: { column: "rank_number", ascending: false },
   mod_cases: { column: "created_at", ascending: false },
-  tickets: { column: "updated_at", ascending: false },
-  ticket_messages: { column: "created_at", ascending: true },
 };
 
 export const listRecords = createServerFn({ method: "GET" })
@@ -566,11 +548,6 @@ export const saveRecord = createServerFn({ method: "POST" })
     if (data.table === "notices" && !data.recordId) values["status"] = "pending";
     if (data.table === "wall_posts" && !data.recordId) values["author_id"] = context.userId;
     if (data.table === "documents") values["updated_at"] = new Date().toISOString();
-    if (data.table === "tickets") {
-      values["updated_at"] = new Date().toISOString();
-      if (values["status"] === "closed") values["closed_at"] = new Date().toISOString();
-      if (!data.recordId) throw new Error("Tickets are opened from Discord with /ticket.");
-    }
     const q = context.supabase.from(data.table);
     const { data: row, error } = data.recordId
       ? await q

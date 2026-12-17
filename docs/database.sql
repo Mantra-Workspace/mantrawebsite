@@ -424,9 +424,7 @@ alter table public.workspaces
   add column if not exists alt_min_roblox_days int not null default 30,
   add column if not exists alt_require_verified boolean not null default false,
   add column if not exists alt_action text not null default 'kick',
-  add column if not exists alt_quarantine_role_id text,
-  add column if not exists support_channel_id text,
-  add column if not exists support_role_id text;
+  add column if not exists alt_quarantine_role_id text;
 alter table public.workspaces drop constraint if exists workspaces_alt_action_check;
 alter table public.workspaces add constraint workspaces_alt_action_check check (alt_action in ('kick', 'quarantine'));
 
@@ -448,43 +446,9 @@ create table if not exists public.mod_cases (
 create index if not exists mod_cases_ws_idx on public.mod_cases(workspace_id, created_at desc);
 create index if not exists mod_cases_target_idx on public.mod_cases(workspace_id, target_discord_id);
 
--- Support tickets. Each ticket is a private thread in Discord; messages are mirrored here.
-create table if not exists public.tickets (
-  id uuid primary key default gen_random_uuid(),
-  number bigint generated always as identity,
-  workspace_id uuid not null references public.workspaces(id) on delete cascade,
-  subject text not null,
-  category text not null default 'general',
-  status text not null default 'open' check (status in ('open', 'answered', 'closed')),
-  opener_name text not null,
-  opener_discord_id text,
-  discord_thread_id text,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  closed_at timestamptz,
-  -- set by the bot once the Discord thread has been archived after closing
-  discord_closed boolean not null default false
-);
-create index if not exists tickets_ws_idx on public.tickets(workspace_id, status, updated_at desc);
-
-create table if not exists public.ticket_messages (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references public.workspaces(id) on delete cascade,
-  ticket_id uuid not null references public.tickets(id) on delete cascade,
-  author_name text not null,
-  author_discord_id text,
-  from_staff boolean not null default false,
-  source text not null default 'discord' check (source in ('discord', 'dashboard')),
-  content text not null check (char_length(content) between 1 and 4000),
-  created_at timestamptz not null default now(),
-  -- dashboard replies are posted to Discord by the bot, which then sets this
-  delivered_at timestamptz
-);
--- Profile pictures for the Support page.
-alter table public.tickets add column if not exists opener_avatar_url text;
-alter table public.ticket_messages add column if not exists author_avatar_url text;
-create index if not exists ticket_messages_undelivered_idx on public.ticket_messages(created_at) where delivered_at is null and source = 'dashboard';
-create index if not exists ticket_messages_ticket_idx on public.ticket_messages(ticket_id, created_at);
+-- Support moved to the website (see "Website support" below); these workspace tables are retired.
+drop table if exists public.ticket_messages;
+drop table if exists public.tickets;
 
 -- New job the dashboard can queue for the bot (managers and up).
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
@@ -501,7 +465,7 @@ begin
   for t, w in values
     ('staff_members', 'manager'), ('activity_logs', 'admin'), ('sessions', 'manager'),
     ('staff_actions', 'manager'), ('documents', 'manager'), ('role_binds', 'admin'), ('bot_jobs', 'manager'),
-    ('mod_cases', 'manager'), ('tickets', 'staff'), ('ticket_messages', 'staff')
+    ('mod_cases', 'manager')
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
@@ -628,7 +592,7 @@ begin
     'bots', (select count(*) from public.workspaces where bot_connected_at is not null),
     'activity_minutes_7d', (select coalesce(sum(minutes), 0) from public.activity_logs where started_at > now() - interval '7 days'),
     'admins', (select count(*) from public.platform_admins),
-    'open_tickets', (select count(*) from public.tickets where status <> 'closed'),
+    'open_tickets', (select count(*) from public.support_tickets where status <> 'closed'),
     'mod_cases_7d', (select count(*) from public.mod_cases where created_at > now() - interval '7 days')
   );
 end $$;
@@ -687,6 +651,73 @@ begin
   if not public.mantra_is_platform_admin() then raise exception 'Not allowed'; end if;
   delete from public.workspaces where id = p_workspace;
 end $$;
+
+
+-- ---------------------------------------------------------------------
+-- Website support (Support Central)
+-- Anyone with an account can open a ticket. They see only their own tickets;
+-- site admins see and answer all of them from the admin portal.
+-- ---------------------------------------------------------------------
+create table if not exists public.support_tickets (
+  id uuid primary key default gen_random_uuid(),
+  number bigint generated always as identity,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  opener_name text not null,
+  opener_avatar_url text,
+  topic text not null default 'general' check (topic in ('account', 'workspace', 'bot', 'report', 'billing', 'general')),
+  subject text not null check (char_length(subject) between 2 and 120),
+  status text not null default 'open' check (status in ('open', 'answered', 'closed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+create index if not exists support_tickets_user_idx on public.support_tickets(user_id, updated_at desc);
+create index if not exists support_tickets_status_idx on public.support_tickets(status, updated_at desc);
+
+create table if not exists public.support_messages (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid not null references public.support_tickets(id) on delete cascade,
+  author_id uuid default auth.uid() references auth.users(id) on delete set null,
+  author_name text not null,
+  author_avatar_url text,
+  from_staff boolean not null default false,
+  content text not null check (char_length(content) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+create index if not exists support_messages_ticket_idx on public.support_messages(ticket_id, created_at);
+
+alter table public.support_tickets enable row level security;
+alter table public.support_messages enable row level security;
+grant select, insert, update on public.support_tickets to authenticated;
+grant select, insert on public.support_messages to authenticated;
+grant all on public.support_tickets, public.support_messages to service_role;
+
+drop policy if exists support_tickets_read on public.support_tickets;
+create policy support_tickets_read on public.support_tickets for select to authenticated
+  using (user_id = (select auth.uid()) or public.mantra_is_platform_admin());
+drop policy if exists support_tickets_insert on public.support_tickets;
+create policy support_tickets_insert on public.support_tickets for insert to authenticated
+  with check (user_id = (select auth.uid()) and status = 'open');
+drop policy if exists support_tickets_update on public.support_tickets;
+create policy support_tickets_update on public.support_tickets for update to authenticated
+  using (user_id = (select auth.uid()) or public.mantra_is_platform_admin())
+  with check (user_id = (select auth.uid()) or public.mantra_is_platform_admin());
+
+drop policy if exists support_messages_read on public.support_messages;
+create policy support_messages_read on public.support_messages for select to authenticated using (
+  exists (select 1 from public.support_tickets t where t.id = ticket_id
+          and (t.user_id = (select auth.uid()) or public.mantra_is_platform_admin()))
+);
+drop policy if exists support_messages_insert on public.support_messages;
+create policy support_messages_insert on public.support_messages for insert to authenticated with check (
+  author_id = (select auth.uid()) and (
+    -- the person who opened the ticket, writing as themselves
+    (from_staff = false and exists (select 1 from public.support_tickets t
+       where t.id = ticket_id and t.user_id = (select auth.uid()) and t.status <> 'closed'))
+    -- or a site admin, writing as staff
+    or (from_staff = true and public.mantra_is_platform_admin())
+  )
+);
 
 -- Execute grants
 grant execute on function public.mantra_is_platform_admin() to authenticated;

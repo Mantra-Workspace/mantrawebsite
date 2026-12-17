@@ -14,7 +14,6 @@ import { db, forgetGuild, roleBinds, verifiedAccount, workspaceForGuild } from '
 import { groupRank, headshot, userById, userByName, verificationPhrase } from './roblox.js';
 import { logTo, refreshGuildCache, syncMember } from './sync.js';
 import { applyCase, logCase, notifyMember } from './moderation.js';
-import { closeFromButton, openTicket } from './tickets.js';
 
 const SITE = (process.env.MANTRA_URL ?? '').replace(/\/$/, '');
 const ephemeral = MessageFlags.Ephemeral;
@@ -67,21 +66,6 @@ export const definitions = [
     .setDescription("See someone's moderation record")
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
     .addUserOption((o) => o.setName('member').setDescription('Who to look up').setRequired(true)),
-  new SlashCommandBuilder()
-    .setName('ticket')
-    .setDescription('Open a support ticket')
-    .addStringOption((o) => o.setName('subject').setDescription("What's it about?").setRequired(true).setMaxLength(120))
-    .addStringOption((o) =>
-      o
-        .setName('category')
-        .setDescription('Pick the closest one')
-        .addChoices(
-          { name: 'General question', value: 'general' },
-          { name: 'Report a user', value: 'report' },
-          { name: 'Account or verification', value: 'account' },
-          { name: 'Appeal', value: 'appeal' },
-        ),
-    ),
 ].map((c) => c.setDMPermission(false).toJSON());
 
 function modCommands() {
@@ -264,13 +248,6 @@ const handlers = {
     return i.reply({ embeds: [embed(`Record for ${user.username}`, lines.join('\n') || 'Clean record. Nothing logged.')], flags: ephemeral });
   },
 
-  async ticket(i) {
-    const ws = await requireWorkspace(i);
-    if (!ws) return;
-    await i.deferReply({ flags: ephemeral });
-    const thread = await openTicket(i, ws, i.options.getString('subject', true), i.options.getString('category') ?? 'general');
-    return i.editReply({ embeds: [embed('Ticket opened', `Head over to <#${thread.id}>. The team will reply there.`, 0x2f6b45)] });
-  },
 };
 
 /** Shared logic for /warn, /timeout, /kick, /ban and /unban. */
@@ -323,7 +300,6 @@ function describeSync(r) {
 const pending = new Map(); // discordId -> { userId, name, phrase, expires }
 
 async function handleComponent(i) {
-  if (i.customId === 'ticket:close') return closeFromButton(i);
   if (i.customId === 'verify:code') {
     const modal = new ModalBuilder()
       .setCustomId('verify:username')

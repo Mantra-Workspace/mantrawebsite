@@ -5,15 +5,17 @@ import { DiscordIcon, MantraMark, RobloxIcon } from "./brand";
 /**
  * Hero diagram.
  *
- * First visit: the three founding logos slide together in the centre and become the
+ * When someone opens the site: the three founding logos slide together in the centre and become the
  * Mantra mark, then the data lines draw out to Roblox, Discord and the outputs.
- * After that (including on refresh) the merge is skipped and the diagram just appears.
+ * Refreshing (or coming back to the home page in the same tab) skips the merge and the
+ * diagram just appears. Opening the site again in a new tab or window plays it again.
+ * This uses sessionStorage, which survives reloads but not a new tab.
  *
  * The moving "data" dots are a tiny dash sliding along each line (a stroke-dashoffset
  * animation), which is far cheaper than SVG motion paths. Coordinates live in a
  * 1000x360 box; nodes are positioned in percentages so they stay on the lines.
  */
-const SEEN_KEY = "mantra-intro-seen";
+const SEEN_KEY = "mantra-intro-played";
 const MERGE_SECONDS = 1.9;
 
 const IN = [
@@ -46,7 +48,7 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     let seen = compact;
     try {
-      seen = seen || localStorage.getItem(SEEN_KEY) === "1";
+      seen = seen || sessionStorage.getItem(SEEN_KEY) === "1";
     } catch {
       /* storage blocked: play it */
     }
@@ -56,7 +58,7 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
     // running effects twice in development) doesn't skip it.
     const timer = setTimeout(() => {
       try {
-        localStorage.setItem(SEEN_KEY, "1");
+        sessionStorage.setItem(SEEN_KEY, "1");
       } catch {
         /* ignore */
       }

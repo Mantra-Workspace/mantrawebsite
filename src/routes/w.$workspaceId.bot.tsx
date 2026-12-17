@@ -56,7 +56,6 @@ function BotPage() {
       <fieldset disabled={!admin} className="bare">
         <Verification ws={ws} />
         <AltLock ws={ws} />
-        <SupportSettings ws={ws} />
         <RoleBinds ws={ws} />
         <MemberSync ws={ws} />
       </fieldset>
@@ -641,44 +640,6 @@ function AltLock({ ws }: { ws: WorkspaceSummary }) {
             />
           </div>
         )}
-      </div>
-    </Section>
-  );
-}
-
-function SupportSettings({ ws }: { ws: WorkspaceSummary }) {
-  const update = useUpdateWorkspace(ws.id);
-  const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
-  return (
-    <Section
-      title="Support tickets"
-      text="Members run /ticket and get a private thread in this channel. Messages show up on the Support page."
-    >
-      <div className="settings-list">
-        <div className="setting">
-          <div>
-            <strong>Ticket channel</strong>
-            <p>Mantra needs permission to make private threads here.</p>
-          </div>
-          <ChannelSelect
-            ws={ws}
-            label="Ticket channel"
-            value={ws.support_channel_id}
-            onChange={(v) => set({ support_channel_id: v })}
-          />
-        </div>
-        <div className="setting">
-          <div>
-            <strong>Support team role</strong>
-            <p>People with this role are added to every new ticket and count as staff replies.</p>
-          </div>
-          <RoleSelect
-            ws={ws}
-            label="Support role"
-            value={ws.support_role_id}
-            onChange={(v) => set({ support_role_id: v })}
-          />
-        </div>
       </div>
     </Section>
   );

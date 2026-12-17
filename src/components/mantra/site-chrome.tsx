@@ -10,6 +10,7 @@ const links = [
   { href: "/#features", label: "Features" },
   { href: "/#bot", label: "Bot" },
   { href: "/#pricing", label: "Pricing" },
+  { href: "/support", label: "Support" },
   { href: "/help", label: "Docs" },
 ];
 
@@ -90,6 +91,7 @@ export function SiteFooter() {
         </div>
         <div className="foot-col">
           <h4>Help</h4>
+          <Link to="/support">Support Central</Link>
           <Link to="/help">Docs</Link>
           <Link to="/verify">Verify</Link>
           <Link to="/dashboard">Dashboard</Link>
