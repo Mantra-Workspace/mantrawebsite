@@ -22,7 +22,13 @@ import { DISCORD_BOT_PERMISSIONS } from "@/lib/mantra/templates";
 import type { BotJob, RoleBind, WorkspaceSummary } from "@/lib/mantra/types";
 import { LinkedServers } from "@/components/mantra/linked-servers";
 
-export const Route = createFileRoute("/w/$workspaceId/bot")({ component: BotPage });
+export const Route = createFileRoute("/w/$workspaceId/bot")({
+  validateSearch: (search: Record<string, unknown>): { tab?: "members" | "channels" | "safety" } =>
+    ["members", "channels", "safety"].includes(String(search["tab"]))
+      ? { tab: search["tab"] as "members" | "channels" | "safety" }
+      : {},
+  component: BotPage,
+});
 
 function inviteUrl(clientId: string | null, guildId: string | null) {
   if (!clientId) return null;
@@ -37,17 +43,29 @@ function inviteUrl(clientId: string | null, guildId: string | null) {
   return u.toString();
 }
 
+type BotTab = "setup" | "members" | "channels" | "safety";
+const BOT_TABS: { id: BotTab; label: string }[] = [
+  { id: "setup", label: "Setup" },
+  { id: "members", label: "Members & roles" },
+  { id: "channels", label: "Channels" },
+  { id: "safety", label: "Safety" },
+];
+
 function BotPage() {
   const { workspaceId } = Route.useParams();
   const ws = useWorkspace(workspaceId).data;
+  const tab: BotTab = Route.useSearch().tab ?? "setup";
+  const navigate = Route.useNavigate();
+  const go = (t: BotTab) =>
+    void navigate({ search: t === "setup" ? {} : { tab: t }, replace: true });
   if (!ws) return null;
   const admin = can(ws.my_role, "admin");
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Mantra bot"
-        title="Discord bot"
-        text="Link your Discord server first. Then choose how members verify, which roles they get for their rank, how nicknames look and whether moderation commands are on."
+        eyebrow="Discord bot"
+        title="Your Discord server"
+        text="Link your server, then work through the steps below. Everything here only changes your Discord server, nothing in your Roblox group."
       />
       {!admin && (
         <div className="note note-info">
@@ -55,29 +73,131 @@ function BotPage() {
           <span>Only admins can change bot settings.</span>
         </div>
       )}
-      <Connection ws={ws} />
-      {ws.bot_connected_at && (
-        <Section
-          title="Discord servers"
-          text="Your main server, plus any department servers linked to this workspace."
-        >
-          <LinkedServers ws={ws} admin={admin} />
-        </Section>
+      <div className="segmented bot-tabs" role="tablist">
+        {BOT_TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? "is-active" : ""}
+            onClick={() => go(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === "setup" && (
+        <>
+          <SetupGuide ws={ws} go={go} />
+          <Connection ws={ws} />
+          {ws.bot_connected_at && (
+            <Section
+              title="Discord servers"
+              text="Your main server, plus any department servers linked to this workspace."
+            >
+              <LinkedServers ws={ws} admin={admin} />
+            </Section>
+          )}
+        </>
       )}
       <fieldset disabled={!admin} className="bare">
-        <Verification ws={ws} />
-        <ModerationCommands ws={ws} />
-        <AltLock ws={ws} />
-        <Section
-          title="Rank roles"
-          text="Make a Discord role for each rank in your Roblox group. Pick the names and colours here, and the bot creates them, binds each one to its rank and gives everyone the right role."
-        >
-          <RankRoles ws={ws} />
-        </Section>
-        <RoleBinds ws={ws} />
-        <MemberSync ws={ws} />
+        {tab === "members" && (
+          <>
+            <Verification ws={ws} />
+            <Section
+              title="Rank roles"
+              text="One Discord role for each rank in your Roblox group. Pick names and colours, and the bot creates the roles and gives everyone the right one."
+            >
+              <RankRoles ws={ws} />
+            </Section>
+            <RoleBinds ws={ws} />
+            <MemberSync ws={ws} />
+          </>
+        )}
+        {tab === "channels" && <Channels ws={ws} />}
+        {tab === "safety" && (
+          <>
+            <ModerationCommands ws={ws} />
+            <AltLock ws={ws} />
+          </>
+        )}
       </fieldset>
     </div>
+  );
+}
+
+/** The steps to a working bot, with what's done already. Each one opens the right tab. */
+function SetupGuide({ ws, go }: { ws: WorkspaceSummary; go: (t: BotTab) => void }) {
+  const binds = useRecords<RoleBind>("role_binds", ws.id);
+  const steps: { done: boolean; title: string; text: string; tab: BotTab; optional?: boolean }[] = [
+    {
+      done: !!ws.bot_connected_at,
+      title: "Link your Discord server",
+      text: "Invite the bot and run /setup with your code. The steps are just below.",
+      tab: "setup",
+    },
+    {
+      done: !!ws.verified_role_id,
+      title: "Pick a verified role",
+      text: "The role members get after they link their Roblox account with /verify.",
+      tab: "members",
+    },
+    {
+      done: (binds.data?.length ?? 0) > 0,
+      title: "Give ranks their roles",
+      text: "Create a role for each Roblox rank in one click, or bind roles you already have.",
+      tab: "members",
+    },
+    {
+      done: !!ws.log_channel_id,
+      title: "Choose a log channel",
+      text: "Where the bot writes down verifications and role changes.",
+      tab: "channels",
+    },
+    {
+      done: !!ws.moderation_commands_enabled || !!ws.alt_lock_enabled,
+      title: "Decide on safety tools",
+      text: "Moderation commands and the alt lock are off until you want them.",
+      tab: "safety",
+      optional: true,
+    },
+  ];
+  const done = steps.filter((s) => s.done && !s.optional).length;
+  const required = steps.filter((s) => !s.optional).length;
+  return (
+    <section className="card setup-guide">
+      <div className="card-head">
+        <div>
+          <h2>{done === required ? "Your bot is set up" : "Set up your bot"}</h2>
+          <p>
+            {done} of {required} done
+            {done === required ? ". You can change anything below whenever you like." : ""}
+          </p>
+        </div>
+        <div className="progress">
+          <i style={{ width: `${(done / required) * 100}%` }} />
+        </div>
+      </div>
+      <ol className="guide-steps">
+        {steps.map((s, i) => (
+          <li key={s.title} className={s.done ? "is-done" : ""}>
+            <button type="button" onClick={() => go(s.tab)}>
+              <span className="guide-num">
+                {s.done ? <Check size={14} strokeWidth={3} /> : i + 1}
+              </span>
+              <span className="list-grow">
+                <strong>
+                  {s.title}
+                  {s.optional && <em> optional</em>}
+                </strong>
+                <small>{s.text}</small>
+              </span>
+              {!s.done && <span className="guide-go">Open</span>}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -300,8 +420,8 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
   };
   return (
     <Section
-      title="Verification & roles"
-      text="How members link Roblox and what they get once verified."
+      title="Verification"
+      text="Members run /verify to link their Roblox account. Pick the role they get, and how their nickname looks."
     >
       <div className="settings-list">
         <div className="setting">
@@ -394,6 +514,20 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
             </small>
           </div>
         </div>
+      </div>
+    </Section>
+  );
+}
+
+function Channels({ ws }: { ws: WorkspaceSummary }) {
+  const update = useUpdateWorkspace(ws.id);
+  const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
+  return (
+    <Section
+      title="Channels & messages"
+      text="Where the bot posts things in your server. Leave one empty and the bot just doesn't post that."
+    >
+      <div className="settings-list">
         <div className="setting">
           <div>
             <strong>Welcome message</strong>

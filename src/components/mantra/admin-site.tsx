@@ -33,6 +33,7 @@ import {
   type TeamMember,
 } from "@/lib/mantra/platform.functions";
 import { Checkbox, confirmed } from "./blocks";
+import { LEGAL_DEFAULTS } from "@/lib/mantra/legal-defaults";
 
 // Admin portal sections for running the site itself: switches, the team page and legal pages.
 
@@ -567,8 +568,10 @@ export function LegalTab() {
   const [body, setBody] = useState("");
   useEffect(() => {
     if (q.isPending) return;
-    setTitle(q.data?.title ?? (slug === "privacy" ? "Privacy Policy" : "Terms of Service"));
-    setBody(q.data?.body ?? "");
+    // Nothing published yet: start from the text the site already shows.
+    const saved = q.data?.body?.trim() ? q.data : null;
+    setTitle(saved?.title ?? LEGAL_DEFAULTS[slug].title);
+    setBody(saved?.body ?? LEGAL_DEFAULTS[slug].body);
   }, [q.data, q.isPending, slug]);
   const m = useMutation({
     mutationFn: () => save({ data: { slug, title, body } }),
@@ -613,7 +616,7 @@ export function LegalTab() {
           </Field>
           <Field
             label="Text"
-            hint="Plain text. Start a line with # for a heading and - for a list item. Leave it empty to show the built-in text."
+            hint="Plain text. Start a line with # for a heading, ## for a smaller heading and - for a list item. Leave a blank line between paragraphs."
           >
             <textarea
               className="legal-editor"
