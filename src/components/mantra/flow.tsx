@@ -5,14 +5,16 @@ import { DiscordIcon, MantraMark, RobloxIcon } from "./brand";
 /**
  * Hero flow diagram.
  *
- * Every time the page loads (including a refresh), the three founding logos
- * glide together and merge into the Mantra mark at the centre. Then the
- * connector lines draw out to Roblox, Discord and the four outputs, and blue
- * data dots keep moving along them.
+ * Every time the page loads (including a refresh), the three founding logos are
+ * pulled together like droplets, blend into one blob through a gooey filter and
+ * settle into the Mantra mark at the centre. Then the connector lines draw out
+ * to Roblox, Discord and the four outputs, and blue data dots flow along them.
  *
- * Dots are a conserved stream: four dots arrive per cycle (two via Roblox, two
- * via Discord) and four dots leave per cycle (one per output). Every dot that
- * reaches the Mantra mark lines up with one that leaves at the same moment.
+ * Dots are continuous streams: each input line carries 4 evenly spaced dots and
+ * each output line carries 2, all moving at the same speed. The two input lines
+ * are offset by 500ms and the four output lines are staggered by 500ms, so dots
+ * arrive at Mantra and leave toward the outputs at the same rhythm (2 per
+ * second each way) with no blink and no pause.
  *
  * Coordinates live in a 1000 x 360 box; nodes are placed in percentages of
  * that box so they stay on the lines at any width.
@@ -22,8 +24,8 @@ const MERGE_MS = 3200;
 const DOT_BASE_MS = 1500;
 
 const IN = [
-  { id: "in-roblox", d: "M158 100 C272 100 312 180 428 180", delays: [0, 1600] },
-  { id: "in-discord", d: "M158 260 C272 260 312 180 428 180", delays: [800, 2400] },
+  { id: "in-roblox", d: "M158 100 C272 100 312 180 428 180" },
+  { id: "in-discord", d: "M158 260 C272 260 312 180 428 180" },
 ];
 const outputs = [
   { label: "Sessions", sub: "Trainings and shifts", icon: CalendarDays, y: 45 },
@@ -34,7 +36,6 @@ const outputs = [
 const OUT = outputs.map((o, i) => ({
   id: `out-${i}`,
   d: `M568 180 C682 180 708 ${o.y} 834 ${o.y}`,
-  dotDelay: 960 + 800 * i,
 }));
 const founders = ["/brand/founder-1.png", "/brand/founder-2.png", "/brand/founder-3.png"];
 
@@ -64,6 +65,42 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
     >
       {phase !== "pending" && (
         <>
+          {/* Gooey metaball filter used by the merge stage */}
+          <svg className="hf-defs" width="0" height="0" aria-hidden="true">
+            <defs>
+              <filter
+                id="hf-goo"
+                x="-20%"
+                y="-20%"
+                width="140%"
+                height="140%"
+                colorInterpolationFilters="sRGB"
+              >
+                <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="blur" />
+                <feColorMatrix
+                  in="blur"
+                  mode="matrix"
+                  values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 30 -14"
+                />
+              </filter>
+              <filter
+                id="hf-goo-sm"
+                x="-20%"
+                y="-20%"
+                width="140%"
+                height="140%"
+                colorInterpolationFilters="sRGB"
+              >
+                <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
+                <feColorMatrix
+                  in="blur"
+                  mode="matrix"
+                  values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 30 -14"
+                />
+              </filter>
+            </defs>
+          </svg>
+
           <svg
             className="hf-lines"
             viewBox="0 0 1000 360"
@@ -92,15 +129,12 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
                   markerEnd="url(#hf-head)"
                   style={{ animationDelay: `${wait + 60 + i * 70}ms` }}
                 />
-                {p.delays.map((ms) => (
-                  <path
-                    key={ms}
-                    d={p.d}
-                    pathLength={100}
-                    className="hf-dot"
-                    style={{ animationDelay: `${dotBase + ms}ms` }}
-                  />
-                ))}
+                <path
+                  d={p.d}
+                  pathLength={100}
+                  className="hf-dot hf-dot-in"
+                  style={{ animationDelay: `${dotBase + i * 500}ms` }}
+                />
               </g>
             ))}
             {OUT.map((p, i) => (
@@ -115,8 +149,8 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
                 <path
                   d={p.d}
                   pathLength={100}
-                  className="hf-dot"
-                  style={{ animationDelay: `${dotBase + p.dotDelay}ms` }}
+                  className="hf-dot hf-dot-out"
+                  style={{ animationDelay: `${dotBase + i * 500}ms` }}
                 />
               </g>
             ))}
@@ -135,16 +169,21 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
           </div>
 
           {phase === "merge" && (
-            <div className="hf-merge" style={pct(500, 180)} aria-hidden="true">
-              <span className="hf-burst" />
-              {founders.map((src, i) => (
-                <span
-                  key={src}
-                  className={`hf-founder hf-founder-${i + 1}`}
-                  style={{ maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` }}
-                />
-              ))}
-            </div>
+            <>
+              <div className="hf-merge" style={pct(500, 180)} aria-hidden="true">
+                {founders.map((src, i) => (
+                  <span
+                    key={src}
+                    className={`hf-founder hf-founder-${i + 1}`}
+                    style={{ maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` }}
+                  />
+                ))}
+              </div>
+              <div className="hf-ripples" style={pct(500, 180)} aria-hidden="true">
+                <span className="hf-ripple" />
+                <span className="hf-ripple hf-ripple-2" />
+              </div>
+            </>
           )}
 
           <div

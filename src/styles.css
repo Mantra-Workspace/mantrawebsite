@@ -13,6 +13,7 @@
 @import "./flow.css";
 @import "./nav.css";
 @import "./nohover.css";
+@import "./scroll.css";
 
 @custom-variant dark (&:is(.dark *));
 
