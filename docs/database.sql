@@ -13,6 +13,31 @@ begin;
 create extension if not exists pgcrypto with schema extensions;
 
 -- ---------------------------------------------------------------------
+-- Who is acting. Supabase logins: auth.uid(). Website logins (Discord/Roblox handled by the
+-- site itself) reach the database through the server's service-role key, which sends the
+-- signed-in user in the x-mantra-user header. That header is only trusted on service-role
+-- requests, which browsers can never make.
+-- ---------------------------------------------------------------------
+create or replace function public.mantra_uid() returns uuid
+language plpgsql stable set search_path = public as $$
+declare claims json; hdr text;
+begin
+  if auth.uid() is not null then return auth.uid(); end if;
+  begin
+    claims := nullif(current_setting('request.jwt.claims', true), '')::json;
+  exception when others then claims := null;
+  end;
+  if coalesce(claims->>'role', '') <> 'service_role' then return null; end if;
+  begin
+    hdr := nullif(current_setting('request.headers', true), '')::json->>'x-mantra-user';
+  exception when others then return null;
+  end;
+  if hdr !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return null; end if;
+  return hdr::uuid;
+end $$;
+grant execute on function public.mantra_uid() to anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------
 -- Base tables (normally created by Lovable). Skipped if they already exist,
 -- so this file also works on a brand new Supabase project.
 -- ---------------------------------------------------------------------
@@ -29,11 +54,11 @@ grant all on public.profiles to service_role;
 alter table public.profiles enable row level security;
 drop policy if exists profiles_read on public.profiles;
 drop policy if exists profiles_read on public.profiles;
-create policy profiles_read on public.profiles for select to authenticated using ((select auth.uid()) = id);
+create policy profiles_read on public.profiles for select to authenticated using ((select public.mantra_uid()) = id);
 drop policy if exists profiles_update on public.profiles;
 drop policy if exists profiles_update on public.profiles;
 create policy profiles_update on public.profiles for update to authenticated
-  using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
+  using ((select public.mantra_uid()) = id) with check ((select public.mantra_uid()) = id);
 
 create table if not exists public.workspaces (
   id uuid primary key default gen_random_uuid(),
@@ -134,10 +159,10 @@ create or replace function public.mantra_has_role(ws uuid, min_role text) return
 language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from public.workspace_members m
-    where m.workspace_id = ws and m.user_id = (select auth.uid())
+    where m.workspace_id = ws and m.user_id = (select public.mantra_uid())
       and public.mantra_role_rank(m.role) >= public.mantra_role_rank(min_role)
   ) or exists (
-    select 1 from public.workspaces w where w.id = ws and w.owner_id = (select auth.uid())
+    select 1 from public.workspaces w where w.id = ws and w.owner_id = (select public.mantra_uid())
   )
 $$;
 
@@ -147,11 +172,11 @@ create or replace function public.mantra_site_role() returns text
 language plpgsql stable security definer set search_path = public as $$
 declare r text;
 begin
-  if (select auth.uid()) is null then return null; end if;
-  if exists (select 1 from public.platform_admins where user_id = (select auth.uid())) then
+  if (select public.mantra_uid()) is null then return null; end if;
+  if exists (select 1 from public.platform_admins where user_id = (select public.mantra_uid())) then
     return 'admin';
   end if;
-  select role into r from public.site_staff where user_id = (select auth.uid());
+  select role into r from public.site_staff where user_id = (select public.mantra_uid());
   return r;
 exception when undefined_table then
   return null;
@@ -200,16 +225,16 @@ drop policy if exists workspaces_read on public.workspaces;
 -- owner_id is checked directly on the row: when a workspace is created, the membership
 -- row doesn't exist yet inside the same statement, so the role lookup alone would refuse it.
 create policy workspaces_read on public.workspaces for select to authenticated
-  using (owner_id = (select auth.uid()) or public.mantra_can_view(id));
+  using (owner_id = (select public.mantra_uid()) or public.mantra_can_view(id));
 drop policy if exists workspaces_insert on public.workspaces;
 create policy workspaces_insert on public.workspaces for insert to authenticated
-  with check ((select auth.uid()) = owner_id);
+  with check ((select public.mantra_uid()) = owner_id);
 drop policy if exists workspaces_update on public.workspaces;
 create policy workspaces_update on public.workspaces for update to authenticated
   using (public.mantra_has_role(id, 'admin')) with check (public.mantra_has_role(id, 'admin'));
 drop policy if exists workspaces_delete on public.workspaces;
 create policy workspaces_delete on public.workspaces for delete to authenticated
-  using ((select auth.uid()) = owner_id);
+  using ((select public.mantra_uid()) = owner_id);
 
 alter table public.workspace_members enable row level security;
 grant select, insert, update, delete on public.workspace_members to authenticated;
@@ -223,7 +248,7 @@ create policy members_manage on public.workspace_members for all to authenticate
   with check (public.mantra_has_role(workspace_id, 'admin') and role <> 'owner');
 drop policy if exists members_leave on public.workspace_members;
 create policy members_leave on public.workspace_members for delete to authenticated
-  using (user_id = (select auth.uid()) and role <> 'owner');
+  using (user_id = (select public.mantra_uid()) and role <> 'owner');
 
 -- Teammates can see each other's display name and avatar.
 drop policy if exists profiles_teammates_read on public.profiles;
@@ -231,7 +256,7 @@ create policy profiles_teammates_read on public.profiles for select to authentic
   exists (
     select 1 from public.workspace_members a
     join public.workspace_members b on a.workspace_id = b.workspace_id
-    where a.user_id = (select auth.uid()) and b.user_id = profiles.id
+    where a.user_id = (select public.mantra_uid()) and b.user_id = profiles.id
   ) or public.mantra_is_site_staff()
 );
 
@@ -240,11 +265,11 @@ create or replace function public.mantra_join_workspace(p_code text) returns uui
 language plpgsql security definer set search_path = public as $$
 declare ws uuid;
 begin
-  if (select auth.uid()) is null then raise exception 'Sign in first'; end if;
+  if (select public.mantra_uid()) is null then raise exception 'Sign in first'; end if;
   select id into ws from public.workspaces where invite_code = lower(trim(p_code));
   if ws is null then raise exception 'That invite code does not exist'; end if;
   insert into public.workspace_members (workspace_id, user_id, role)
-  values (ws, (select auth.uid()), 'staff') on conflict do nothing;
+  values (ws, (select public.mantra_uid()), 'staff') on conflict do nothing;
   return ws;
 end $$;
 
@@ -285,7 +310,7 @@ grant select on public.verified_accounts to authenticated;
 grant all on public.verified_accounts to service_role;
 drop policy if exists verified_self on public.verified_accounts;
 create policy verified_self on public.verified_accounts for select to authenticated
-  using (user_id = (select auth.uid()));
+  using (user_id = (select public.mantra_uid()));
 
 -- Link the signed-in user's Discord and Roblox identities.
 create or replace function public.mantra_verify_self() returns public.verified_accounts
@@ -293,15 +318,15 @@ language plpgsql security definer set search_path = public, auth as $$
 declare d text; r text; rname text; rec public.verified_accounts;
 begin
   select provider_id into d from auth.identities
-    where user_id = (select auth.uid()) and provider = 'discord' limit 1;
+    where user_id = (select public.mantra_uid()) and provider = 'discord' limit 1;
   select provider_id,
          coalesce(identity_data->>'preferred_username', identity_data->>'nickname', identity_data->>'name')
     into r, rname
     from auth.identities
-    where user_id = (select auth.uid()) and provider in ('custom:roblox', 'roblox') limit 1;
+    where user_id = (select public.mantra_uid()) and provider in ('custom:roblox', 'roblox') limit 1;
   if d is null or r is null then raise exception 'Link both your Discord and Roblox accounts first'; end if;
   insert into public.verified_accounts (discord_id, roblox_user_id, roblox_username, user_id, method, verified_at)
-  values (d, r::bigint, coalesce(rname, 'Unknown'), (select auth.uid()), 'oauth', now())
+  values (d, r::bigint, coalesce(rname, 'Unknown'), (select public.mantra_uid()), 'oauth', now())
   on conflict (discord_id) do update set roblox_user_id = excluded.roblox_user_id,
     roblox_username = excluded.roblox_username, user_id = excluded.user_id, method = 'oauth', verified_at = now()
   returning * into rec;
@@ -367,7 +392,7 @@ create table if not exists public.sessions (
   description text,
   status text not null default 'scheduled' check (status in ('scheduled', 'live', 'completed', 'cancelled')),
   announced boolean not null default false,
-  created_by uuid default auth.uid(),
+  created_by uuid default public.mantra_uid(),
   created_at timestamptz not null default now()
 );
 create index if not exists sessions_ws_time_idx on public.sessions(workspace_id, starts_at);
@@ -381,7 +406,7 @@ create table if not exists public.notices (
   starts_on date not null,
   ends_on date not null,
   status text not null default 'pending' check (status in ('pending', 'approved', 'denied')),
-  created_by uuid default auth.uid(),
+  created_by uuid default public.mantra_uid(),
   reviewed_by uuid,
   created_at timestamptz not null default now()
 );
@@ -396,7 +421,7 @@ create table if not exists public.staff_actions (
   reason text not null,
   from_rank text,
   to_rank text,
-  created_by uuid default auth.uid(),
+  created_by uuid default public.mantra_uid(),
   created_by_name text,
   created_at timestamptz not null default now()
 );
@@ -405,7 +430,7 @@ create table if not exists public.staff_actions (
 create table if not exists public.wall_posts (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
-  author_id uuid default auth.uid(),
+  author_id uuid default public.mantra_uid(),
   author_name text not null,
   content text not null check (char_length(content) between 1 and 2000),
   pinned boolean not null default false,
@@ -419,7 +444,7 @@ create table if not exists public.documents (
   title text not null,
   category text not null default 'General',
   content text not null default '',
-  updated_by uuid default auth.uid(),
+  updated_by uuid default public.mantra_uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -444,7 +469,7 @@ create table if not exists public.bot_jobs (
   payload jsonb not null default '{}'::jsonb,
   status text not null default 'pending' check (status in ('pending', 'running', 'done', 'failed')),
   result text,
-  created_by uuid default auth.uid(),
+  created_by uuid default public.mantra_uid(),
   created_at timestamptz not null default now(),
   finished_at timestamptz
 );
@@ -527,7 +552,7 @@ create policy notices_review on public.notices for update to authenticated
   using (public.mantra_has_role(workspace_id, 'manager')) with check (public.mantra_has_role(workspace_id, 'manager'));
 drop policy if exists notices_delete on public.notices;
 create policy notices_delete on public.notices for delete to authenticated
-  using (public.mantra_has_role(workspace_id, 'manager') or created_by = (select auth.uid()));
+  using (public.mantra_has_role(workspace_id, 'manager') or created_by = (select public.mantra_uid()));
 
 -- Wall: members post; authors or managers remove.
 alter table public.wall_posts enable row level security;
@@ -537,13 +562,13 @@ drop policy if exists wall_read on public.wall_posts;
 create policy wall_read on public.wall_posts for select to authenticated using (public.mantra_can_view(workspace_id));
 drop policy if exists wall_insert on public.wall_posts;
 create policy wall_insert on public.wall_posts for insert to authenticated
-  with check (public.mantra_has_role(workspace_id, 'staff') and author_id = (select auth.uid()));
+  with check (public.mantra_has_role(workspace_id, 'staff') and author_id = (select public.mantra_uid()));
 drop policy if exists wall_update on public.wall_posts;
 create policy wall_update on public.wall_posts for update to authenticated
   using (public.mantra_has_role(workspace_id, 'manager')) with check (public.mantra_has_role(workspace_id, 'manager'));
 drop policy if exists wall_delete on public.wall_posts;
 create policy wall_delete on public.wall_posts for delete to authenticated
-  using (author_id = (select auth.uid()) or public.mantra_has_role(workspace_id, 'manager'));
+  using (author_id = (select public.mantra_uid()) or public.mantra_has_role(workspace_id, 'manager'));
 
 -- ---------------------------------------------------------------------
 -- Platform admins (people who run the Mantra website itself)
@@ -562,7 +587,7 @@ grant all on public.platform_admins to service_role;
 
 create or replace function public.mantra_is_platform_admin() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.platform_admins where user_id = (select auth.uid()))
+  select exists (select 1 from public.platform_admins where user_id = (select public.mantra_uid()))
 $$;
 drop policy if exists platform_admins_read on public.platform_admins;
 create policy platform_admins_read on public.platform_admins for select to authenticated
@@ -668,9 +693,9 @@ create or replace function public.mantra_admin_set_admin(p_user uuid, p_admin bo
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.mantra_is_platform_admin() then raise exception 'Not allowed'; end if;
-  if p_user = (select auth.uid()) and not p_admin then raise exception 'You cannot remove your own admin access'; end if;
+  if p_user = (select public.mantra_uid()) and not p_admin then raise exception 'You cannot remove your own admin access'; end if;
   if p_admin then
-    insert into public.platform_admins (user_id, added_by) values (p_user, (select auth.uid())) on conflict do nothing;
+    insert into public.platform_admins (user_id, added_by) values (p_user, (select public.mantra_uid())) on conflict do nothing;
   else
     delete from public.platform_admins where user_id = p_user;
   end if;
@@ -710,21 +735,21 @@ grant select on public.site_staff to authenticated;
 grant all on public.site_staff to service_role;
 drop policy if exists site_staff_read on public.site_staff;
 create policy site_staff_read on public.site_staff for select to authenticated
-  using (user_id = (select auth.uid()) or public.mantra_is_site_staff());
+  using (user_id = (select public.mantra_uid()) or public.mantra_is_site_staff());
 
 create or replace function public.mantra_admin_set_site_role(p_user uuid, p_role text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.mantra_is_platform_admin() then raise exception 'Not allowed'; end if;
-  if p_user = (select auth.uid()) and coalesce(p_role, 'none') <> 'admin' then
+  if p_user = (select public.mantra_uid()) and coalesce(p_role, 'none') <> 'admin' then
     raise exception 'You cannot change your own role';
   end if;
   if p_role = 'admin' then
-    insert into public.platform_admins (user_id, added_by) values (p_user, (select auth.uid())) on conflict do nothing;
+    insert into public.platform_admins (user_id, added_by) values (p_user, (select public.mantra_uid())) on conflict do nothing;
     delete from public.site_staff where user_id = p_user;
   elsif p_role in ('moderator', 'staff') then
     delete from public.platform_admins where user_id = p_user;
-    insert into public.site_staff (user_id, role, added_by) values (p_user, p_role, (select auth.uid()))
+    insert into public.site_staff (user_id, role, added_by) values (p_user, p_role, (select public.mantra_uid()))
       on conflict (user_id) do update set role = excluded.role;
   else
     delete from public.platform_admins where user_id = p_user;
@@ -874,18 +899,18 @@ create or replace function public.mantra_join_workspace(p_code text) returns uui
 language plpgsql security definer set search_path = public as $$
 declare ws uuid; lim int; suspended timestamptz;
 begin
-  if (select auth.uid()) is null then raise exception 'Sign in first'; end if;
+  if (select public.mantra_uid()) is null then raise exception 'Sign in first'; end if;
   select id, suspended_at into ws, suspended from public.workspaces where invite_code = lower(trim(p_code));
   if ws is null then raise exception 'That invite code does not exist'; end if;
   if suspended is not null then raise exception 'This workspace is suspended'; end if;
-  if exists (select 1 from public.workspace_members where workspace_id = ws and user_id = (select auth.uid())) then
+  if exists (select 1 from public.workspace_members where workspace_id = ws and user_id = (select public.mantra_uid())) then
     return ws;
   end if;
   lim := public.mantra_member_limit(ws);
   if lim is not null and (select count(*) from public.workspace_members where workspace_id = ws) >= lim then
     raise exception 'This workspace is full (% people). The owner can upgrade or ask Mantra for more.', lim;
   end if;
-  insert into public.workspace_members (workspace_id, user_id, role) values (ws, (select auth.uid()), 'staff');
+  insert into public.workspace_members (workspace_id, user_id, role) values (ws, (select public.mantra_uid()), 'staff');
   return ws;
 end $$;
 
@@ -962,7 +987,7 @@ create table if not exists public.flags (
   reason text not null,
   severity text not null default 'medium' check (severity in ('low', 'medium', 'high')),
   status text not null default 'open' check (status in ('open', 'resolved', 'dismissed')),
-  reported_by uuid default auth.uid() references auth.users(id) on delete set null,
+  reported_by uuid default public.mantra_uid() references auth.users(id) on delete set null,
   resolved_by uuid references auth.users(id) on delete set null,
   resolution_note text,
   created_at timestamptz not null default now(),
@@ -977,11 +1002,11 @@ drop policy if exists flags_read on public.flags;
 create policy flags_read on public.flags for select to authenticated using (
   (scope = 'workspace' and public.mantra_has_role(workspace_id, 'manager'))
   or public.mantra_is_site_moderator()
-  or reported_by = (select auth.uid())
+  or reported_by = (select public.mantra_uid())
 );
 drop policy if exists flags_report on public.flags;
 create policy flags_report on public.flags for insert to authenticated with check (
-  source = 'report' and reported_by = (select auth.uid()) and status = 'open'
+  source = 'report' and reported_by = (select public.mantra_uid()) and status = 'open'
 );
 drop policy if exists flags_review on public.flags;
 create policy flags_review on public.flags for update to authenticated using (
@@ -1059,7 +1084,7 @@ create table if not exists public.announcements (
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
   title text not null check (char_length(title) between 2 and 120),
   body text not null check (char_length(body) between 1 and 5000),
-  author_id uuid default auth.uid() references auth.users(id) on delete set null,
+  author_id uuid default public.mantra_uid() references auth.users(id) on delete set null,
   author_name text,
   author_avatar_url text,
   pinned boolean not null default false,
@@ -1070,7 +1095,7 @@ create table if not exists public.announcements (
 create index if not exists announcements_ws_idx on public.announcements(workspace_id, created_at desc);
 create table if not exists public.announcement_reads (
   announcement_id uuid not null references public.announcements(id) on delete cascade,
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  user_id uuid not null default public.mantra_uid() references auth.users(id) on delete cascade,
   read_at timestamptz not null default now(),
   primary key (announcement_id, user_id)
 );
@@ -1079,12 +1104,12 @@ grant select, insert on public.announcement_reads to authenticated;
 grant all on public.announcement_reads to service_role;
 drop policy if exists announcement_reads_read on public.announcement_reads;
 create policy announcement_reads_read on public.announcement_reads for select to authenticated using (
-  user_id = (select auth.uid()) or exists (
+  user_id = (select public.mantra_uid()) or exists (
     select 1 from public.announcements a where a.id = announcement_id and public.mantra_has_role(a.workspace_id, 'manager'))
 );
 drop policy if exists announcement_reads_insert on public.announcement_reads;
 create policy announcement_reads_insert on public.announcement_reads for insert to authenticated with check (
-  user_id = (select auth.uid()) and exists (
+  user_id = (select public.mantra_uid()) and exists (
     select 1 from public.announcements a where a.id = announcement_id and public.mantra_has_role(a.workspace_id, 'staff'))
 );
 
@@ -1095,7 +1120,7 @@ create table if not exists public.site_announcements (
   body text not null default '',
   tone text not null default 'info' check (tone in ('info', 'warning', 'success')),
   active boolean not null default true,
-  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_by uuid default public.mantra_uid() references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );
 alter table public.site_announcements enable row level security;
@@ -1118,7 +1143,7 @@ create table if not exists public.api_keys (
   name text not null check (char_length(name) between 1 and 60),
   prefix text not null,
   key_hash text not null unique,
-  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_by uuid default public.mantra_uid() references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   last_used_at timestamptz,
   revoked_at timestamptz
@@ -1210,7 +1235,7 @@ create table if not exists public.feature_requests (
   kind text not null default 'website' check (kind in ('website', 'bot')),
   status text not null default 'submitted' check (status in ('submitted', 'approved', 'declined', 'building', 'shipped')),
   admin_note text,
-  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_by uuid default public.mantra_uid() references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -1252,7 +1277,7 @@ alter table public.workspaces add column if not exists announce_channel_id text;
 create table if not exists public.support_tickets (
   id uuid primary key default gen_random_uuid(),
   number bigint generated always as identity,
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  user_id uuid not null default public.mantra_uid() references auth.users(id) on delete cascade,
   opener_name text not null,
   opener_avatar_url text,
   topic text not null default 'general' check (topic in ('account', 'workspace', 'bot', 'report', 'billing', 'general')),
@@ -1268,7 +1293,7 @@ create index if not exists support_tickets_status_idx on public.support_tickets(
 create table if not exists public.support_messages (
   id uuid primary key default gen_random_uuid(),
   ticket_id uuid not null references public.support_tickets(id) on delete cascade,
-  author_id uuid default auth.uid() references auth.users(id) on delete set null,
+  author_id uuid default public.mantra_uid() references auth.users(id) on delete set null,
   author_name text not null,
   author_avatar_url text,
   from_staff boolean not null default false,
@@ -1285,26 +1310,26 @@ grant all on public.support_tickets, public.support_messages to service_role;
 
 drop policy if exists support_tickets_read on public.support_tickets;
 create policy support_tickets_read on public.support_tickets for select to authenticated
-  using (user_id = (select auth.uid()) or public.mantra_is_site_staff());
+  using (user_id = (select public.mantra_uid()) or public.mantra_is_site_staff());
 drop policy if exists support_tickets_insert on public.support_tickets;
 create policy support_tickets_insert on public.support_tickets for insert to authenticated
-  with check (user_id = (select auth.uid()) and status = 'open');
+  with check (user_id = (select public.mantra_uid()) and status = 'open');
 drop policy if exists support_tickets_update on public.support_tickets;
 create policy support_tickets_update on public.support_tickets for update to authenticated
-  using (user_id = (select auth.uid()) or public.mantra_is_site_staff())
-  with check (user_id = (select auth.uid()) or public.mantra_is_site_staff());
+  using (user_id = (select public.mantra_uid()) or public.mantra_is_site_staff())
+  with check (user_id = (select public.mantra_uid()) or public.mantra_is_site_staff());
 
 drop policy if exists support_messages_read on public.support_messages;
 create policy support_messages_read on public.support_messages for select to authenticated using (
   exists (select 1 from public.support_tickets t where t.id = ticket_id
-          and (t.user_id = (select auth.uid()) or public.mantra_is_site_staff()))
+          and (t.user_id = (select public.mantra_uid()) or public.mantra_is_site_staff()))
 );
 drop policy if exists support_messages_insert on public.support_messages;
 create policy support_messages_insert on public.support_messages for insert to authenticated with check (
-  author_id = (select auth.uid()) and (
+  author_id = (select public.mantra_uid()) and (
     -- the person who opened the ticket, writing as themselves
     (from_staff = false and exists (select 1 from public.support_tickets t
-       where t.id = ticket_id and t.user_id = (select auth.uid()) and t.status <> 'closed'))
+       where t.id = ticket_id and t.user_id = (select public.mantra_uid()) and t.status <> 'closed'))
     -- or a site admin, writing as staff
     or (from_staff = true and public.mantra_is_site_staff())
   )
@@ -1417,5 +1442,155 @@ create policy rank_roles_write on public.rank_roles for all to authenticated
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post', 'rank_roles'));
+
+
+-- ---------------------------------------------------------------------
+-- Site controls (admin portal → Site): maintenance mode, sign-up and workspace switches,
+-- plan prices and the official Mantra workspace (the Mantra Discord server + Roblox group).
+-- ---------------------------------------------------------------------
+alter table public.site_settings
+  add column if not exists maintenance_mode boolean not null default false,
+  add column if not exists maintenance_message text not null default 'Mantra is getting an update. We''ll be back shortly.',
+  add column if not exists signups_enabled boolean not null default true,
+  add column if not exists workspace_creation_enabled boolean not null default true,
+  add column if not exists official_workspace_id uuid references public.workspaces(id) on delete set null,
+  add column if not exists pro_price text not null default '$1.99',
+  add column if not exists ultra_price text not null default '$4.99';
+
+-- ---------------------------------------------------------------------
+-- The Mantra team, shown on /mantra ("Meet the team behind Mantra"). Admins edit it.
+-- ---------------------------------------------------------------------
+create table if not exists public.site_team (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 60),
+  role text not null check (char_length(role) between 1 and 60),
+  bio text check (char_length(bio) <= 300),
+  avatar_url text,
+  roblox_username text,
+  link text,
+  is_founder boolean not null default false,
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.site_team enable row level security;
+grant select on public.site_team to anon, authenticated;
+grant all on public.site_team to service_role;
+drop policy if exists site_team_read on public.site_team;
+create policy site_team_read on public.site_team for select to anon, authenticated using (true);
+drop policy if exists site_team_write on public.site_team;
+create policy site_team_write on public.site_team for all to authenticated
+  using (public.mantra_is_platform_admin()) with check (public.mantra_is_platform_admin());
+
+-- ---------------------------------------------------------------------
+-- Editable legal pages (/privacy and /terms). Empty body = the built-in text is shown.
+-- ---------------------------------------------------------------------
+create table if not exists public.site_pages (
+  slug text primary key check (slug in ('privacy', 'terms')),
+  title text not null,
+  body text not null default '',
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table public.site_pages enable row level security;
+grant select on public.site_pages to anon, authenticated;
+grant all on public.site_pages to service_role;
+drop policy if exists site_pages_read on public.site_pages;
+create policy site_pages_read on public.site_pages for select to anon, authenticated using (true);
+drop policy if exists site_pages_write on public.site_pages;
+create policy site_pages_write on public.site_pages for all to authenticated
+  using (public.mantra_is_platform_admin()) with check (public.mantra_is_platform_admin());
+
+-- ---------------------------------------------------------------------
+-- Inbox: personal notifications for every account.
+-- ---------------------------------------------------------------------
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null default 'info',
+  title text not null,
+  body text,
+  link text,
+  workspace_id uuid references public.workspaces(id) on delete cascade,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_idx on public.notifications(user_id, created_at desc);
+alter table public.notifications enable row level security;
+grant select, update, delete on public.notifications to authenticated;
+grant all on public.notifications to service_role;
+drop policy if exists notifications_own on public.notifications;
+create policy notifications_own on public.notifications for all to authenticated
+  using (user_id = (select public.mantra_uid())) with check (user_id = (select public.mantra_uid()));
+
+-- Support replies from the Mantra team.
+create or replace function public.mantra_notify_support_reply() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare t public.support_tickets;
+begin
+  if not new.from_staff then return new; end if;
+  select * into t from public.support_tickets where id = new.ticket_id;
+  if t.id is null then return new; end if;
+  insert into public.notifications (user_id, kind, title, body, link)
+  values (t.user_id, 'support', 'Support replied to ticket #' || t.number, left(new.content, 200), '/support');
+  return new;
+end $$;
+drop trigger if exists mantra_notify_support on public.support_messages;
+create trigger mantra_notify_support after insert on public.support_messages
+  for each row execute function public.mantra_notify_support_reply();
+
+-- New workspace announcements reach every member except the author.
+create or replace function public.mantra_notify_announcement() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.notifications (user_id, kind, title, body, link, workspace_id)
+  select m.user_id, 'announcement', new.title, left(new.body, 200),
+         '/w/' || new.workspace_id || '/announcements', new.workspace_id
+  from public.workspace_members m
+  where m.workspace_id = new.workspace_id and m.user_id is distinct from new.author_id;
+  return new;
+end $$;
+drop trigger if exists mantra_notify_announcement on public.announcements;
+create trigger mantra_notify_announcement after insert on public.announcements
+  for each row execute function public.mantra_notify_announcement();
+
+-- Leave requests: tell the person when a manager approves or denies it.
+create or replace function public.mantra_notify_notice() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = old.status or new.created_by is null or new.status = 'pending' then return new; end if;
+  insert into public.notifications (user_id, kind, title, body, link, workspace_id)
+  values (new.created_by, 'notice', 'Your leave request was ' || new.status,
+          new.starts_on || ' to ' || new.ends_on, '/w/' || new.workspace_id || '/notices', new.workspace_id);
+  return new;
+end $$;
+drop trigger if exists mantra_notify_notice on public.notices;
+create trigger mantra_notify_notice after update of status on public.notices
+  for each row execute function public.mantra_notify_notice();
+
+-- Promotions, warnings and other staff actions reach the person if their Roblox account is linked.
+create or replace function public.mantra_notify_staff_action() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  if new.target_roblox_id is null then return new; end if;
+  select user_id into uid from public.verified_accounts
+    where roblox_user_id = new.target_roblox_id and user_id is not null limit 1;
+  if uid is null then return new; end if;
+  insert into public.notifications (user_id, kind, title, body, link, workspace_id)
+  values (uid, 'action',
+          case new.kind when 'promotion' then 'You were promoted' || coalesce(' to ' || new.to_rank, '')
+                        when 'demotion' then 'You were demoted' || coalesce(' to ' || new.to_rank, '')
+                        else 'New ' || new.kind || ' on your record' end,
+          left(new.reason, 200), '/w/' || new.workspace_id, new.workspace_id);
+  return new;
+end $$;
+drop trigger if exists mantra_notify_action on public.staff_actions;
+create trigger mantra_notify_action after insert on public.staff_actions
+  for each row execute function public.mantra_notify_staff_action();
+
+revoke execute on function public.mantra_notify_support_reply() from public, anon, authenticated;
+revoke execute on function public.mantra_notify_announcement() from public, anon, authenticated;
+revoke execute on function public.mantra_notify_notice() from public, anon, authenticated;
+revoke execute on function public.mantra_notify_staff_action() from public, anon, authenticated;
 
 commit;

@@ -7,6 +7,7 @@ import {
   BookOpen,
   ChevronDown,
   LayoutGrid,
+  Inbox,
   LifeBuoy,
   LogOut,
   ShieldCheck,
@@ -16,6 +17,7 @@ import { Avatar } from "./ui";
 import { signOut } from "@/lib/mantra/oauth";
 import { getMe } from "@/lib/mantra/admin.functions";
 import { getSetupStatus } from "@/lib/mantra/setup.functions";
+import { robloxHeadshots } from "@/lib/mantra/api.functions";
 
 export function useDisplayName() {
   const { user } = useMantraAuth();
@@ -26,8 +28,54 @@ export function useDisplayName() {
   };
 }
 
+/**
+ * Both profile pictures when Discord and Roblox are linked: Discord is the main one and the
+ * Roblox headshot sits smaller on its corner. One linked account shows just that picture.
+ */
+export function useLinkedAvatars() {
+  const { user } = useMantraAuth();
+  const m = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const str = (k: string) => (typeof m[k] === "string" && m[k] ? (m[k] as string) : null);
+  const discordId = str("discord_id");
+  const robloxId = str("roblox_id");
+  const loadHeads = useServerFn(robloxHeadshots);
+  // Accounts linked before pictures were stored per provider: look the headshot up.
+  const head = useQuery({
+    queryKey: ["roblox-head", robloxId],
+    queryFn: () => loadHeads({ data: { userIds: [Number(robloxId)] } }),
+    enabled: !!robloxId && !str("roblox_avatar") && /^\d+$/.test(robloxId ?? ""),
+    staleTime: 3600000,
+  });
+  const robloxPic =
+    str("roblox_avatar") ?? (robloxId ? (head.data?.[Number(robloxId)] ?? null) : null);
+  const discordPic = str("discord_avatar") ?? (discordId ? str("avatar_url") : null);
+  if (discordId && robloxId) return { main: discordPic, badge: robloxPic, both: true };
+  return {
+    main: discordPic ?? robloxPic ?? str("avatar_url") ?? str("picture"),
+    badge: null,
+    both: false,
+  };
+}
+
+export function LinkedAvatar({ name, size = 34 }: { name: string; size?: number }) {
+  const { main, badge, both } = useLinkedAvatars();
+  return (
+    <span
+      className={`linked-avatar ${both ? "has-badge" : ""}`}
+      style={{ width: size, height: size }}
+    >
+      <Avatar name={name} src={main} size={size} />
+      {both && (
+        <span className="linked-avatar-badge" title="Roblox account">
+          <Avatar name={name} src={badge} size={Math.round(size * 0.46)} />
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function UserMenu({ compact = false }: { compact?: boolean }) {
-  const { name, avatar } = useDisplayName();
+  const { name } = useDisplayName();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const client = useQueryClient();
@@ -80,7 +128,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         aria-haspopup="menu"
         aria-label="Account menu"
       >
-        <Avatar name={name} src={avatar} size={34} />
+        <LinkedAvatar name={name} size={34} />
         {!compact && (
           <>
             <span className="user-menu-name">{name}</span>
@@ -90,12 +138,25 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
       </button>
       {open && (
         <div className="am" role="menu">
-          <div className="am-head">
-            <strong>{name}</strong>
-            <small>@{handle}</small>
+          <div className="am-head am-head-row">
+            <LinkedAvatar name={name} size={42} />
+            <span>
+              <strong>{name}</strong>
+              <small>@{handle}</small>
+            </span>
           </div>
           <div className="am-list">
             {item("/dashboard", "Dashboard", LayoutGrid)}
+            <Link
+              to="/dashboard"
+              search={{ tab: "inbox" }}
+              className="am-item"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+            >
+              <Inbox size={17} strokeWidth={1.75} />
+              Inbox
+            </Link>
             {item("/verify", "Verification", BadgeCheck)}
             {me.data?.siteRole
               ? item(

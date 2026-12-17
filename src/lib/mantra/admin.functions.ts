@@ -95,32 +95,45 @@ export const adminOverview = createServerFn({ method: "GET" })
       if (!(await cookieSiteRole(context.supabase, context.userId))) notAdmin();
       const db = context.supabase;
       const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
-      const [usersRes, wsRes, verRes, botsRes, logsRes, adminsRes, ticketsRes, modsRes, flagsRes, reqRes] =
-        await Promise.all([
-          db.auth.admin.listUsers({ page: 1, perPage: 1 }),
-          db.from("workspaces").select("id", { count: "exact", head: true }),
-          db.from("verified_accounts").select("discord_id", { count: "exact", head: true }),
-          db
-            .from("workspaces")
-            .select("id", { count: "exact", head: true })
-            .not("bot_connected_at", "is", null),
-          db.from("activity_logs").select("minutes").gte("started_at", weekAgo).limit(100000),
-          db.from("platform_admins").select("user_id", { count: "exact", head: true }),
-          db
-            .from("support_tickets")
-            .select("id", { count: "exact", head: true })
-            .neq("status", "closed"),
-          db.from("mod_cases").select("id", { count: "exact", head: true }).gte("created_at", weekAgo),
-          db
-            .from("flags")
-            .select("id", { count: "exact", head: true })
-            .eq("status", "open")
-            .eq("scope", "site"),
-          db
-            .from("feature_requests")
-            .select("id", { count: "exact", head: true })
-            .eq("status", "submitted"),
-        ]);
+      const [
+        usersRes,
+        wsRes,
+        verRes,
+        botsRes,
+        logsRes,
+        adminsRes,
+        ticketsRes,
+        modsRes,
+        flagsRes,
+        reqRes,
+      ] = await Promise.all([
+        db.auth.admin.listUsers({ page: 1, perPage: 1 }),
+        db.from("workspaces").select("id", { count: "exact", head: true }),
+        db.from("verified_accounts").select("discord_id", { count: "exact", head: true }),
+        db
+          .from("workspaces")
+          .select("id", { count: "exact", head: true })
+          .not("bot_connected_at", "is", null),
+        db.from("activity_logs").select("minutes").gte("started_at", weekAgo).limit(100000),
+        db.from("platform_admins").select("user_id", { count: "exact", head: true }),
+        db
+          .from("support_tickets")
+          .select("id", { count: "exact", head: true })
+          .neq("status", "closed"),
+        db
+          .from("mod_cases")
+          .select("id", { count: "exact", head: true })
+          .gte("created_at", weekAgo),
+        db
+          .from("flags")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "open")
+          .eq("scope", "site"),
+        db
+          .from("feature_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "submitted"),
+      ]);
       const minutes = ((logsRes.data ?? []) as { minutes: number }[]).reduce(
         (sum, row) => sum + (row.minutes ?? 0),
         0,

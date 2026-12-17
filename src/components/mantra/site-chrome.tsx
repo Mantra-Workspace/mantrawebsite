@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { Brand } from "./brand";
@@ -6,51 +6,11 @@ import { useMantraAuth } from "./auth-context";
 import { UserMenu } from "./user-menu";
 
 const links = [
-  { id: "features", label: "Features" },
-  { id: "how", label: "How It Works" },
-  { id: "faq", label: "FAQ" },
-];
-
-/** Smooth-scrolls to a home section when already on the landing page. */
-function useSectionJump() {
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  return (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-    if (path !== "/") return;
-    const target = document.getElementById(id);
-    if (!target) return;
-    event.preventDefault();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    window.history.replaceState(window.history.state, "", `/#${id}`);
-  };
-}
-
-function SectionLink({
-  id,
-  className,
-  onNavigate,
-  children,
-}: {
-  id: string;
-  className?: string;
-  onNavigate?: () => void;
-  children: ReactNode;
-}) {
-  const jump = useSectionJump();
-  return (
-    <Link
-      to="/"
-      hash={id}
-      className={className}
-      onClick={(event) => {
-        jump(id)(event);
-        onNavigate?.();
-      }}
-    >
-      {children}
-    </Link>
-  );
-}
+  { to: "/features", label: "Features" },
+  { to: "/mantra", label: "Mantra" },
+  { to: "/pricing", label: "Pricing" },
+  { to: "/support", label: "Support" },
+] as const;
 
 export function SiteNav() {
   const { user } = useMantraAuth();
@@ -122,11 +82,10 @@ export function SiteNav() {
         </Link>
         <nav className="mk-nav__links" aria-label="Primary">
           {links.map((l) => (
-            <SectionLink key={l.id} id={l.id}>
+            <Link key={l.to} to={l.to} className={path === l.to ? "is-active" : ""}>
               {l.label}
-            </SectionLink>
+            </Link>
           ))}
-          <Link to="/support">Support</Link>
           {user && (
             <Link to="/dashboard" className={inApp ? "is-active" : ""}>
               Workspaces
@@ -161,13 +120,15 @@ export function SiteNav() {
       {open && (
         <nav className="mk-nav__sheet" id="mk-nav-sheet" aria-label="Menu">
           {links.map((l) => (
-            <SectionLink key={l.id} id={l.id} onNavigate={() => setOpen(false)}>
+            <Link
+              key={l.to}
+              to={l.to}
+              className={path === l.to ? "is-active" : ""}
+              onClick={() => setOpen(false)}
+            >
               {l.label}
-            </SectionLink>
+            </Link>
           ))}
-          <Link to="/support" onClick={() => setOpen(false)}>
-            Support
-          </Link>
           {user && (
             <Link
               to="/dashboard"
@@ -193,9 +154,12 @@ export function SiteFooter() {
         </div>
         <div className="foot-col">
           <h4>Product</h4>
-          <SectionLink id="features">Features</SectionLink>
-          <SectionLink id="bot">The bot</SectionLink>
-          <SectionLink id="pricing">Pricing</SectionLink>
+          <Link to="/features">Features</Link>
+          <Link to="/pricing">Pricing</Link>
+          <Link to="/mantra">About Mantra</Link>
+          <Link to="/mantra" hash="team">
+            The team
+          </Link>
         </div>
         <div className="foot-col">
           <h4>Help</h4>

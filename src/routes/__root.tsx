@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { AuthProvider } from "@/components/mantra/auth-context";
+import { MaintenanceGate } from "@/components/mantra/maintenance";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -153,7 +154,9 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <AuthProvider>
-        <Outlet />
+        <MaintenanceGate>
+          <Outlet />
+        </MaintenanceGate>
         <Toaster theme="light" position="bottom-right" />
       </AuthProvider>
     </QueryClientProvider>

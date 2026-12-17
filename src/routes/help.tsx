@@ -230,6 +230,33 @@ function Help() {
               </tr>
               <tr>
                 <td>
+                  <code>GET /api/v1/roblox/:robloxUserId</code>
+                </td>
+                <td>Free</td>
+                <td>
+                  For Roblox games: is this player staff, their rank, if they are on leave and their
+                  points this week
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/discord/:discordUserId</code>
+                </td>
+                <td>Free</td>
+                <td>
+                  For Discord bots: the Roblox account a member verified with, plus the same staff
+                  details
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/leaderboard?days=7</code>
+                </td>
+                <td>Free</td>
+                <td>Top 50 by in-game points</td>
+              </tr>
+              <tr>
+                <td>
                   <code>GET /api/v1/sessions</code>
                 </td>
                 <td>Free</td>
@@ -279,6 +306,25 @@ function Help() {
               </tr>
             </tbody>
           </table>
+          <p>
+            From a Roblox game, call it with <code>HttpService</code> from a server script and keep
+            the key in a server-only place:
+          </p>
+          <pre className="code-sample">{`local HttpService = game:GetService("HttpService")
+local res = HttpService:RequestAsync({
+  Url = "https://YOUR-SITE/api/v1/roblox/" .. player.UserId,
+  Method = "GET",
+  Headers = { Authorization = "Bearer " .. API_KEY },
+})
+local info = HttpService:JSONDecode(res.Body).data
+if info.is_staff then
+  print(info.rank_name, info.week.points)
+end`}</pre>
+          <p>From a Discord bot (Node.js):</p>
+          <pre className="code-sample">{`const res = await fetch(\`https://YOUR-SITE/api/v1/discord/\${member.id}\`, {
+  headers: { Authorization: \`Bearer \${process.env.MANTRA_API_KEY}\` },
+});
+const { data } = await res.json(); // data.roblox_username, data.rank_name, data.is_staff`}</pre>
           <p>
             Request bodies are JSON. Dates use ISO format with a timezone, like{" "}
             <code>2026-12-20T18:00:00Z</code>.

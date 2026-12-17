@@ -4,6 +4,7 @@ import { requireMantraAuth } from "../mantra-auth.server";
 import { fetchUserByName, fetchRobloxGroup } from "./roblox.server";
 import { encryptSecret } from "./crypto.server";
 import { serviceClient } from "./service.server";
+import { requireRole as requireWorkspaceRole } from "./access.server";
 import type { PlanLimits } from "./site.functions";
 
 // Workspace features that need more than the generic record functions:
@@ -22,9 +23,9 @@ function fail(error: PgError, fallback = "That did not work. Try again."): never
 const id = z.string().uuid();
 
 type Ctx = { supabase: ReturnType<typeof serviceClient>; userId: string };
+/** Checked in code, so it works for website logins (service-role client) and Supabase logins. */
 async function requireRole(ctx: Ctx, ws: string, role: "staff" | "manager" | "admin") {
-  const { data } = await ctx.supabase.rpc("mantra_has_role", { ws, min_role: role });
-  if (data !== true) throw new Error("You don't have permission to do that.");
+  await requireWorkspaceRole(ctx.supabase, ws, ctx.userId, role);
 }
 async function planHas(ctx: Ctx, ws: string, feature: keyof PlanLimits) {
   const { data } = await ctx.supabase.rpc("mantra_plan_has", { ws, feature });
@@ -36,6 +37,7 @@ export const getWorkspacePlan = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "staff");
     const { data: ws, error } = await context.supabase
       .from("workspaces")
       .select("plan, member_limit_override, suspended_at, suspended_reason")
@@ -133,6 +135,7 @@ export const setInviteCode = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id, code: z.string().trim().min(4).max(24) }))
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
     const { data: code, error } = await context.supabase.rpc("mantra_set_invite_code", {
       ws: data.id,
       p_code: data.code,
@@ -155,6 +158,7 @@ export const listApiKeys = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
     const { data: rows, error } = await context.supabase
       .from("api_keys")
       .select("id, name, prefix, created_at, last_used_at, revoked_at")
@@ -168,6 +172,7 @@ export const createApiKey = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id, name: z.string().trim().min(1).max(60) }))
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
     const { data: key, error } = await context.supabase.rpc("mantra_create_api_key", {
       ws: data.id,
       p_name: data.name,
@@ -180,6 +185,7 @@ export const revokeApiKey = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id, keyId: id }))
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
     const { error } = await context.supabase
       .from("api_keys")
       .update({ revoked_at: new Date().toISOString() })
@@ -208,6 +214,7 @@ export const listAnnouncements = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "staff");
     const { data: rows, error } = await context.supabase
       .from("announcements")
       .select(
@@ -254,6 +261,7 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "manager");
     const q = context.supabase.from("announcements");
     if (data.remove && data.announcementId) {
       const { error } = await q.delete().eq("id", data.announcementId).eq("workspace_id", data.id);
@@ -296,6 +304,13 @@ export const markAnnouncementRead = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ announcementId: id }))
   .handler(async ({ context, data }) => {
+    const { data: ann } = await context.supabase
+      .from("announcements")
+      .select("workspace_id")
+      .eq("id", data.announcementId)
+      .maybeSingle();
+    if (!ann) throw new Error("Announcement not found.");
+    await requireRole(context, (ann as { workspace_id: string }).workspace_id, "staff");
     const { error } = await context.supabase
       .from("announcement_reads")
       .upsert(
@@ -311,6 +326,7 @@ export const getCustomBot = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
     const [{ data: row }, allowed] = await Promise.all([
       context.supabase
         .from("bot_tokens")
@@ -399,6 +415,7 @@ export const getRankRoles = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "staff");
     const { data: ws, error } = await context.supabase
       .from("workspaces")
       .select("roblox_group_id, min_staff_rank")
@@ -456,6 +473,7 @@ export const saveRankRoles = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
     const rows = data.rows.map((r) => ({
       ...r,
       workspace_id: data.id,

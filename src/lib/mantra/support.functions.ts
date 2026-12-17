@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { SUPPORT_TOPICS, type SupportTopic } from "./support-topics";
+import { hasSiteRole, requireSiteRole } from "./access.server";
 
 // Website support (Support Central). Row level security decides who sees what:
 // people see their own tickets, site admins see everyone's. Whether a reply counts as
@@ -47,15 +48,11 @@ function whoAmI(user: { user_metadata?: Record<string, unknown> }) {
   };
 }
 
-async function isAdmin(supabase: { rpc: (fn: string) => PromiseLike<{ data: unknown }> }) {
-  const { data } = await supabase.rpc("mantra_is_platform_admin");
-  return data === true;
-}
-
 export const listSupportTickets = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ scope: z.enum(["mine", "all"]) }))
   .handler(async ({ context, data }) => {
+    if (data.scope === "all") await requireSiteRole(context.supabase, context.userId, "staff");
     let q = context.supabase
       .from("support_tickets")
       .select("*")
@@ -115,6 +112,8 @@ export const getSupportTicket = createServerFn({ method: "GET" })
     ]);
     if (t.error) fail(t.error, "The ticket could not be loaded.");
     if (!t.data) throw new Error("Ticket not found.");
+    if ((t.data as SupportTicket).user_id !== context.userId)
+      await requireSiteRole(context.supabase, context.userId, "staff");
     if (m.error) fail(m.error, "Messages could not be loaded.");
     return { ticket: t.data as SupportTicket, messages: m.data as SupportMessage[] };
   });
@@ -132,7 +131,7 @@ export const replySupportTicket = createServerFn({ method: "POST" })
     const ticket = t as { user_id: string; status: string };
     const mine = ticket.user_id === context.userId;
     // Admins answering someone else's ticket reply as staff. Your own ticket is always you.
-    const staff = !mine && (await isAdmin(context.supabase));
+    const staff = !mine && (await hasSiteRole(context.supabase, context.userId, "staff"));
     if (!mine && !staff) throw new Error("You don't have permission to do that.");
     if (ticket.status === "closed" && !staff)
       throw new Error("This ticket is closed. Open a new one.");
@@ -157,6 +156,14 @@ export const setSupportTicketStatus = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id: z.string().uuid(), status: z.enum(["open", "closed"]) }))
   .handler(async ({ context, data }) => {
+    const { data: own } = await context.supabase
+      .from("support_tickets")
+      .select("user_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!own) throw new Error("Ticket not found.");
+    if ((own as { user_id: string }).user_id !== context.userId)
+      await requireSiteRole(context.supabase, context.userId, "staff");
     const now = new Date().toISOString();
     const { error } = await context.supabase
       .from("support_tickets")

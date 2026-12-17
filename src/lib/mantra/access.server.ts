@@ -52,3 +52,29 @@ export async function isPlatformAdmin(supabase: Db, userId: string): Promise<boo
     .maybeSingle();
   return !!data;
 }
+
+// ------------------------------------------------------------------ site roles (Mantra team)
+export type SiteRoleName = "admin" | "moderator" | "staff";
+const SITE_RANK: Record<SiteRoleName, number> = { staff: 1, moderator: 2, admin: 3 };
+
+/** The signed-in person's role on the Mantra team, or null. */
+export async function siteRoleOf(supabase: Db, userId: string): Promise<SiteRoleName | null> {
+  if (await isPlatformAdmin(supabase, userId)) return "admin";
+  const { data } = await supabase
+    .from("site_staff")
+    .select("role")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const role = (data as { role?: string } | null)?.role;
+  return role === "moderator" || role === "staff" ? role : null;
+}
+
+export async function hasSiteRole(supabase: Db, userId: string, min: SiteRoleName) {
+  const role = await siteRoleOf(supabase, userId);
+  return !!role && SITE_RANK[role] >= SITE_RANK[min];
+}
+
+export async function requireSiteRole(supabase: Db, userId: string, min: SiteRoleName) {
+  if (!(await hasSiteRole(supabase, userId, min)))
+    throw new Error("You don't have access to this page.");
+}

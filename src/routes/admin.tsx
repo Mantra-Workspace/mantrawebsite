@@ -13,9 +13,18 @@ import {
   Plus,
   Search,
   Trash2,
+  Gauge,
+  Lightbulb,
+  Scale,
+  Server,
+  Settings2,
+  SlidersHorizontal,
+  Tag,
   Undo2,
+  UserRound,
   UsersRound,
 } from "lucide-react";
+import { LegalTab, MantraWorkspaceTab, SiteTab, TeamTab } from "@/components/mantra/admin-site";
 import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
@@ -61,11 +70,19 @@ import {
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Mantra Portal" }, { name: "robots", content: "noindex" }] }),
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
+    typeof search["tab"] === "string" && search["tab"] in tabLabel
+      ? { tab: search["tab"] as Tab }
+      : {},
   component: PortalPage,
 });
 
 type Tab =
   | "overview"
+  | "site"
+  | "team"
+  | "legal"
+  | "mantra"
   | "support"
   | "moderation"
   | "accounts"
@@ -76,7 +93,11 @@ type Tab =
   | "configure";
 
 const tabLabel: Record<Tab, string> = {
-  overview: "Activity",
+  overview: "Overview",
+  site: "Site controls",
+  team: "Team page",
+  legal: "Legal pages",
+  mantra: "Mantra workspace",
   support: "Support",
   moderation: "Moderation",
   accounts: "Accounts",
@@ -89,6 +110,10 @@ const tabLabel: Record<Tab, string> = {
 // Which site role can open each tab. Every action is checked again by the database.
 const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   overview: "staff",
+  site: "admin",
+  team: "admin",
+  legal: "admin",
+  mantra: "admin",
   support: "staff",
   moderation: "moderator",
   accounts: "moderator",
@@ -99,6 +124,30 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   configure: "admin",
 };
 const level = { staff: 1, moderator: 2, admin: 3 } as const;
+const tabIcon: Record<Tab, typeof LayoutGrid> = {
+  overview: Gauge,
+  site: SlidersHorizontal,
+  team: UsersRound,
+  legal: Scale,
+  mantra: Server,
+  support: LifeBuoy,
+  moderation: Flag,
+  accounts: UserRound,
+  workspaces: LayoutGrid,
+  plans: Tag,
+  requests: Lightbulb,
+  announcements: Megaphone,
+  configure: Settings2,
+};
+/** The side nav: one group per portal. Each person sees the groups their site role opens. */
+const groups: { title: string; tabs: Tab[] }[] = [
+  { title: "Staff portal", tabs: ["overview", "support"] },
+  { title: "Moderation portal", tabs: ["moderation", "accounts", "workspaces"] },
+  {
+    title: "Admin portal",
+    tabs: ["site", "announcements", "team", "legal", "mantra", "plans", "requests", "configure"],
+  },
+];
 const roleTitle = {
   staff: "Staff portal",
   moderator: "Moderation portal",
@@ -110,7 +159,9 @@ function PortalPage() {
   const navigate = useNavigate();
   const me = useServerFn(getMe);
   const meQ = useQuery({ queryKey: ["me", user?.id], queryFn: () => me(), enabled: !!user });
-  const [tab, setTab] = useState<Tab>("overview");
+  const tab: Tab = Route.useSearch().tab ?? "overview";
+  const setTab = (t: Tab) =>
+    navigate({ to: "/admin", search: t === "overview" ? {} : { tab: t }, replace: true });
 
   useEffect(() => {
     if (ready && !user) navigate({ to: "/auth", search: { next: "/admin" } });
@@ -137,35 +188,58 @@ function PortalPage() {
             </Link>
           </div>
         ) : (
-          <div className="page">
-            <PortalHero role={role} />
-            <div className="section-row admin-tabs">
-              <h2>{roleTitle[role]}</h2>
-              <div className="segmented wrap" role="tablist">
-                {tabs.map((t) => (
-                  <button
-                    key={t}
-                    role="tab"
-                    aria-selected={current === t}
-                    className={current === t ? "is-active" : ""}
-                    onClick={() => setTab(t)}
-                  >
-                    {tabLabel[t]}
-                  </button>
-                ))}
-              </div>
+          <div className="portal">
+            <aside className="portal-side" aria-label="Portal">
+              {groups.map((g) => {
+                const visible = g.tabs.filter((t) => tabs.includes(t));
+                if (!visible.length) return null;
+                return (
+                  <div key={g.title} className="portal-group">
+                    <span className="side-label">{g.title}</span>
+                    {visible.map((t) => {
+                      const Icon = tabIcon[t];
+                      return (
+                        <button
+                          key={t}
+                          className={`side-item ${current === t ? "is-active" : ""}`}
+                          onClick={() => setTab(t)}
+                        >
+                          <Icon size={16} strokeWidth={1.8} />
+                          {tabLabel[t]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </aside>
+            <div className="portal-main" key={current}>
+              {current === "overview" ? (
+                <PortalHero role={role} />
+              ) : (
+                <div className="portal-title">
+                  <span className="eyebrow">
+                    {groups.find((g) => g.tabs.includes(current))?.title}
+                  </span>
+                  <h1>{tabLabel[current]}</h1>
+                </div>
+              )}
+              {current === "overview" && <Overview />}
+              {current === "support" && <SupportTab />}
+              {current === "moderation" && <ModerationTab />}
+              {current === "accounts" && (
+                <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
+              )}
+              {current === "workspaces" && <WorkspacesTab isAdmin={role === "admin"} />}
+              {current === "plans" && <PlansTab />}
+              {current === "requests" && <RequestsTab />}
+              {current === "announcements" && <AnnouncementsTab />}
+              {current === "configure" && <ConfigureTab />}
+              {current === "site" && <SiteTab />}
+              {current === "team" && <TeamTab />}
+              {current === "legal" && <LegalTab />}
+              {current === "mantra" && <MantraWorkspaceTab />}
             </div>
-            {current === "overview" && <Overview />}
-            {current === "support" && <SupportTab />}
-            {current === "moderation" && <ModerationTab />}
-            {current === "accounts" && (
-              <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
-            )}
-            {current === "workspaces" && <WorkspacesTab isAdmin={role === "admin"} />}
-            {current === "plans" && <PlansTab />}
-            {current === "requests" && <RequestsTab />}
-            {current === "announcements" && <AnnouncementsTab />}
-            {current === "configure" && <ConfigureTab />}
           </div>
         )}
       </main>
