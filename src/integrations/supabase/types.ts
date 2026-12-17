@@ -14,7 +14,74 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          roblox_username: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+          roblox_username?: string | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          roblox_username?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      workspaces: {
+        Row: {
+          created_at: string
+          discord_server_id: string | null
+          id: string
+          name: string
+          owner_id: string
+          roblox_group_id: string | null
+          role_sync_enabled: boolean
+          updated_at: string
+          verification_enabled: boolean
+          welcome_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          discord_server_id?: string | null
+          id?: string
+          name: string
+          owner_id: string
+          roblox_group_id?: string | null
+          role_sync_enabled?: boolean
+          updated_at?: string
+          verification_enabled?: boolean
+          welcome_enabled?: boolean
+        }
+        Update: {
+          created_at?: string
+          discord_server_id?: string | null
+          id?: string
+          name?: string
+          owner_id?: string
+          roblox_group_id?: string | null
+          role_sync_enabled?: boolean
+          updated_at?: string
+          verification_enabled?: boolean
+          welcome_enabled?: boolean
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
