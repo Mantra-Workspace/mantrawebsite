@@ -156,8 +156,8 @@ function Dashboard() {
                 style={{ animationDelay: `${i * 0.05}s` }}
               >
                 <div className="ws-card-top">
-                  {w.roblox_group_icon ? (
-                    <img className="ws-icon" src={w.roblox_group_icon} alt="" />
+                  {(w.icon_url ?? w.roblox_group_icon) ? (
+                    <img className="ws-icon" src={w.icon_url ?? w.roblox_group_icon ?? ""} alt="" />
                   ) : (
                     <span className="ws-icon ws-icon-fallback">{w.name.slice(0, 1)}</span>
                   )}

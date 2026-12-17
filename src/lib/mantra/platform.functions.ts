@@ -119,6 +119,7 @@ export const getMaintenanceAccess = createServerFn({ method: "GET" })
 // ------------------------------------------------------------------------------ team
 export interface TeamMember {
   id: string;
+  user_id: string | null;
   name: string;
   role: string;
   bio: string | null;
@@ -141,21 +142,10 @@ export const listTeam = createServerFn({ method: "GET" }).handler(async () => {
 
 const teamInput = z.object({
   id: z.string().uuid().optional(),
-  name: z.string().trim().min(1).max(60),
+  /** The account this person signs in with. Name and picture come from it. */
+  user_id: z.string().uuid(),
   role: z.string().trim().min(1).max(60),
   bio: z.string().trim().max(300).nullable(),
-  avatar_url: z
-    .string()
-    .trim()
-    .url()
-    .max(500)
-    .regex(/^https:\/\//, "Use an https link.")
-    .nullable(),
-  roblox_username: z
-    .string()
-    .trim()
-    .regex(/^\w{3,20}$/, "That isn't a Roblox username.")
-    .nullable(),
   link: z
     .string()
     .trim()
@@ -167,34 +157,49 @@ const teamInput = z.object({
   position: z.number().int().min(0).max(999),
 });
 
+/** Name, picture and Roblox username of an account, as the rest of the site shows them. */
+async function accountCard(userId: string) {
+  const db = serviceClient();
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  if (error || !data.user) throw new Error("That account doesn't exist anymore.");
+  const m = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+  const str = (k: string) => (typeof m[k] === "string" && m[k] ? (m[k] as string) : null);
+  const { data: verified } = await db
+    .from("verified_accounts")
+    .select("roblox_username")
+    .eq("user_id", userId)
+    .limit(1);
+  const roblox =
+    str("roblox_username") ??
+    ((verified ?? [])[0] as { roblox_username?: string } | undefined)?.roblox_username ??
+    null;
+  return {
+    name: (
+      str("full_name") ??
+      str("preferred_username") ??
+      str("name") ??
+      roblox ??
+      "Mantra team"
+    ).slice(0, 60),
+    avatar_url:
+      str("discord_avatar") ?? str("avatar_url") ?? str("roblox_avatar") ?? str("picture"),
+    roblox_username: roblox,
+  };
+}
+
 export const adminSaveTeamMember = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(teamInput)
   .handler(async ({ context, data }) => {
     await requireSiteRole(context.supabase, context.userId, "admin");
     const { id, ...values } = data;
-    // No picture given: use their Roblox headshot.
-    if (!values.avatar_url && values.roblox_username) {
-      const res = await fetch("https://users.roblox.com/v1/usernames/users", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ usernames: [values.roblox_username], excludeBannedUsers: true }),
-      }).catch(() => null);
-      const user = res?.ok ? ((await res.json()) as { data: { id: number }[] }).data[0] : undefined;
-      if (user) {
-        const pic = await fetch(
-          `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${user.id}&size=420x420&format=Png&isCircular=false`,
-        ).catch(() => null);
-        const body = pic?.ok
-          ? ((await pic.json()) as { data: { imageUrl: string | null }[] })
-          : null;
-        values.avatar_url = body?.data[0]?.imageUrl ?? null;
-      }
-    }
+    const account = await accountCard(values.user_id);
+    const row = { ...values, ...account };
     const db = serviceClient();
     const { error } = id
-      ? await db.from("site_team").update(values).eq("id", id)
-      : await db.from("site_team").insert(values);
+      ? await db.from("site_team").update(row).eq("id", id)
+      : await db.from("site_team").insert(row);
+    if (error?.code === "23505") throw new Error("That person is already on the team page.");
     if (error) fail(error, "The team member could not be saved.");
     return { ok: true };
   });
@@ -311,4 +316,103 @@ export const acceptTerms = createServerFn({ method: "POST" })
     });
     if (upError) throw new Error("That didn't save. Try again.");
     return { at };
+  });
+
+// ------------------------------------------------------------ workspace picture review
+export interface IconReview {
+  id: string;
+  name: string;
+  icon_url: string | null;
+  pending_icon_url: string;
+  icon_submitted_at: string | null;
+  roblox_group_name: string | null;
+  owner_name: string | null;
+}
+
+/** Pictures waiting for the Mantra team (moderators and admins). */
+export const listIconReviews = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    await requireSiteRole(context.supabase, context.userId, "moderator");
+    const db = serviceClient();
+    const { data, error } = await db
+      .from("workspaces")
+      .select(
+        "id, name, icon_url, pending_icon_url, icon_submitted_at, roblox_group_name, owner_id",
+      )
+      .eq("icon_status", "pending")
+      .not("pending_icon_url", "is", null)
+      .order("icon_submitted_at")
+      .limit(100);
+    if (error) fail(error);
+    const rows = (data ?? []) as (Omit<IconReview, "owner_name"> & { owner_id: string })[];
+    const owners = [...new Set(rows.map((r) => r.owner_id))];
+    const { data: profiles } = owners.length
+      ? await db.from("profiles").select("id, display_name").in("id", owners)
+      : { data: [] };
+    const names = new Map(
+      ((profiles ?? []) as { id: string; display_name: string | null }[]).map((p) => [
+        p.id,
+        p.display_name,
+      ]),
+    );
+    return rows.map(({ owner_id, ...r }) => ({
+      ...r,
+      owner_name: names.get(owner_id) ?? null,
+    })) satisfies IconReview[];
+  });
+
+export const reviewIcon = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      workspaceId: z.string().uuid(),
+      approve: z.boolean(),
+      note: z.string().trim().max(300).optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "moderator");
+    const db = serviceClient();
+    const { data: ws } = await db
+      .from("workspaces")
+      .select("id, name, owner_id, pending_icon_url")
+      .eq("id", data.workspaceId)
+      .maybeSingle();
+    const w = ws as {
+      id: string;
+      name: string;
+      owner_id: string;
+      pending_icon_url: string | null;
+    } | null;
+    if (!w?.pending_icon_url) throw new Error("There's nothing to review for this workspace.");
+    const { error } = await db
+      .from("workspaces")
+      .update(
+        data.approve
+          ? {
+              icon_url: w.pending_icon_url,
+              pending_icon_url: null,
+              icon_status: "approved",
+              icon_review_note: null,
+            }
+          : {
+              pending_icon_url: null,
+              icon_status: "rejected",
+              icon_review_note: data.note || null,
+            },
+      )
+      .eq("id", w.id);
+    if (error) fail(error);
+    await db.from("notifications").insert({
+      user_id: w.owner_id,
+      kind: "picture",
+      title: data.approve
+        ? `The new picture for ${w.name} is live`
+        : `The new picture for ${w.name} wasn't approved`,
+      body: data.approve ? null : data.note || "Try a different picture.",
+      link: `/w/${w.id}/settings`,
+      workspace_id: w.id,
+    });
+    return { ok: true };
   });

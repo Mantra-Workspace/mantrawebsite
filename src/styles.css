@@ -14,6 +14,7 @@
 @import "./nav.css";
 @import "./nohover.css";
 @import "./pages.css";
+@import "./blocky.css";
 @import "./scroll.css";
 
 @custom-variant dark (&:is(.dark *));

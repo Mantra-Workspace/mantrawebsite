@@ -25,6 +25,7 @@ import { Select } from "@/components/mantra/controls";
 import { formatPoints, POINTS_PER_MINUTE, QUOTA_MODES } from "@/lib/mantra/points";
 import { confirmed } from "@/components/mantra/blocks";
 import { SaveBar } from "@/components/mantra/blocks";
+import { WorkspacePicture } from "@/components/mantra/workspace-picture";
 
 export const Route = createFileRoute("/w/$workspaceId/settings")({ component: SettingsPage });
 
@@ -43,6 +44,7 @@ function SettingsPage() {
         </div>
       )}
       <fieldset disabled={!admin} className="bare">
+        <WorkspacePicture ws={ws} />
         <General ws={ws} />
         <Team ws={ws} />
         <GameTracking ws={ws} />

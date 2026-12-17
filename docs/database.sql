@@ -1601,4 +1601,67 @@ revoke execute on function public.mantra_notify_staff_action() from public, anon
 alter table public.workspaces add column if not exists moderation_commands_enabled boolean not null default false;
 alter table public.workspaces alter column roblox_group_id drop not null;
 
+
+-- ---------------------------------------------------------------------
+-- Workspace pictures. Admins upload one; it shows only after the Mantra team approves it.
+-- Files live in the public "workspace-icons" storage bucket and are written by the server only.
+-- ---------------------------------------------------------------------
+alter table public.workspaces
+  add column if not exists pending_icon_url text,
+  add column if not exists icon_status text not null default 'none',
+  add column if not exists icon_review_note text,
+  add column if not exists icon_submitted_at timestamptz;
+alter table public.workspaces drop constraint if exists workspaces_icon_status_check;
+alter table public.workspaces add constraint workspaces_icon_status_check
+  check (icon_status in ('none', 'pending', 'approved', 'rejected'));
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('workspace-icons', 'workspace-icons', true, 1048576, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 1048576,
+  allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+
+-- ---------------------------------------------------------------------
+-- Discord servers. A workspace has one main server (workspaces.discord_server_id, linked with
+-- the link code). Extra servers can only join as departments, with the separate department
+-- code, and a server can belong to one workspace at a time.
+-- ---------------------------------------------------------------------
+alter table public.workspaces
+  add column if not exists department_code text unique default upper('D' || substr(encode(extensions.gen_random_bytes(6), 'hex'), 1, 9));
+update public.workspaces set department_code = upper('D' || substr(encode(extensions.gen_random_bytes(6), 'hex'), 1, 9))
+  where department_code is null;
+
+create table if not exists public.workspace_servers (
+  guild_id text primary key,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  kind text not null default 'department' check (kind in ('main', 'department')),
+  name text,
+  icon_url text,
+  member_count int,
+  linked_at timestamptz not null default now()
+);
+create index if not exists workspace_servers_ws_idx on public.workspace_servers(workspace_id);
+alter table public.workspace_servers enable row level security;
+grant select, delete on public.workspace_servers to authenticated;
+grant all on public.workspace_servers to service_role;
+drop policy if exists workspace_servers_read on public.workspace_servers;
+create policy workspace_servers_read on public.workspace_servers for select to authenticated
+  using (public.mantra_can_view(workspace_id));
+drop policy if exists workspace_servers_unlink on public.workspace_servers;
+create policy workspace_servers_unlink on public.workspace_servers for delete to authenticated
+  using (public.mantra_has_role(workspace_id, 'admin'));
+
+-- Main servers that were linked before this table existed.
+insert into public.workspace_servers (guild_id, workspace_id, kind, name, icon_url)
+select discord_server_id, id, 'main', discord_guild_name, discord_guild_icon
+from public.workspaces
+where discord_server_id is not null and bot_connected_at is not null
+on conflict (guild_id) do nothing;
+
+
+-- ---------------------------------------------------------------------
+-- Team page entries belong to real accounts: name and picture come from the account.
+-- ---------------------------------------------------------------------
+alter table public.site_team add column if not exists user_id uuid references auth.users(id) on delete cascade;
+create unique index if not exists site_team_user_idx on public.site_team(user_id) where user_id is not null;
+
 commit;
