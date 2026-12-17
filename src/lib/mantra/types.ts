@@ -33,6 +33,7 @@ export interface Workspace {
   min_staff_rank: number;
   activity_quota_minutes: number;
   quota_mode: QuotaMode;
+  moderation_commands_enabled: boolean;
   quota_points: number;
   nickname_template: string;
   verification_enabled: boolean;

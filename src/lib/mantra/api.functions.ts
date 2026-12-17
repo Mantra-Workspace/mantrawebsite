@@ -109,7 +109,9 @@ export const getWorkspace = createServerFn({ method: "GET" })
 export const createWorkspaceInput = z.object({
   name: z.string().trim().min(2, "Use at least 2 characters.").max(60),
   description: z.string().trim().max(200).optional(),
-  roblox_group_id: groupId,
+  /** roblox: group only, discord: server only, both: group now and server via /setup. */
+  kind: z.enum(["roblox", "discord", "both"]).default("both"),
+  roblox_group_id: groupId.optional(),
   discord_server_id: snowflake.optional().or(z.literal("")),
 });
 
@@ -128,11 +130,14 @@ export const createWorkspace = createServerFn({ method: "POST" })
       !(await hasSiteRole(context.supabase, context.userId, "admin"))
     )
       throw new Error("New workspaces are paused right now. Check back soon.");
-    const group = await fetchRobloxGroup(data.roblox_group_id).catch(() => null);
+    if (data.kind !== "discord" && !data.roblox_group_id)
+      throw new Error("Pick your Roblox group first.");
+    const groupId = data.kind === "discord" ? null : (data.roblox_group_id ?? null);
+    const group = groupId ? await fetchRobloxGroup(groupId).catch(() => null) : null;
     const base = {
       owner_id: context.userId,
       name: data.name,
-      roblox_group_id: data.roblox_group_id,
+      roblox_group_id: groupId,
       discord_server_id: data.discord_server_id || null,
     };
     const extended = {
@@ -184,6 +189,7 @@ const workspacePatch = z
     alt_min_discord_days: z.number().int().min(0).max(3650),
     alt_min_roblox_days: z.number().int().min(0).max(3650),
     alt_require_verified: z.boolean(),
+    moderation_commands_enabled: z.boolean(),
     alt_action: z.enum(["kick", "quarantine"]),
     alt_quarantine_role_id: snowflake.nullable(),
     auto_flag_enabled: z.boolean(),

@@ -1593,4 +1593,12 @@ revoke execute on function public.mantra_notify_announcement() from public, anon
 revoke execute on function public.mantra_notify_notice() from public, anon, authenticated;
 revoke execute on function public.mantra_notify_staff_action() from public, anon, authenticated;
 
+
+-- ---------------------------------------------------------------------
+-- Bot moderation commands are opt-in per workspace (managers switch them on).
+-- Workspaces can be Roblox only, Discord only or both: the Roblox group is optional.
+-- ---------------------------------------------------------------------
+alter table public.workspaces add column if not exists moderation_commands_enabled boolean not null default false;
+alter table public.workspaces alter column roblox_group_id drop not null;
+
 commit;

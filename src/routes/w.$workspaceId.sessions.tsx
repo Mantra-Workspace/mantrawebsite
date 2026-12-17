@@ -15,6 +15,7 @@ import { Calendar, DatePicker, Select, TimeSelect, dateKey } from "@/components/
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { Session, SessionKind, WorkspaceSummary } from "@/lib/mantra/types";
 import { useDisplayName } from "@/components/mantra/user-menu";
+import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/sessions")({ component: SessionsPage });
 
@@ -209,7 +210,12 @@ function SessionCard({
           <button
             className="icon-btn bad"
             aria-label="Delete session"
-            onClick={() => confirm("Delete this session?") && remove.mutate(s.id)}
+            onClick={() =>
+              void confirmed("Delete this session?", {
+                confirmLabel: "Delete",
+                danger: true,
+              }).then((ok) => ok && remove.mutate(s.id))
+            }
           >
             <Trash2 size={15} />
           </button>

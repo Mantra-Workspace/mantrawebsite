@@ -19,6 +19,7 @@ import {
   type SiteConfig,
   type TeamMember,
 } from "@/lib/mantra/platform.functions";
+import { confirmed } from "./blocks";
 
 // Admin portal sections for running the site itself: switches, the team page and legal pages.
 
@@ -347,7 +348,13 @@ export function TeamTab() {
               <button
                 className="btn btn-ghost btn-sm"
                 aria-label="Remove"
-                onClick={() => confirm(`Remove ${p.name} from the team page?`) && delM.mutate(p.id)}
+                onClick={() =>
+                  void confirmed(`Remove ${p.name}?`, {
+                    body: "They come off the team page straight away.",
+                    confirmLabel: "Remove",
+                    danger: true,
+                  }).then((ok) => ok && delM.mutate(p.id))
+                }
               >
                 <Trash2 size={14} />
               </button>

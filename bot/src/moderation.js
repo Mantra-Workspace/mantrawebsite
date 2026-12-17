@@ -48,9 +48,12 @@ export async function notifyMember(user, ws, c) {
   const verb = { warn: 'warned', timeout: 'timed out', kick: 'kicked', ban: 'banned', alt_lock: 'stopped by the alt lock' }[c.kind];
   if (!verb) return;
   const container = card({
+    eyebrow: `Moderation · Case #${c.number}`,
     title: `You were ${verb} in ${ws.discord_guild_name ?? ws.name}`,
+    size: 'lg',
+    time: true,
     body: c.reason,
-    color: Color.dark,
+    color: c.kind === 'warn' ? Color.warn : Color.bad,
     thumbnail: ws.discord_guild_icon,
     details: [
       ...(c.duration_minutes ? [['Length', `${c.duration_minutes} minutes`]] : []),

@@ -57,6 +57,7 @@ function BotPage() {
       <Connection ws={ws} />
       <fieldset disabled={!admin} className="bare">
         <Verification ws={ws} />
+        <ModerationCommands ws={ws} />
         <AltLock ws={ws} />
         <Section
           title="Rank roles"
@@ -378,7 +379,7 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
                   .replaceAll("{display-name}", "Builder")
                   .replaceAll("{rank}", "Moderator")
                   .replaceAll("{discord-name}", "builder")
-                  .slice(0, 32) || "—"}
+                  .slice(0, 32) || "empty"}
               </strong>
               . Saving renames everyone in the server.
             </small>
@@ -587,6 +588,39 @@ function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
           <Plus size={14} /> Add bind
         </button>
       </form>
+    </Section>
+  );
+}
+
+function ModerationCommands({ ws }: { ws: WorkspaceSummary }) {
+  const update = useUpdateWorkspace(ws.id);
+  const queue = useSaveRecord("bot_jobs", ws.id);
+  return (
+    <Section
+      title="Moderation commands"
+      text="/warn, /timeout, /kick, /ban, /unban and /history. They're off until you switch them on, and they only appear in your server."
+      aside={
+        <Toggle
+          label="Moderation commands"
+          checked={!!ws.moderation_commands_enabled}
+          onChange={(v) =>
+            update.mutate(
+              { moderation_commands_enabled: v },
+              {
+                onSuccess: () =>
+                  ws.bot_connected_at &&
+                  queue.mutate({ values: { kind: "refresh_guild", payload: {} } }),
+              },
+            )
+          }
+        />
+      }
+    >
+      <p className="muted">
+        {ws.moderation_commands_enabled
+          ? "On. Discord can take a minute to show the commands after you change this."
+          : "Off. Use another bot for moderation, or switch this on to log cases in Mantra."}
+      </p>
     </Section>
   );
 }

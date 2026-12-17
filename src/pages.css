@@ -134,12 +134,12 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 176px;
-  padding: 12px 14px;
+  padding: 14px 20px 14px 14px;
   border: 1px solid var(--m-line);
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--m-panel);
   box-shadow: var(--mk-shadow);
+  white-space: nowrap;
 }
 .cable-company strong {
   display: block;
@@ -881,4 +881,506 @@ a.stat:hover,
 }
 .mk-nav__sheet a:nth-child(n + 5) {
   animation-delay: 160ms;
+}
+
+/* Nav: Portals menu next to Workspaces */
+.nav-portals {
+  position: relative;
+}
+.nav-portals-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m-muted);
+  font: 500 0.875rem var(--m-font);
+  cursor: pointer;
+  transition:
+    background 0.35s var(--mk-ease),
+    color 0.35s var(--mk-ease);
+}
+.nav-portals-btn:hover,
+.nav-portals-btn.is-active {
+  color: var(--m-text);
+  background: rgba(0, 0, 0, 0.05);
+}
+.nav-portals-chev {
+  transition: transform 0.4s var(--mk-ease);
+}
+.nav-portals-btn[aria-expanded="true"] .nav-portals-chev {
+  transform: rotate(180deg);
+}
+.nav-portals-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  gap: 2px;
+  width: 280px;
+  padding: 8px;
+  border-radius: 22px;
+  border: 1px solid var(--m-line);
+  background: #fff;
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.3);
+  transform-origin: top center;
+  animation: blk-pop 360ms var(--mk-ease) both;
+  z-index: 60;
+}
+.nav-portal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  color: var(--m-text) !important;
+  background: transparent !important;
+  transition: background 0.3s var(--mk-ease);
+}
+.nav-portal:hover {
+  background: #f1f1f1 !important;
+}
+.nav-portal strong {
+  display: block;
+  font-size: 14px;
+}
+.nav-portal small {
+  display: block;
+  color: var(--m-muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.nav-portal-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 12px;
+  background: #0a0a0a;
+  color: #fff;
+}
+@keyframes blk-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* =====================================================================
+   Blocks: Mantra's dialogs, checkboxes, save bar and sheets.
+   Big rounded light-grey sheets, heavy black buttons, one ease-out curve.
+   ===================================================================== */
+.blk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 20, 20, 0.42);
+  animation: blk-fade 260ms var(--mk-ease) both;
+}
+.blk-backdrop.is-leaving {
+  animation: blk-fade-out 220ms var(--mk-ease) both;
+}
+.blk-backdrop.is-leaving .blk-sheet {
+  animation: blk-sheet-out 220ms var(--mk-ease) both;
+}
+@keyframes blk-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes blk-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.blk-sheet {
+  width: min(100%, 420px);
+  padding: 30px;
+  border-radius: 30px;
+  background: #efefef;
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.45);
+  animation: blk-sheet-in 520ms var(--mk-ease) both;
+}
+@keyframes blk-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes blk-sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+.blk-sheet h2 {
+  font-size: 30px;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+.blk-sheet p {
+  margin-top: 10px;
+  color: rgba(0, 0, 0, 0.62);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.blk-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 26px;
+}
+.blk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 16px;
+  background: #000;
+  color: #fff;
+  font: 650 16px var(--m-font);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background 0.3s var(--mk-ease),
+    opacity 0.3s var(--mk-ease);
+}
+.blk-btn:hover:not(:disabled) {
+  background: #222;
+}
+.blk-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.blk-btn-soft {
+  background: #fff;
+  color: #000;
+}
+.blk-btn-soft:hover:not(:disabled) {
+  background: #f8f8f8;
+}
+.blk-btn-danger {
+  background: #d92d20;
+}
+.blk-btn-danger:hover:not(:disabled) {
+  background: #b42318;
+}
+.blk-btn-sm {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.blk-btn-block {
+  width: 100%;
+}
+
+/* Checkbox */
+.blk-check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.blk-check:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.blk-check-box {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 7px;
+  border: 2px solid rgba(0, 0, 0, 0.22);
+  background: #fff;
+  color: #fff;
+  transition:
+    background 0.3s var(--mk-ease),
+    border-color 0.3s var(--mk-ease);
+}
+.blk-check-box svg {
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 0.25s var(--mk-ease),
+    transform 0.4s var(--mk-ease);
+}
+.blk-check.is-on .blk-check-box {
+  background: #000;
+  border-color: #000;
+}
+.blk-check.is-on .blk-check-box svg {
+  opacity: 1;
+  transform: none;
+}
+.blk-check-text {
+  display: grid;
+  gap: 2px;
+  padding-top: 1px;
+  font-size: 14px;
+}
+.blk-check-text small {
+  color: var(--m-muted);
+  font-size: 12.5px;
+}
+
+/* Save bar */
+.blk-savebar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 10px 10px 22px;
+  border-radius: 22px;
+  background: #111;
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 500;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.55);
+  translate: -50% 0;
+  animation: blk-bar-in 520ms var(--mk-ease) both;
+}
+@keyframes blk-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.blk-savebar-actions {
+  display: flex;
+  gap: 8px;
+}
+.blk-savebar .blk-btn {
+  background: #fff;
+  color: #000;
+}
+.blk-savebar .blk-btn:hover:not(:disabled) {
+  background: #eaeaea;
+}
+.blk-savebar .blk-btn-soft {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+}
+.blk-savebar .blk-btn-soft:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+@media (max-width: 560px) {
+  .blk-savebar {
+    left: 12px;
+    right: 12px;
+    bottom: 84px;
+    translate: none;
+    justify-content: space-between;
+    gap: 10px;
+    padding-left: 16px;
+  }
+}
+
+/* Workspace type chooser */
+.kind-list {
+  display: grid;
+  gap: 10px;
+}
+.kind-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--m-line);
+  border-radius: 20px;
+  background: #f4f4f4;
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: ws-rise 520ms var(--m-ease) backwards;
+  transition:
+    background 0.3s var(--m-ease),
+    border-color 0.3s var(--m-ease);
+}
+.kind-option:hover {
+  background: #ececec;
+  border-color: rgba(0, 0, 0, 0.12);
+}
+.kind-icons {
+  display: flex;
+  gap: 4px;
+  flex: none;
+  padding: 10px;
+  border-radius: 14px;
+  background: #000;
+  color: #fff;
+}
+.kind-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+.kind-text strong {
+  font-size: 16px;
+}
+.kind-text small {
+  color: var(--m-muted);
+  font-size: 13px;
+}
+
+/* Sign-up terms sheet */
+.terms-sheet {
+  width: min(100%, 440px);
+  display: grid;
+  gap: 16px;
+  padding: 28px;
+}
+.terms-pill {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 6px 6px;
+  border-radius: 999px;
+  border: 2px solid #dcdcdc;
+  font-size: 14px;
+  font-weight: 600;
+}
+.terms-sheet h2 {
+  font-size: clamp(30px, 6vw, 40px);
+}
+.terms-scroll {
+  max-height: min(46vh, 360px);
+  overflow-y: auto;
+  padding-right: 8px;
+  -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent);
+  mask-image: linear-gradient(180deg, #000 80%, transparent);
+}
+.terms-scroll p {
+  margin: 0 0 14px;
+  color: #111;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.terms-scroll strong {
+  font-weight: 650;
+}
+.terms-scroll .terms-more {
+  padding-bottom: 36px;
+  color: rgba(0, 0, 0, 0.6);
+}
+.terms-scroll a {
+  color: #000;
+  text-decoration: underline;
+}
+.terms-agree {
+  height: 64px;
+  border-radius: 18px;
+  font-size: 18px;
+  transition:
+    background 0.4s var(--mk-ease),
+    transform 0.4s var(--mk-ease);
+}
+.terms-agree.is-done {
+  opacity: 1 !important;
+  animation: terms-done 520ms var(--mk-ease);
+}
+@keyframes terms-done {
+  40% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+.terms-error {
+  color: #d92d20 !important;
+  font-size: 13.5px;
+}
+
+/* Every app modal uses the blocky sheet look. */
+.modal-backdrop {
+  background: rgba(20, 20, 20, 0.42);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: blk-fade 260ms var(--m-ease) both;
+}
+.modal {
+  padding: 30px;
+  border: 0;
+  border-radius: 30px;
+  background: #efefef;
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.45);
+  animation: blk-sheet-in 520ms var(--m-ease) both;
+}
+.modal-head h2 {
+  font-size: 28px;
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.modal-head p {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.modal input,
+.modal textarea,
+.modal select {
+  background: #fff;
+  border-color: transparent;
+  border-radius: 14px;
+}
+.modal .icon-btn {
+  border-radius: 999px;
+  background: #fff;
+}
+.modal .form-actions .btn {
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 14px;
+  font-weight: 600;
+}
+.modal .group-option,
+.modal .group-preview {
+  background: #fff;
+  border-color: transparent;
+  border-radius: 18px;
+}
+.modal .kind-option {
+  background: #fff;
+  border-color: transparent;
+}
+.modal .kind-option:hover {
+  background: #fafafa;
 }

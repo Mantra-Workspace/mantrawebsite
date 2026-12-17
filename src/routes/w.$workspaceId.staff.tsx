@@ -20,6 +20,7 @@ import { activitySummary, robloxHeadshots, syncRoster } from "@/lib/mantra/api.f
 import { can, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { StaffMember } from "@/lib/mantra/types";
 import { formatPoints } from "@/lib/mantra/points";
+import { Checkbox } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/staff")({ component: StaffPage });
 
@@ -137,14 +138,7 @@ function StaffPage() {
             ]}
           />
         </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={showInactive}
-            onChange={(e) => setShowInactive(e.target.checked)}
-          />{" "}
-          Show inactive
-        </label>
+        <Checkbox checked={showInactive} onChange={setShowInactive} label="Show inactive" />
       </div>
 
       {staff.error ? (

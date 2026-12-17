@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Empty, ErrorNote, Field, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { MantraDocument, Session, StaffMember } from "@/lib/mantra/types";
+import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/documents")({ component: DocumentsPage });
 
@@ -188,12 +189,16 @@ function DocumentsPage() {
                     <button
                       className="icon-btn"
                       aria-label="Delete"
-                      onClick={() => {
-                        if (confirm("Delete this document?")) {
+                      onClick={() =>
+                        void confirmed(`Delete ${current.title}?`, {
+                          confirmLabel: "Delete",
+                          danger: true,
+                        }).then((ok) => {
+                          if (!ok) return;
                           remove.mutate(current.id);
                           setSelected(null);
-                        }
-                      }}
+                        })
+                      }
                     >
                       <Trash2 size={15} />
                     </button>

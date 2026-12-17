@@ -17,6 +17,7 @@ import {
 } from "@/lib/mantra/workspace.functions";
 import { listFeatureRequests, submitFeatureRequest } from "@/lib/mantra/site.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
+import { confirmed } from "./blocks";
 
 const planName = { free: "Free", pro: "Pro", ultra: "Ultra" } as const;
 
@@ -247,8 +248,11 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
                   className="icon-btn bad"
                   aria-label="Revoke key"
                   onClick={() =>
-                    confirm("Revoke this key? Anything using it will stop working.") &&
-                    kill.mutate(k.id)
+                    void confirmed("Revoke this key?", {
+                      body: "Anything using it will stop working straight away.",
+                      confirmLabel: "Revoke",
+                      danger: true,
+                    }).then((ok) => ok && kill.mutate(k.id))
                   }
                 >
                   <Trash2 size={15} />
@@ -333,7 +337,10 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
           <button
             className="btn btn-ghost btn-sm"
             onClick={() =>
-              confirm("Stop using your own bot and go back to the Mantra bot?") && run.mutate(null)
+              void confirmed("Go back to the Mantra bot?", {
+                body: "Your own bot stops running for this workspace.",
+                confirmLabel: "Switch back",
+              }).then((ok) => ok && run.mutate(null))
             }
           >
             Remove

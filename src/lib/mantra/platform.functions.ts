@@ -296,3 +296,19 @@ export const markNotifications = createServerFn({ method: "POST" })
     if (error) fail(error);
     return { ok: true };
   });
+
+// ------------------------------------------------------------------- sign-up terms
+/** Records that the signed-in person agreed to the short terms shown when they join. */
+export const acceptTerms = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const db = serviceClient();
+    const { data, error } = await db.auth.admin.getUserById(context.userId);
+    if (error || !data.user) throw new Error("Please sign in again.");
+    const at = new Date().toISOString();
+    const { error: upError } = await db.auth.admin.updateUserById(context.userId, {
+      user_metadata: { ...(data.user!.user_metadata ?? {}), terms_accepted_at: at },
+    });
+    if (upError) throw new Error("That didn't save. Try again.");
+    return { at };
+  });

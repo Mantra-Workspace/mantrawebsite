@@ -22,6 +22,7 @@ import {
   saveAnnouncement,
   type Announcement,
 } from "@/lib/mantra/workspace.functions";
+import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/announcements")({
   component: AnnouncementsPage,
@@ -110,8 +111,10 @@ function AnnouncementsPage() {
               manager={manager}
               onPin={() => update.mutate({ announcementId: a.id, pinned: !a.pinned })}
               onDelete={() =>
-                confirm("Delete this announcement?") &&
-                update.mutate({ announcementId: a.id, remove: true })
+                void confirmed("Delete this announcement?", {
+                  confirmLabel: "Delete",
+                  danger: true,
+                }).then((ok) => ok && update.mutate({ announcementId: a.id, remove: true }))
               }
               onAck={() => ack.mutate(a.id)}
               acking={ack.isPending && ack.variables === a.id}
