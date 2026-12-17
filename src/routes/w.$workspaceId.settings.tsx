@@ -36,7 +36,11 @@ function SettingsPage() {
   const admin = can(ws.my_role, "admin");
   return (
     <div className="page">
-      <PageHeader eyebrow="Settings" title="Workspace settings" />
+      <PageHeader
+        eyebrow="Settings"
+        title="Workspace settings"
+        text="Your workspace name and picture, Roblox group, quota, who has access, game tracking and API keys."
+      />
       {!admin && (
         <div className="note note-info">
           <strong>View only</strong>

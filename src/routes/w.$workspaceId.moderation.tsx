@@ -83,7 +83,7 @@ function ModerationPage() {
       <PageHeader
         eyebrow="Moderation"
         title="Cases"
-        text="Everything your moderators do, from Discord or from here, with a case number."
+        text="Warns, timeouts, kicks and bans from Discord or from here. Every case gets a number, so you can pull up anyone's history in seconds."
         actions={
           manager && (
             <button className="btn btn-light" onClick={() => setOpen(true)}>

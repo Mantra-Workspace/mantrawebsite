@@ -256,9 +256,12 @@ export const adminSaveSitePage = createServerFn({ method: "POST" })
   });
 
 // ------------------------------------------------------------------------------ inbox
+export type NotificationStyle = "info" | "update" | "warning" | "success";
 export interface Notification {
   id: string;
   kind: string;
+  style?: NotificationStyle;
+  sender?: string | null;
   title: string;
   body: string | null;
   link: string | null;
@@ -272,7 +275,7 @@ export const listNotifications = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("notifications")
-      .select("id, kind, title, body, link, workspace_id, read_at, created_at")
+      .select("*")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -414,5 +417,194 @@ export const reviewIcon = createServerFn({ method: "POST" })
       link: `/w/${w.id}/settings`,
       workspace_id: w.id,
     });
+    return { ok: true };
+  });
+
+// ------------------------------------------------------------- messages from Mantra
+type Audience = "everyone" | "owners" | "team";
+
+async function audienceIds(audience: Audience): Promise<string[]> {
+  const db = serviceClient();
+  if (audience === "team") {
+    const [a, s] = await Promise.all([
+      db.from("platform_admins").select("user_id"),
+      db.from("site_staff").select("user_id"),
+    ]);
+    return [
+      ...new Set(
+        [
+          ...((a.data ?? []) as { user_id: string }[]),
+          ...((s.data ?? []) as { user_id: string }[]),
+        ].map((r) => r.user_id),
+      ),
+    ];
+  }
+  if (audience === "owners") {
+    const { data } = await db.from("workspaces").select("owner_id").limit(10000);
+    return [...new Set(((data ?? []) as { owner_id: string }[]).map((r) => r.owner_id))];
+  }
+  const ids: string[] = [];
+  for (let page = 1; page <= 50; page++) {
+    const { data } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    const users = data?.users ?? [];
+    ids.push(...users.map((u) => u.id));
+    if (users.length < 1000) break;
+  }
+  return ids;
+}
+
+/** Admins send a message to everyone's inbox (and to their phones, if push is on). */
+export const adminBroadcast = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      title: z.string().trim().min(2).max(120),
+      body: z.string().trim().max(600).optional(),
+      link: z
+        .string()
+        .trim()
+        .max(300)
+        .regex(/^\/(?!\/)/, "Use a page on Mantra, like /pricing.")
+        .optional()
+        .or(z.literal("")),
+      style: z.enum(["info", "update", "warning", "success"]),
+      audience: z.enum(["everyone", "owners", "team"]),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
+    const ids = await audienceIds(data.audience);
+    const rows = ids.map((user_id) => ({
+      user_id,
+      kind: "broadcast",
+      style: data.style,
+      sender: "Mantra",
+      title: data.title,
+      body: data.body || null,
+      link: data.link || null,
+    }));
+    const db = serviceClient();
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await db.from("notifications").insert(rows.slice(i, i + 500));
+      if (error) fail(error, "The message could not be sent.");
+    }
+    return { sent: rows.length };
+  });
+
+// ------------------------------------------------------------------- push notifications
+/** The public half of the push key. The bot publishes it; browsers need it to subscribe. */
+export const getPushKey = createServerFn({ method: "GET" }).handler(async () => {
+  const { data } = await anonClient()
+    .from("site_settings")
+    .select("push_public_key")
+    .eq("id", 1)
+    .maybeSingle();
+  return (data as { push_public_key?: string | null } | null)?.push_public_key ?? null;
+});
+
+export const savePushSubscription = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      endpoint: z
+        .string()
+        .url()
+        .max(1000)
+        .regex(/^https:\/\//),
+      p256dh: z.string().min(20).max(200),
+      auth: z.string().min(10).max(100),
+      userAgent: z.string().max(300).optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { error } = await serviceClient()
+      .from("push_subscriptions")
+      .upsert(
+        {
+          endpoint: data.endpoint,
+          user_id: context.userId,
+          p256dh: data.p256dh,
+          auth: data.auth,
+          user_agent: data.userAgent ?? null,
+        },
+        { onConflict: "endpoint" },
+      );
+    if (error) fail(error, "Notifications could not be turned on.");
+    // A first notification so they can see it works.
+    await serviceClient().from("notifications").insert({
+      user_id: context.userId,
+      kind: "broadcast",
+      style: "success",
+      sender: "Mantra",
+      title: "Notifications are on",
+      body: "You'll get announcements, support replies and workspace news on this device.",
+      link: "/dashboard?tab=inbox",
+    });
+    return { ok: true };
+  });
+
+export const removePushSubscription = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ endpoint: z.string().max(1000) }))
+  .handler(async ({ context, data }) => {
+    await serviceClient()
+      .from("push_subscriptions")
+      .delete()
+      .eq("endpoint", data.endpoint)
+      .eq("user_id", context.userId);
+    return { ok: true };
+  });
+
+// ------------------------------------------------------------------- account settings
+export type NotificationPrefs = {
+  announcements: boolean;
+  workspace: boolean;
+  support: boolean;
+  mantra: boolean;
+};
+export const DEFAULT_PREFS: NotificationPrefs = {
+  announcements: true,
+  workspace: true,
+  support: true,
+  mantra: true,
+};
+
+export const getAccountSettings = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const m = (context.user.user_metadata ?? {}) as Record<string, unknown>;
+    const { count } = await serviceClient()
+      .from("push_subscriptions")
+      .select("endpoint", { count: "exact", head: true })
+      .eq("user_id", context.userId);
+    return {
+      prefs: {
+        ...DEFAULT_PREFS,
+        ...((m["notification_prefs"] as Partial<NotificationPrefs>) ?? {}),
+      },
+      termsAcceptedAt: (m["terms_accepted_at"] as string | undefined) ?? null,
+      pushDevices: count ?? 0,
+      email: context.user.email?.endsWith(".invalid") ? null : (context.user.email ?? null),
+    };
+  });
+
+export const saveNotificationPrefs = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      announcements: z.boolean(),
+      workspace: z.boolean(),
+      support: z.boolean(),
+      mantra: z.boolean(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const db = serviceClient();
+    const { data: u } = await db.auth.admin.getUserById(context.userId);
+    if (!u?.user) throw new Error("Please sign in again.");
+    const { error } = await db.auth.admin.updateUserById(context.userId, {
+      user_metadata: { ...(u.user.user_metadata ?? {}), notification_prefs: data },
+    });
+    if (error) throw new Error("Your settings could not be saved.");
     return { ok: true };
   });

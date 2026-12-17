@@ -18,6 +18,7 @@ import { Avatar, Empty, ErrorNote, Field, Modal, Spinner, Toggle, timeAgo } from
 import { Select } from "./controls";
 import { adminUsers, adminWorkspaces } from "@/lib/mantra/admin.functions";
 import {
+  adminBroadcast,
   listIconReviews,
   reviewIcon,
   adminDeleteTeamMember,
@@ -545,7 +546,11 @@ function AccountPicker({
           ))}
         </div>
       ) : (
-        <p className="muted">No accounts match. They need to sign in to Mantra once first.</p>
+        <p className="muted">
+          {query || !(q.data ?? []).length
+            ? "No accounts match. They need to sign in to Mantra once first."
+            : "Everyone who has signed in is already on the team page."}
+        </p>
       )}
     </div>
   );
@@ -736,6 +741,145 @@ export function PicturesTab() {
           )}
         </article>
       ))}
+    </div>
+  );
+}
+
+const STYLES: { value: "info" | "update" | "warning" | "success"; label: string; text: string }[] =
+  [
+    { value: "update", label: "Update", text: "Something new on Mantra" },
+    { value: "info", label: "Info", text: "Good to know" },
+    { value: "warning", label: "Heads up", text: "Downtime or a change to plan for" },
+    { value: "success", label: "Good news", text: "Something to celebrate" },
+  ];
+
+/** Send a message from the Mantra team to people's inboxes (and phones, if they turned push on). */
+export function MessagesTab() {
+  const send = useServerFn(adminBroadcast);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [link, setLink] = useState("");
+  const [style, setStyle] = useState<(typeof STYLES)[number]["value"]>("update");
+  const [audience, setAudience] = useState<"everyone" | "owners" | "team">("everyone");
+  const m = useMutation({
+    mutationFn: () =>
+      send({
+        data: { title, style, audience, ...(body ? { body } : {}), ...(link ? { link } : {}) },
+      }),
+    onSuccess: (r) => {
+      toast.success(
+        `Sent to ${r.sent.toLocaleString("en-US")} ${r.sent === 1 ? "person" : "people"}.`,
+      );
+      setTitle("");
+      setBody("");
+      setLink("");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const audienceLabel = {
+    everyone: "everyone",
+    owners: "every workspace owner",
+    team: "the Mantra team",
+  }[audience];
+  return (
+    <div className="portal-stack msg-compose">
+      <section className="card section-card">
+        <div className="card-head">
+          <div>
+            <h2>New message</h2>
+            <p>
+              Lands in their inbox, and on their phone or computer if they turned notifications on.
+              For a banner on the dashboard, use Announcements instead.
+            </p>
+          </div>
+        </div>
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void confirmed(`Send to ${audienceLabel}?`, {
+              body: "You can't take it back once it's sent.",
+              confirmLabel: "Send",
+            }).then((ok) => ok && m.mutate());
+          }}
+        >
+          <Field label="Style" block>
+            <div className="style-picker">
+              {STYLES.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  className={`style-option style-${s.value} ${style === s.value ? "is-on" : ""}`}
+                  onClick={() => setStyle(s.value)}
+                >
+                  <span className="style-dot" />
+                  <strong>{s.label}</strong>
+                  <small>{s.text}</small>
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Title">
+            <input
+              required
+              minLength={2}
+              maxLength={120}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="Message"
+            hint="Optional. Keep it short; a couple of lines reads best on a phone."
+          >
+            <textarea
+              rows={3}
+              maxLength={600}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </Field>
+          <div className="form-row">
+            <Field label="Opens" hint="A page on Mantra, like /pricing. Optional.">
+              <input
+                value={link}
+                maxLength={300}
+                placeholder="/dashboard"
+                onChange={(e) => setLink(e.target.value)}
+              />
+            </Field>
+            <Field label="Send to" block>
+              <Select
+                value={audience}
+                onChange={setAudience}
+                options={[
+                  { value: "everyone", label: "Everyone" },
+                  { value: "owners", label: "Workspace owners" },
+                  { value: "team", label: "The Mantra team" },
+                ]}
+              />
+            </Field>
+          </div>
+          <div className="msg-preview">
+            <span className="muted">Preview</span>
+            <div className={`inbox-row is-unread is-broadcast style-${style}`}>
+              <span className="list-grow">
+                <span className="broadcast-tag">
+                  <span className="style-dot" /> {STYLES.find((s) => s.value === style)?.label} ·
+                  Mantra
+                </span>
+                <strong>{title || "Your title"}</strong>
+                {body && <small>{body}</small>}
+              </span>
+            </div>
+          </div>
+          <div className="form-actions">
+            <button className="btn btn-light" disabled={m.isPending || title.trim().length < 2}>
+              {m.isPending ? "Sending…" : "Send message"}
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

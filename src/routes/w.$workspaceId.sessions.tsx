@@ -78,7 +78,7 @@ function SessionsPage() {
       <PageHeader
         eyebrow="Sessions"
         title="Trainings, shifts & events"
-        text="Plan sessions and let the bot post them in Discord."
+        text="Plan trainings, shifts and events. Post one to Discord and the bot announces it with the time in everyone's own timezone."
         actions={
           manager && (
             <button className="btn btn-light" onClick={() => setOpen(true)}>

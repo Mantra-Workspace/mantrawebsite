@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   Lightbulb,
   Scale,
+  Send,
   Server,
   Settings2,
   SlidersHorizontal,
@@ -28,6 +29,7 @@ import {
 import {
   LegalTab,
   MantraWorkspaceTab,
+  MessagesTab,
   PicturesTab,
   SiteTab,
   TeamTab,
@@ -92,6 +94,7 @@ type Tab =
   | "legal"
   | "mantra"
   | "pictures"
+  | "messages"
   | "support"
   | "moderation"
   | "accounts"
@@ -108,6 +111,7 @@ const tabLabel: Record<Tab, string> = {
   legal: "Legal pages",
   mantra: "Mantra workspace",
   pictures: "Pictures",
+  messages: "Messages",
   support: "Support",
   moderation: "Moderation",
   accounts: "Accounts",
@@ -125,6 +129,7 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   legal: "admin",
   mantra: "admin",
   pictures: "moderator",
+  messages: "admin",
   support: "staff",
   moderation: "moderator",
   accounts: "moderator",
@@ -142,6 +147,7 @@ const tabIcon: Record<Tab, typeof LayoutGrid> = {
   legal: Scale,
   mantra: Server,
   pictures: ImageIcon,
+  messages: Send,
   support: LifeBuoy,
   moderation: Flag,
   accounts: UserRound,
@@ -157,7 +163,17 @@ const groups: { title: string; tabs: Tab[] }[] = [
   { title: "Moderation portal", tabs: ["moderation", "pictures", "accounts", "workspaces"] },
   {
     title: "Admin portal",
-    tabs: ["site", "announcements", "team", "legal", "mantra", "plans", "requests", "configure"],
+    tabs: [
+      "site",
+      "messages",
+      "announcements",
+      "team",
+      "legal",
+      "mantra",
+      "plans",
+      "requests",
+      "configure",
+    ],
   },
 ];
 const roleTitle = {
@@ -252,6 +268,7 @@ function PortalPage() {
               {current === "legal" && <LegalTab />}
               {current === "mantra" && <MantraWorkspaceTab />}
               {current === "pictures" && <PicturesTab />}
+              {current === "messages" && <MessagesTab />}
             </div>
           </div>
         )}
@@ -966,17 +983,9 @@ function AnnouncementsTab() {
               value={tone}
               onChange={setTone}
               options={[
-                { value: "info", label: "Info", icon: <span className="banner-dot tone-info" /> },
-                {
-                  value: "warning",
-                  label: "Warning",
-                  icon: <span className="banner-dot tone-warning" />,
-                },
-                {
-                  value: "success",
-                  label: "Good news",
-                  icon: <span className="banner-dot tone-success" />,
-                },
+                { value: "info", label: "Info", hint: "Something good to know" },
+                { value: "warning", label: "Warning", hint: "Downtime or a change" },
+                { value: "success", label: "Good news", hint: "Something to celebrate" },
               ]}
             />
           </Field>

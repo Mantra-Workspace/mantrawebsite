@@ -33,7 +33,7 @@ export function useInbox(enabled = true) {
     queryKey: ["inbox"],
     queryFn: () => load(),
     enabled,
-    refetchInterval: 60000,
+    refetchInterval: 30000,
   });
 }
 
@@ -96,14 +96,29 @@ export function Inbox() {
   );
 }
 
+export const STYLE_LABEL = {
+  info: "Info",
+  update: "Update",
+  warning: "Heads up",
+  success: "Good news",
+};
+
 function InboxRow({ n, index, onOpen }: { n: Notification; index: number; onOpen: () => void }) {
   const Icon = ICONS[n.kind] ?? BellRing;
+  const broadcast = n.kind === "broadcast";
   const body = (
     <>
-      <span className={`inbox-icon inbox-${n.kind}`}>
-        <Icon size={15} />
-      </span>
+      {!broadcast && (
+        <span className={`inbox-icon inbox-${n.kind}`}>
+          <Icon size={15} />
+        </span>
+      )}
       <span className="list-grow">
+        {broadcast && (
+          <span className="broadcast-tag">
+            <span className="style-dot" /> {STYLE_LABEL[n.style ?? "info"]} · {n.sender ?? "Mantra"}
+          </span>
+        )}
         <strong>{n.title}</strong>
         {n.body && <small>{n.body}</small>}
       </span>
@@ -111,7 +126,7 @@ function InboxRow({ n, index, onOpen }: { n: Notification; index: number; onOpen
       {!n.read_at && <span className="inbox-dot" aria-label="Unread" />}
     </>
   );
-  const cls = `inbox-row ${n.read_at ? "" : "is-unread"}`;
+  const cls = `inbox-row ${n.read_at ? "" : "is-unread"} ${broadcast ? `is-broadcast style-${n.style ?? "info"}` : ""}`;
   const style = { animationDelay: `${Math.min(index, 12) * 35}ms` };
   return n.link ? (
     <Link to={n.link as "/"} className={cls} style={style} onClick={onOpen}>

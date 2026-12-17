@@ -38,28 +38,47 @@ export const Route = createFileRoute("/w/$workspaceId")({
   component: WorkspaceLayout,
 });
 
-type NavItem = { to: string; label: string; icon: typeof Home };
+type NavItem = { to: string; label: string; hint: string; icon: typeof Home };
+/** Grouped by what people come to do, each with a short hint so it's clear what's inside. */
 const nav: { section: string; items: NavItem[] }[] = [
   {
-    section: "Workspace",
+    section: "",
+    items: [{ to: "", label: "Overview", hint: "What's happening this week", icon: Home }],
+  },
+  {
+    section: "Your team",
     items: [
-      { to: "", label: "Overview", icon: Home },
-      { to: "announcements", label: "Announcements", icon: Megaphone },
-      { to: "staff", label: "Staff", icon: UsersRound },
-      { to: "activity", label: "Activity", icon: Activity },
-      { to: "sessions", label: "Sessions", icon: CalendarDays },
-      { to: "notices", label: "Notices", icon: Plane },
-      { to: "actions", label: "Promotions & infractions", icon: Gavel },
-      { to: "moderation", label: "Moderation", icon: ShieldAlert },
-      { to: "wall", label: "Wall", icon: MessagesSquare },
-      { to: "documents", label: "Documents", icon: FileText },
+      { to: "staff", label: "Staff", hint: "Everyone and their rank", icon: UsersRound },
+      { to: "activity", label: "Activity", hint: "Points and quota", icon: Activity },
+      { to: "sessions", label: "Sessions", hint: "Trainings and shifts", icon: CalendarDays },
+      { to: "notices", label: "Leave requests", hint: "Time off to approve", icon: Plane },
+      { to: "actions", label: "Promotions & warnings", hint: "Everyone's record", icon: Gavel },
     ],
   },
   {
-    section: "Configure",
+    section: "Talk",
     items: [
-      { to: "bot", label: "Bot", icon: Bot },
-      { to: "settings", label: "Settings", icon: Settings },
+      {
+        to: "announcements",
+        label: "Announcements",
+        hint: "Updates for all staff",
+        icon: Megaphone,
+      },
+      { to: "wall", label: "Wall", hint: "Casual posts", icon: MessagesSquare },
+      { to: "documents", label: "Documents", hint: "Handbooks and guides", icon: FileText },
+    ],
+  },
+  {
+    section: "Safety",
+    items: [
+      { to: "moderation", label: "Moderation", hint: "Warns, kicks and bans", icon: ShieldAlert },
+    ],
+  },
+  {
+    section: "Setup",
+    items: [
+      { to: "bot", label: "Discord bot", hint: "Server, roles and verify", icon: Bot },
+      { to: "settings", label: "Settings", hint: "Group, quota and team", icon: Settings },
     ],
   },
 ];
@@ -92,7 +111,7 @@ function WorkspaceLayout() {
           <nav className="side-nav">
             {nav.map((group) => (
               <div key={group.section}>
-                <span className="side-label">{group.section}</span>
+                {group.section && <span className="side-label">{group.section}</span>}
                 {group.items.map((item) => (
                   <Link
                     key={item.to}
@@ -104,8 +123,11 @@ function WorkspaceLayout() {
                     params={{ workspaceId }}
                     className={`side-item ${sub === item.to ? "is-active" : ""}`}
                   >
-                    <item.icon size={16} />
-                    <span>{item.label}</span>
+                    <item.icon size={17} />
+                    <span className="side-item-text">
+                      <span>{item.label}</span>
+                      <small>{item.hint}</small>
+                    </span>
                   </Link>
                 ))}
               </div>
@@ -114,7 +136,13 @@ function WorkspaceLayout() {
           {ws.data && (
             <div className="side-plan">
               <span className="chip chip-plan">{ws.data.plan ?? "free"}</span>
-              <p>Pro and Ultra are coming soon.</p>
+              <p>
+                {ws.data.plan === "free" ? (
+                  <Link to="/pricing">See what Pro adds</Link>
+                ) : (
+                  `You're on ${ws.data.plan}.`
+                )}
+              </p>
             </div>
           )}
         </aside>

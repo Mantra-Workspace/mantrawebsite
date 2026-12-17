@@ -43,9 +43,9 @@ function NoticesPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Notices"
-        title="Leave of absence"
-        text="Staff request time off here, and managers approve it."
+        eyebrow="Leave requests"
+        title="Time off"
+        text="Staff ask for time off here or with /loa in Discord. A manager approves or denies it, and the person finds the answer in their inbox."
         actions={
           <button className="btn btn-light" onClick={() => setOpen(true)}>
             <Plus size={16} /> Request notice

@@ -14,6 +14,7 @@ import { AuthProvider } from "@/components/mantra/auth-context";
 import { MaintenanceGate } from "@/components/mantra/maintenance";
 import { ConfirmHost } from "@/components/mantra/blocks";
 import { TermsGate } from "@/components/mantra/terms-sheet";
+import { NotificationPopups } from "@/components/mantra/notification-popups";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -161,6 +162,7 @@ function RootComponent() {
         </MaintenanceGate>
         <ConfirmHost />
         <TermsGate />
+        <NotificationPopups />
         <Toaster theme="light" position="bottom-right" />
       </AuthProvider>
     </QueryClientProvider>

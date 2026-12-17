@@ -26,7 +26,7 @@ function WallPage() {
       <PageHeader
         eyebrow="Wall"
         title="Team wall"
-        text="Updates and announcements for your staff."
+        text="A relaxed space for your staff to post updates, wins and questions. For official news, use Announcements."
       />
       <form
         className="card composer"

@@ -47,7 +47,7 @@ function BotPage() {
       <PageHeader
         eyebrow="Mantra bot"
         title="Discord bot"
-        text="Connect your server, verify members and keep roles in sync with group ranks."
+        text="Link your Discord server first. Then choose how members verify, which roles they get for their rank, how nicknames look and whether moderation commands are on."
       />
       {!admin && (
         <div className="note note-info">
