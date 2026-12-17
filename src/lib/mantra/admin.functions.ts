@@ -14,11 +14,14 @@ function fail(error: PgError): never {
   throw new Error("That did not work. Try again.");
 }
 
+export type SiteRole = "admin" | "moderator" | "staff" | null;
+
 export const getMe = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.rpc("mantra_is_platform_admin");
-    return { userId: context.userId, isAdmin: !error && data === true };
+    const { data, error } = await context.supabase.rpc("mantra_site_role");
+    const role = (error ? null : (data as SiteRole)) ?? null;
+    return { userId: context.userId, isAdmin: role === "admin", siteRole: role };
   });
 
 export type AdminOverview = {
@@ -30,15 +33,18 @@ export type AdminOverview = {
   admins: number;
   open_tickets: number;
   mod_cases_7d: number;
+  open_flags: number;
+  pending_requests: number;
 };
 export type AdminUser = {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
+  roblox_username: string | null;
   providers: string[];
   created_at: string;
   last_sign_in_at: string | null;
-  is_admin: boolean;
+  site_role: SiteRole;
 };
 export type AdminWorkspace = {
   id: string;
@@ -49,6 +55,8 @@ export type AdminWorkspace = {
   members: number;
   bot_connected_at: string | null;
   created_at: string;
+  suspended_at: string | null;
+  member_limit_override: number | null;
 };
 
 export const adminOverview = createServerFn({ method: "GET" })
@@ -115,6 +123,23 @@ export const adminDeleteWorkspace = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc("mantra_admin_delete_workspace", {
       p_workspace: data.workspaceId,
+    });
+    if (error) fail(error);
+    return { ok: true };
+  });
+
+export const adminSetSiteRole = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      userId: z.string().uuid(),
+      role: z.enum(["admin", "moderator", "staff", "none"]),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("mantra_admin_set_site_role", {
+      p_user: data.userId,
+      p_role: data.role,
     });
     if (error) fail(error);
     return { ok: true };

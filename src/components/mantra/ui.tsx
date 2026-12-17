@@ -79,17 +79,21 @@ export function Field({
   label,
   hint,
   children,
+  block = false,
 }: {
   label: string;
   hint?: ReactNode;
   children: ReactNode;
+  /** Use for custom controls (dropdowns, date pickers): renders a div instead of a label. */
+  block?: boolean;
 }) {
+  const Tag = block ? "div" : "label";
   return (
-    <label className="field">
+    <Tag className="field">
       <span className="field-label">{label}</span>
       {children}
       {hint && <span className="field-hint">{hint}</span>}
-    </label>
+    </Tag>
   );
 }
 

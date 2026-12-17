@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { Select } from "@/components/mantra/controls";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { ErrorNote, Field, PageHeader, Toggle, timeAgo } from "@/components/mantra/ui";
 import { lookupRobloxGroup } from "@/lib/mantra/api.functions";
@@ -171,6 +172,8 @@ function Connection({ ws }: { ws: WorkspaceSummary }) {
   );
 }
 
+const NONE = "__none__";
+
 function RoleSelect({
   ws,
   value,
@@ -192,18 +195,31 @@ function RoleSelect({
       />
     );
   return (
-    <select
-      aria-label={label}
-      value={value ?? ""}
-      onChange={(e) => onChange(e.target.value || null)}
-    >
-      <option value="">None</option>
-      {ws.discord_roles.map((r) => (
-        <option key={r.id} value={r.id}>
-          @{r.name}
-        </option>
-      ))}
-    </select>
+    <div className="setting-select">
+      <Select
+        label={label}
+        value={value ?? NONE}
+        onChange={(v) => onChange(v === NONE ? null : v)}
+        searchable
+        options={[
+          { value: NONE, label: "None" },
+          ...ws.discord_roles.map((r) => ({
+            value: r.id,
+            label: `@${r.name}`,
+            icon: (
+              <span
+                className="role-dot"
+                style={{
+                  background: r.color
+                    ? `#${r.color.toString(16).padStart(6, "0")}`
+                    : "var(--m-dim)",
+                }}
+              />
+            ),
+          })),
+        ]}
+      />
+    </div>
   );
 }
 
@@ -228,18 +244,18 @@ function ChannelSelect({
       />
     );
   return (
-    <select
-      aria-label={label}
-      value={value ?? ""}
-      onChange={(e) => onChange(e.target.value || null)}
-    >
-      <option value="">None</option>
-      {ws.discord_channels.map((c) => (
-        <option key={c.id} value={c.id}>
-          #{c.name}
-        </option>
-      ))}
-    </select>
+    <div className="setting-select">
+      <Select
+        label={label}
+        value={value ?? NONE}
+        onChange={(v) => onChange(v === NONE ? null : v)}
+        searchable
+        options={[
+          { value: NONE, label: "None" },
+          ...ws.discord_channels.map((c) => ({ value: c.id, label: `#${c.name}` })),
+        ]}
+      />
+    </div>
   );
 }
 
@@ -361,6 +377,18 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
             label="Session channel"
             value={ws.session_channel_id}
             onChange={(v) => set({ session_channel_id: v })}
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Announcements</strong>
+            <p>Where the bot posts announcements you choose to share in Discord.</p>
+          </div>
+          <ChannelSelect
+            ws={ws}
+            label="Announcement channel"
+            value={ws.announce_channel_id}
+            onChange={(v) => set({ announce_channel_id: v })}
           />
         </div>
         <div className="setting">

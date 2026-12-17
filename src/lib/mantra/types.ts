@@ -54,6 +54,11 @@ export interface Workspace {
   alt_require_verified: boolean;
   alt_action: "kick" | "quarantine";
   alt_quarantine_role_id: string | null;
+  auto_flag_enabled: boolean;
+  flag_words: string[];
+  announce_channel_id: string | null;
+  suspended_at: string | null;
+  suspended_reason: string | null;
   created_at: string;
   updated_at: string;
 }

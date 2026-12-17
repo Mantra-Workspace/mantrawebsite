@@ -1,10 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getWorkspacePlan } from "@/lib/mantra/workspace.functions";
 import { useEffect, useState } from "react";
 import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, ErrorNote, Field, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
-import type { MantraDocument } from "@/lib/mantra/types";
+import type { MantraDocument, Session, StaffMember } from "@/lib/mantra/types";
 
 export const Route = createFileRoute("/w/$workspaceId/documents")({ component: DocumentsPage });
 
@@ -12,6 +15,36 @@ function DocumentsPage() {
   const { workspaceId } = Route.useParams();
   const ws = useWorkspace(workspaceId).data;
   const docs = useRecords<MantraDocument>("documents", workspaceId);
+  // Pro: live documents fill {{placeholders}} with current workspace data when read.
+  const loadPlan = useServerFn(getWorkspacePlan);
+  const plan = useQuery({
+    queryKey: ["workspace-plan", workspaceId],
+    queryFn: () => loadPlan({ data: { id: workspaceId } }),
+  });
+  const live = !!plan.data?.limits?.auto_docs;
+  const staff = useRecords<StaffMember>("staff_members", workspaceId);
+  const sessions = useRecords<Session>("sessions", workspaceId);
+  const fillLive = (text: string) => {
+    const active = (staff.data ?? []).filter((m) => m.status !== "inactive");
+    const ranks = [...new Map(active.map((m) => [m.rank_name, m.rank_number])).entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([name]) => name);
+    const next = (sessions.data ?? [])
+      .filter((x) => Date.parse(x.starts_at) > Date.now() && x.status !== "cancelled")
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+    const values: Record<string, string> = {
+      staff_count: String(active.length),
+      ranks: ranks.join(", ") || "No ranks synced yet",
+      next_session: next
+        ? `${next.title}, ${new Date(next.starts_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
+        : "Nothing scheduled",
+      quota_hours: String(Math.round(((ws?.activity_quota_minutes ?? 0) / 60) * 10) / 10),
+      group_name: ws?.roblox_group_name ?? "your group",
+      workspace_name: ws?.name ?? "",
+      today: new Date().toLocaleDateString([], { dateStyle: "long" }),
+    };
+    return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k: string) => values[k] ?? m);
+  };
   const save = useSaveRecord("documents", workspaceId);
   const remove = useDeleteRecord("documents", workspaceId);
   const [selected, setSelected] = useState<string | null>(null);
@@ -93,7 +126,11 @@ function DocumentsPage() {
           </div>
           <Field
             label="Content"
-            hint="Plain text. Blank lines start new paragraphs; lines starting with # become headings."
+            hint={
+              live
+                ? "Plain text. Lines starting with # are headings. Live values: {{staff_count}}, {{ranks}}, {{next_session}}, {{quota_hours}}, {{group_name}}, {{workspace_name}}, {{today}}."
+                : "Plain text. Blank lines start new paragraphs; lines starting with # become headings. Pro adds live values like {{staff_count}}."
+            }
           >
             <textarea
               className="doc-editor"
@@ -164,7 +201,7 @@ function DocumentsPage() {
                 )}
               </div>
               <div className="doc-body">
-                {current.content
+                {(live ? fillLive(current.content) : current.content)
                   .split(/\n{2,}/)
                   .map((block, i) =>
                     block.startsWith("#") ? (

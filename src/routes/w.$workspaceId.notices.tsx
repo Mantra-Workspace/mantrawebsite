@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { DatePicker } from "@/components/mantra/controls";
 import { useState } from "react";
 import { Check, Plane, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +29,9 @@ function NoticesPage() {
   const remove = useDeleteRecord("notices", workspaceId);
   const { name } = useDisplayName();
   const [open, setOpen] = useState(false);
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const [from, setFrom] = useState(todayKey);
+  const [until, setUntil] = useState(todayKey);
   const [filter, setFilter] = useState<"all" | Notice["status"]>("all");
   const manager = can(ws?.my_role, "manager");
   const today = new Date().toISOString().slice(0, 10);
@@ -162,11 +166,16 @@ function NoticesPage() {
             <input name="member_name" defaultValue={name} required minLength={2} maxLength={40} />
           </Field>
           <div className="form-row">
-            <Field label="From">
-              <input name="starts_on" type="date" defaultValue={today} required />
+            <Field label="From" block>
+              <DatePicker name="starts_on" value={from} onChange={setFrom} min={today} />
             </Field>
-            <Field label="Until">
-              <input name="ends_on" type="date" defaultValue={today} required />
+            <Field label="Until" block>
+              <DatePicker
+                name="ends_on"
+                value={until < from ? from : until}
+                onChange={setUntil}
+                min={from}
+              />
             </Field>
           </div>
           <Field label="Reason">

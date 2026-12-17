@@ -127,10 +127,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+// Silences console output and uncaught-error messages on the live site (not on localhost).
+const QUIET_CONSOLE = `(function(){var h=location.hostname;if(h==="localhost"||h==="127.0.0.1"||h.endsWith(".local"))return;var n=function(){};["log","info","warn","error","debug","trace","table","dir","dirxml","group","groupCollapsed","groupEnd","time","timeEnd","timeLog","count","countReset","assert","profile","profileEnd"].forEach(function(k){try{console[k]=n}catch(e){}});window.addEventListener("error",function(e){e.preventDefault()});window.addEventListener("unhandledrejection",function(e){e.preventDefault()});})();`;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
+        {/* Production: keep the browser console quiet. Runs before anything else loads. */}
+        <script dangerouslySetInnerHTML={{ __html: QUIET_CONSOLE }} />
         <HeadContent />
       </head>
       <body>

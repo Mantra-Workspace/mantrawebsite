@@ -127,3 +127,17 @@ export async function fetchUserGroups(userId: string): Promise<UserGroup[]> {
   }
   return groups;
 }
+
+/** Looks up a Roblox user by username. Returns null if there's no such user. */
+export async function fetchUserByName(username: string) {
+  const res = await fetch("https://users.roblox.com/v1/usernames/users", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ usernames: [username], excludeBannedUsers: true }),
+  });
+  if (res.status === 429)
+    throw new Error("Roblox is busy right now. Give it a minute and try again.");
+  if (!res.ok) throw new Error(`Roblox returned ${res.status}.`);
+  const body = (await res.json()) as { data: { id: number; name: string; displayName: string }[] };
+  return body.data[0] ?? null;
+}

@@ -4,6 +4,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  ApiSection,
+  CustomBotSection,
+  FeatureRequestsSection,
+  InviteCodeEditor,
+  PlanSection,
+} from "@/components/mantra/workspace-plan";
 import { Avatar, ErrorNote, Field, PageHeader } from "@/components/mantra/ui";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import {
@@ -35,7 +42,10 @@ function SettingsPage() {
         <General ws={ws} />
         <Team ws={ws} />
         <GameTracking ws={ws} />
-        <PlanCard ws={ws} />
+        <PlanSection ws={ws} />
+        <ApiSection ws={ws} />
+        <CustomBotSection ws={ws} />
+        <FeatureRequestsSection ws={ws} />
         {ws.my_role === "owner" && <Danger ws={ws} />}
       </fieldset>
     </div>
@@ -184,6 +194,7 @@ function Team({ ws }: { ws: WorkspaceSummary }) {
           <RefreshCw size={13} /> New code
         </button>
       </div>
+      <InviteCodeEditor ws={ws} />
       {members.error ? (
         <ErrorNote error={members.error} />
       ) : (
@@ -308,30 +319,6 @@ function GameTracking({ ws }: { ws: WorkspaceSummary }) {
       <div className="code-block">
         <pre>{config}</pre>
         <CopyField value={config} label="config" />
-      </div>
-    </section>
-  );
-}
-
-function PlanCard({ ws }: { ws: WorkspaceSummary }) {
-  return (
-    <section className="card section-card plan-card">
-      <div className="card-head">
-        <div>
-          <h2>Plan</h2>
-          <p>
-            You're on <strong className="cap">{ws.plan ?? "free"}</strong>.
-          </p>
-        </div>
-        <span className="chip chip-plan">{ws.plan ?? "free"}</span>
-      </div>
-      <div className="plan-row">
-        {["Pro", "Ultra"].map((p) => (
-          <div key={p} className="plan-tile">
-            <strong>{p}</strong>
-            <span className="muted">Coming soon</span>
-          </div>
-        ))}
       </div>
     </section>
   );

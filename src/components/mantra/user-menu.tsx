@@ -43,7 +43,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
   const setup = useQuery({
     queryKey: ["setup-status"],
     queryFn: () => loadSetup(),
-    enabled: !!user && me.data?.isAdmin === false,
+    enabled: !!user && !!me.data && !me.data.siteRole,
     staleTime: 60000,
   });
   const setupOpen = !!setup.data && (setup.data.open || !setup.data.databaseReady);
@@ -97,8 +97,16 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
           <div className="am-list">
             {item("/dashboard", "Dashboard", LayoutGrid)}
             {item("/verify", "Verification", BadgeCheck)}
-            {me.data?.isAdmin
-              ? item("/admin", "Admin portal", ShieldCheck)
+            {me.data?.siteRole
+              ? item(
+                  "/admin",
+                  me.data.siteRole === "admin"
+                    ? "Admin portal"
+                    : me.data.siteRole === "moderator"
+                      ? "Moderation portal"
+                      : "Staff portal",
+                  ShieldCheck,
+                )
               : setupOpen && item("/setup", "Set up admin portal", ShieldCheck)}
             {item("/support", "Support Central", LifeBuoy)}
             {item("/help", "Docs", BookOpen)}

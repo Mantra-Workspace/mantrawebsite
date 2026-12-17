@@ -10,6 +10,7 @@ import { CreateWorkspaceModal, JoinWorkspaceModal } from "@/components/mantra/cr
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { ErrorNote } from "@/components/mantra/ui";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
+import { getSiteAnnouncements } from "@/lib/mantra/site.functions";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -32,6 +33,12 @@ function Dashboard() {
   const { name } = useDisplayName();
   const [create, setCreate] = useState(false);
   const [join, setJoin] = useState(false);
+  const loadNotices = useServerFn(getSiteAnnouncements);
+  const notices = useQuery({
+    queryKey: ["site-announcements", "public"],
+    queryFn: () => loadNotices(),
+    staleTime: 60000,
+  });
   const list = useQuery({
     queryKey: ["workspaces", user?.id],
     queryFn: () => load(),
@@ -66,6 +73,18 @@ function Dashboard() {
             </button>
           </div>
         </div>
+
+        {(notices.data ?? []).map((n) => (
+          <div key={n.id} className={`banner banner-${n.tone}`}>
+            <span className={`banner-dot tone-${n.tone}`} />
+
+            <div className="list-grow">
+              <strong>{n.title}</strong>
+
+              {n.body && <small>{n.body}</small>}
+            </div>
+          </div>
+        ))}
 
         {list.error && (
           <div className="dash-error">

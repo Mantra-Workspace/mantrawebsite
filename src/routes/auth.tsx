@@ -24,12 +24,12 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Log In | Mantra" },
+      { title: "Log in | Mantra" },
       {
         name: "description",
         content: "Log in or create your Mantra account to open your Roblox studio workspace.",
       },
-      { property: "og:title", content: "Log In | Mantra" },
+      { property: "og:title", content: "Log in | Mantra" },
       { property: "og:description", content: "Log in or create your Mantra account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -43,14 +43,14 @@ type Busy = Provider | Mode | null;
 
 const COPY: Record<Mode, { title: string; sub: string; doc: string }> = {
   login: {
-    title: "Welcome Back.",
+    title: "Welcome back",
     sub: "Log in to open your studio workspace.",
-    doc: "Log In | Mantra",
+    doc: "Log in | Mantra",
   },
   signup: {
-    title: "Create Your Account.",
+    title: "Create your account",
     sub: "Set up your studio workspace in a minute.",
-    doc: "Sign Up | Mantra",
+    doc: "Sign up | Mantra",
   },
 };
 
@@ -61,8 +61,7 @@ const REDIRECT_TIMEOUT_MS = 9000;
 
 function reduceMotion() {
   return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
 
@@ -365,7 +364,7 @@ function Auth() {
               onClick={() => switchMode("login")}
             >
               <LogIn size={15} strokeWidth={2} aria-hidden="true" />
-              Log In
+              Log in
             </button>
             <button
               type="button"
@@ -376,7 +375,7 @@ function Auth() {
               onClick={() => switchMode("signup")}
             >
               <UserPlus size={15} strokeWidth={2} aria-hidden="true" />
-              Sign Up
+              Sign up
             </button>
           </div>
 
@@ -508,7 +507,7 @@ function Auth() {
                   ) : (
                     <>
                       <UserPlus size={16} aria-hidden="true" />
-                      Create Account
+                      Create account
                     </>
                   )}
                 </button>
@@ -572,7 +571,7 @@ function Auth() {
                   ) : (
                     <>
                       <LogIn size={16} aria-hidden="true" />
-                      Log In
+                      Log in
                     </>
                   )}
                 </button>
@@ -594,7 +593,7 @@ function Auth() {
             <Lock size={12} />
             <span>
               We never see your password. By logging in you agree to the{" "}
-              <Link to="/help" hash="terms" onMouseDown={keepFocus}>
+              <Link to="/terms" onMouseDown={keepFocus}>
                 terms
               </Link>
               .
