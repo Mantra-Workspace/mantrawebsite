@@ -5460,3 +5460,68 @@ tr.is-suspended {
   background: var(--m-green);
   color: #ffffff;
 }
+
+/* Link Discord + Roblox into one account */
+.link-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--m-line);
+  background: #fff;
+}
+.link-card .list-grow small {
+  display: block;
+  margin-top: 2px;
+  color: var(--m-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.link-card-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  color: #fff;
+  background: #0a0a0a;
+}
+.link-discord .link-card-icon {
+  background: #5865f2;
+}
+.link-card .btn {
+  flex: none;
+  gap: 6px;
+}
+.link-modal-accounts {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 18px;
+}
+.link-modal-accounts span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--m-line);
+  color: var(--m-muted);
+  font-size: 14px;
+}
+.link-modal-accounts span.is-on {
+  border-style: solid;
+  color: var(--m-text);
+  background: rgba(0, 0, 0, 0.02);
+}
+@media (max-width: 640px) {
+  .link-card {
+    flex-wrap: wrap;
+  }
+  .link-card .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
