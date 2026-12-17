@@ -4,13 +4,13 @@
   "private": true,
   "description": "The Mantra Discord bot: verification, role binds, server builder and session announcements.",
   "type": "module",
-  "main": "src/index.js",
+  "main": "src/bot.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "start": "node --env-file=.env src/index.js",
-    "dev": "node --watch --env-file=.env src/index.js"
+    "start": "node --env-file=.env src/bot.js",
+    "dev": "node --watch --env-file=.env src/bot.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
