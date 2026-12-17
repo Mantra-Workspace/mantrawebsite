@@ -172,7 +172,7 @@
 }
 
 .hf-core.is-merging strong {
-  animation: hf-label-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 3400ms both;
+  animation: hf-label-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 4020ms both;
 }
 
 @keyframes hf-label-in {
