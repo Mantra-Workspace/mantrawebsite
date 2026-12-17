@@ -78,7 +78,7 @@ function ActivityPage() {
             <Link
               to="/w/$workspaceId/settings"
               params={{ workspaceId }}
-              {...(showGame ? { hash: "game" } : {})}
+              {...(showGame ? { search: { tab: "connections" as const } } : {})}
               className="btn btn-light btn-sm"
             >
               {showGame ? "Set up tracking" : "Quota settings"}

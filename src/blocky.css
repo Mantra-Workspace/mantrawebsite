@@ -1224,3 +1224,83 @@ textarea.blk-input {
   font-size: 14px;
   font-weight: 550;
 }
+
+/* Tabs on the Discord bot and Settings pages */
+.bot-tabs {
+  justify-self: start;
+  margin-top: 4px;
+}
+.tab-explainer {
+  margin-top: -4px;
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 14px;
+}
+
+/* Setup guide on the Discord bot page */
+.setup-guide .progress {
+  width: 160px;
+}
+.guide-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-steps button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.3s var(--blk-ease);
+}
+.guide-steps button:hover {
+  background: #fafafa;
+}
+.guide-steps .list-grow {
+  display: grid;
+  gap: 2px;
+}
+.guide-steps small {
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 13px;
+}
+.guide-steps em {
+  font-style: normal;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.45);
+}
+.guide-num {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 10px;
+  background: #000;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.guide-steps li.is-done .guide-num {
+  background: #22c55e;
+}
+.guide-steps li.is-done strong {
+  color: rgba(0, 0, 0, 0.5);
+}
+.guide-go {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #000;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+}

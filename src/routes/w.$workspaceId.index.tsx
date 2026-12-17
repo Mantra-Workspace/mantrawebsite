@@ -50,6 +50,7 @@ function Overview() {
       done: !!ws?.game_key_hash || ws?.quota_mode === "discord",
       label: "Add activity tracking to your game",
       to: "settings",
+      search: { tab: "connections" },
     },
   ];
   const progress = checklist.filter((c) => c.done).length;
@@ -86,7 +87,10 @@ function Overview() {
       <PageHeader
         eyebrow={ws?.roblox_group_name ?? "Overview"}
         title={ws?.name ?? "Overview"}
-        text={ws?.description ?? "Everything happening in your workspace this week, and what to set up next."}
+        text={
+          ws?.description ??
+          "Everything happening in your workspace this week, and what to set up next."
+        }
       />
 
       <div className="stat-grid">
@@ -125,6 +129,7 @@ function Overview() {
                 key={c.label}
                 to={`/w/$workspaceId/${c.to}` as "/w/$workspaceId"}
                 params={{ workspaceId }}
+                {...("search" in c ? { search: c.search as never } : {})}
                 className={`check-item ${c.done ? "is-done" : ""}`}
               >
                 {c.done ? <Check size={15} /> : <Circle size={15} />}

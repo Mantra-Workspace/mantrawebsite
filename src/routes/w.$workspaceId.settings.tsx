@@ -28,11 +28,35 @@ import { SaveBar } from "@/components/mantra/blocks";
 import { WorkspacePicture } from "@/components/mantra/workspace-picture";
 import { TrelloSection } from "@/components/mantra/trello-section";
 
-export const Route = createFileRoute("/w/$workspaceId/settings")({ component: SettingsPage });
+type SettingsTab = "general" | "people" | "connections" | "plan";
+const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
+  { id: "general", label: "General", text: "Name, picture, Roblox group and activity quota." },
+  { id: "people", label: "People", text: "Who can open this workspace and what they can change." },
+  {
+    id: "connections",
+    label: "Connections",
+    text: "Your Roblox game, Trello and the API for your own tools.",
+  },
+  {
+    id: "plan",
+    label: "Plan",
+    text: "Your plan, what it includes, and the extras on Pro and Ultra.",
+  },
+];
+
+export const Route = createFileRoute("/w/$workspaceId/settings")({
+  validateSearch: (search: Record<string, unknown>): { tab?: SettingsTab } =>
+    ["people", "connections", "plan"].includes(String(search["tab"]))
+      ? { tab: search["tab"] as SettingsTab }
+      : {},
+  component: SettingsPage,
+});
 
 function SettingsPage() {
   const { workspaceId } = Route.useParams();
   const ws = useWorkspace(workspaceId).data;
+  const tab: SettingsTab = Route.useSearch().tab ?? "general";
+  const navigate = Route.useNavigate();
   if (!ws) return null;
   const admin = can(ws.my_role, "admin");
   return (
@@ -42,6 +66,22 @@ function SettingsPage() {
         title="Workspace settings"
         text="Your workspace name and picture, Roblox group, quota, who has access, game tracking and API keys."
       />
+      <div className="segmented bot-tabs" role="tablist">
+        {SETTINGS_TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? "is-active" : ""}
+            onClick={() =>
+              void navigate({ search: t.id === "general" ? {} : { tab: t.id }, replace: true })
+            }
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <p className="tab-explainer">{SETTINGS_TABS.find((t) => t.id === tab)?.text}</p>
       {!admin && (
         <div className="note note-info">
           <strong>View only</strong>
@@ -49,16 +89,28 @@ function SettingsPage() {
         </div>
       )}
       <fieldset disabled={!admin} className="bare">
-        <WorkspacePicture ws={ws} />
-        <General ws={ws} />
-        <Team ws={ws} />
-        <GameTracking ws={ws} />
-        <PlanSection ws={ws} />
-        <TrelloSection ws={ws} />
-        <ApiSection ws={ws} />
-        <CustomBotSection ws={ws} />
-        <FeatureRequestsSection ws={ws} />
-        {ws.my_role === "owner" && <Danger ws={ws} />}
+        {tab === "general" && (
+          <>
+            <WorkspacePicture ws={ws} />
+            <General ws={ws} />
+            {ws.my_role === "owner" && <Danger ws={ws} />}
+          </>
+        )}
+        {tab === "people" && <Team ws={ws} />}
+        {tab === "connections" && (
+          <>
+            <GameTracking ws={ws} />
+            <TrelloSection ws={ws} />
+            <ApiSection ws={ws} />
+          </>
+        )}
+        {tab === "plan" && (
+          <>
+            <PlanSection ws={ws} />
+            <CustomBotSection ws={ws} />
+            <FeatureRequestsSection ws={ws} />
+          </>
+        )}
       </fieldset>
     </div>
   );
