@@ -1,23 +1,22 @@
-import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
-});
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+import { createFileRoute, Link, useHydrated } from '@tanstack/react-router';
+import { ArrowUpRight, Plus, UsersRound, Layers3, CalendarDays, TrendingUp, ArrowRight, Bot, Check, ChevronRight, Clock3, Activity, Sparkles, Zap } from 'lucide-react';
+import { Shell } from '@/components/mantra/shell';
+import { WorkspaceCards } from '@/components/mantra/workspace-cards';
+import { useMantraAuth } from '@/components/mantra/auth-context';
+import { CreateWorkspaceDialog } from '@/components/mantra/create-workspace';
+import { useState } from 'react';
+export const Route = createFileRoute('/')({ head: () => ({ meta: [{ title: 'Overview | Mantra' }, { name: 'description', content: 'Your Roblox communities, staff, sessions, and Discord tools in one connected workspace.' }, { property: 'og:title', content: 'Mantra — Your community, connected' }, { property: 'og:description', content: 'A calmer way to manage your Roblox community.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Overview });
+const stats = [ { name: 'Your workspaces', value: '2', note: 'Connected & running', icon: Layers3, change: '+1 this month', spark: '2,25 13,25 13,20 26,20 26,13 38,13 38,17 51,17 51,8 65,8 65,2 80,2' }, { name: 'Community members', value: '2,090', note: 'Across your workspaces', icon: UsersRound, change: '+12.8%', spark: '2,27 12,25 22,28 32,18 42,19 53,10 63,14 73,5 84,2' }, { name: 'Active staff', value: '128', note: 'Building something great', icon: Activity, change: '+8.4%', spark: '2,27 12,27 23,17 34,21 45,12 56,17 67,7 78,4 86,7' }, { name: 'Upcoming sessions', value: '4', note: 'In the next 7 days', icon: CalendarDays, change: 'View schedule', spark: '' } ];
+function Overview() {
+ const [create, setCreate] = useState(false); const { user } = useMantraAuth(); const hydrated = useHydrated();
+ return <Shell><section className="page-heading"><div><div className="eyebrow">YOUR COMMUNITY, CONNECTED</div><h1>Good things start here<span className="greeting-dot">.</span> <span className="wave">✦</span></h1><p>A little less managing. A lot more community.</p></div><button className="button-primary" disabled={!hydrated} onClick={() => setCreate(true)}><Plus size={17}/> Create workspace</button></section>
+ {!user && <div className="demo-notice"><span className="demo-label">PREVIEW</span>You're exploring a sample workspace. <Link to="/auth">Sign in to make it yours <ArrowRight size={13}/></Link></div>}
+ <section className="welcome-banner"><div className="banner-content"><span className="banner-kicker"><span className="banner-dot"/> A better way to build together</span><h2>Big communities.<br/>One connected workspace.</h2><p>Your Roblox group. Your Discord server. Your people.<br/>Bring it all together with Mantra.</p><Link to="/bot" className="button-dark">Meet your new sidekick <ArrowUpRight size={16}/></Link></div><div className="banner-art" aria-hidden="true"><div className="art-ring ring-a"/><div className="art-ring ring-b"/><div className="art-ring ring-c"/><div className="art-card art-roblox"><span className="art-icon">◈</span><span>Roblox group<small>Connected to your people</small></span><span className="mini-check"><Check size={14}/></span></div><div className="art-center"><span className="abstract-mark">m</span><span className="art-center-star">✦</span></div><div className="art-card art-discord"><span className="art-icon"><Bot size={22}/></span><span>Discord server<small>Powered by Mantra</small></span><span className="mini-check"><Check size={14}/></span></div><span className="art-spark spark-a">✧</span><span className="art-spark spark-b">✦</span><span className="art-point point-a"/><span className="art-point point-b"/></div></section>
+ <section className="stats-grid" aria-label="Sample community statistics">{stats.map(s => <div className="stat-card" key={s.name}><div className="stat-label"><span>{s.name}</span><s.icon size={17}/></div><div className="stat-number-row"><strong>{user ? '—' : s.value}</strong>{s.spark && !user && <svg viewBox="0 0 90 34" width="83" height="34" aria-hidden="true"><polyline points={s.spark} fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>}</div><div className="stat-foot"><span>{user ? 'Connect your first workspace' : s.note}</span>{s.spark ? <span className="stat-change"><TrendingUp size={12}/>{user ? 'Not synced' : s.change}</span> : <Link to="/sessions">{s.change}<ArrowUpRight size={12}/></Link>}</div></div>)}</section>
+ <section className="workspaces-section"><div className="section-heading"><div><h2>Your workspaces <span className="section-count">2</span></h2><p>A home for every community you build.</p></div><Link to="/workspaces" className="quiet-link">View all workspaces <ArrowRight size={15}/></Link></div><WorkspaceCards compact onCreate={() => setCreate(true)}/></section>
+ <section className="overview-bottom"><div className="activity-panel panel"><div className="section-heading"><h2>Recent activity</h2><span className="subtle-pill">Sample activity</span></div><div className="activity-item"><span className="activity-icon activity-green"><UsersRound size={17}/></span><div><p><strong>12 new members</strong> found their community</p><span>Freshway Shopping <i/> Member verification</span></div><small>24m ago</small></div><div className="activity-item"><span className="activity-icon activity-purple"><CalendarDays size={17}/></span><div><p><strong>Evening training</strong> is on the calendar</p><span>Bloom Café <i/> Created by Alex</span></div><small>1h ago</small></div><div className="activity-item"><span className="activity-icon activity-pink"><Sparkles size={17}/></span><div><p><strong>Freshway Shopping</strong> joined your workspaces</p><span>Workspace created <i/> Ready to grow</span></div><small>3h ago</small></div><Link to="/workspaces" className="panel-bottom-link">Explore your workspaces <ArrowRight size={14}/></Link></div>
+ <div className="sessions-panel panel"><div className="section-heading"><h2>Coming up next</h2><Link to="/sessions" aria-label="View session calendar"><ArrowUpRight size={17}/></Link></div><div className="next-session"><div className="date-tile"><span>DEC</span><strong>18</strong></div><div><span className="subtle-pill">Training</span><h3>Evening training</h3><p>Bloom Café <span>·</span> Training center</p></div></div><div className="session-detail"><span><Clock3 size={14}/>18:00 – 19:00 UTC</span><span><UsersRound size={14}/>24 attending</span></div><Link to="/sessions" className="session-button">View session <ChevronRight size={15}/></Link></div></section>
+ <section className="bot-strip"><div className="bot-strip-icon"><Bot size={25}/></div><div><h3>Goodbye busywork. Hello, Mantra bot.</h3><p>Verification, role syncing, and a server that feels like you. All in one bot.</p></div><Link to="/bot">Discover the bot <ArrowUpRight size={15}/></Link></section>
+ <CreateWorkspaceDialog open={create} onClose={() => setCreate(false)}/>
+ </Shell>;
 }

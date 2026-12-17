@@ -1,0 +1,15 @@
+import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { X, Layers3, ArrowRight, ShieldCheck } from 'lucide-react';
+import { useMantraAuth } from './auth-context';
+import { createWorkspace } from '@/lib/workspaces.functions';
+import { workspaceSchema } from '@/lib/workspace-schema';
+import { toast } from 'sonner';
+export function CreateWorkspaceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+ const { user } = useMantraAuth(); const [error, setError] = useState(''); const client = useQueryClient();
+ const save = useServerFn(createWorkspace); const mutation = useMutation({ mutationFn: save, onSuccess: () => { client.invalidateQueries({ queryKey: ['workspaces'] }); toast.success('Your workspace is ready. Connect your bot next.'); onClose(); }, onError: e => setError(e.message) });
+ if (!open) return null;
+ return <div className="modal-overlay"><div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="create-title"><div className="dialog-heading"><span className="dialog-icon"><Layers3 size={22}/></span><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={20}/></button></div><h2 id="create-title">A new home for your community.</h2><p>Connect your Discord server to your Roblox group.</p>{!user ? <div className="signin-callout"><ShieldCheck size={28}/><h3>Let's make it yours.</h3><p>Sign in before creating a workspace. Your settings stay private to your account.</p><Link to="/auth" className="button-primary">Sign in to continue <ArrowRight size={16}/></Link><button className="text-button" onClick={onClose}>Keep exploring</button></div> : <form onSubmit={e => { e.preventDefault(); const form = new FormData(e.currentTarget); const parsed = workspaceSchema.safeParse({ name: form.get('name'), discord_server_id: form.get('discord_server_id'), roblox_group_id: form.get('roblox_group_id') }); if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Check your workspace details.'); return; } setError(''); mutation.mutate({ data: parsed.data }); }}><label>Workspace name<input name="name" required placeholder="Your community name"/></label><label>Discord server ID<input name="discord_server_id" required inputMode="numeric" placeholder="e.g. 123456789012345678"/></label><small>Enable Developer Mode in Discord, then right-click your server and copy its ID.</small><label>Roblox group ID<input name="roblox_group_id" required inputMode="numeric" placeholder="e.g. 12345678"/></label><small>You can find this number in your Roblox group's URL.</small><p className="setup-note">This saves your workspace details. Server ownership and bot access are confirmed during bot installation, not by entering an ID.</p>{error && <p className="form-error" role="alert">{error}</p>}<button className="button-primary form-submit" disabled={mutation.isPending}>{mutation.isPending ? 'Creating...' : 'Create workspace'}<ArrowRight size={16}/></button></form>}</div></div>;
+}

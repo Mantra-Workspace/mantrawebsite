@@ -1,0 +1,10 @@
+import { Link } from '@tanstack/react-router';
+import { ArrowUpRight, MoreHorizontal, UsersRound, Link2, Plus, ShoppingBag, Coffee } from 'lucide-react';
+import { DiscordIcon, RobloxIcon } from './brand';
+export const demoWorkspaces = [
+  { id: 'freshway', name: 'Freshway Shopping', category: 'Retail community', initials: 'fw', members: '1,248', staff: '86', tone: 'mint', icon: ShoppingBag },
+  { id: 'bloom', name: 'Bloom Café', category: 'Café community', initials: 'b.', members: '842', staff: '42', tone: 'pink', icon: Coffee },
+];
+export function WorkspaceCards({ compact = false, onCreate }: { compact?: boolean; onCreate?: () => void }) {
+  return <div className={`workspace-grid ${compact ? 'workspace-grid-compact' : ''}`}>{demoWorkspaces.map(w => <article className="workspace-card" key={w.id}><div className={`workspace-cover cover-${w.tone}`}><span className="cover-orbit orbit-one"/><span className="cover-orbit orbit-two"/><span className="workspace-logo">{w.initials}</span><span className="connected-badge"><span className="status-dot"/>Connected</span><Link to="/workspaces" className="workspace-more" aria-label={`View ${w.name}`}><MoreHorizontal size={20}/></Link></div><div className="workspace-body"><div className="workspace-title"><div><h3>{w.name}</h3><p>{w.category}</p></div><span className="workspace-platforms"><DiscordIcon/><RobloxIcon/></span></div><div className="workspace-stats"><span><UsersRound size={14}/>{w.members} <small>members</small></span><span><Link2 size={14}/>{w.staff} <small>staff</small></span></div><div className="workspace-bottom"><span><span className="status-dot"/>Bot online</span><Link to="/bot">Manage workspace <ArrowUpRight size={15}/></Link></div></div></article>)}<button className="add-workspace-card" onClick={onCreate}><span className="add-circle"><Plus size={23}/></span><strong>Your next big community.</strong><p>Connect a Discord server and<br/>bring your Roblox group together.</p><span className="add-card-link">Create workspace <ArrowUpRight size={15}/></span></button></div>;
+}

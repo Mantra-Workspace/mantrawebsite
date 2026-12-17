@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Mantra architecture
+- Keep the website on TanStack Start with public, clearly labeled sample screens; private data operations run in authenticated server functions and rely on caller-scoped Supabase RLS.
+- The user-managed Supabase project owns accounts, profiles, workspaces, and bot preferences; identity is verified server-side with getUser and never inferred from form input.
+- Social sign-in uses Supabase directly with Discord and a custom Roblox provider; no provider tokens or bot credentials enter browser code.
