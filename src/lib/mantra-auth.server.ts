@@ -1,6 +1,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
+import { supabasePublishableKey, supabaseUrl } from "./mantra/public-env.server";
 
 // The client is intentionally untyped: the Mantra v2 tables (docs/database.sql) are not in the
 // generated Database type yet. Rows are cast to the interfaces in src/lib/mantra/types.ts.
@@ -10,8 +11,8 @@ export const requireMantraAuth = createMiddleware({ type: "function" }).server(a
     .headers.get("authorization")
     ?.replace(/^Bearer /, "");
   if (!token) throw new Error("Sign in to continue.");
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
+  const url = supabaseUrl();
+  const key = supabasePublishableKey();
   if (!url || !key) throw new Error("Account connection is not configured.");
   const client = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },

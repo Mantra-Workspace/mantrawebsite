@@ -1,17 +1,18 @@
 import { createClient } from "@supabase/supabase-js";
+import { supabasePublishableKey, supabaseUrl } from "./public-env.server";
 
 // Server-only Supabase clients. This file must never be imported from browser code
 // (the .server.ts suffix keeps it out of client bundles).
 
 const url = () => {
-  const u = process.env["SUPABASE_URL"];
+  const u = supabaseUrl();
   if (!u) throw new Error("Account connection is not configured.");
   return u;
 };
 
 /** Anonymous client: same rights as a signed-out visitor. */
 export function anonClient() {
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
+  const key = supabasePublishableKey();
   if (!key) throw new Error("Account connection is not configured.");
   return createClient(url(), key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
@@ -25,7 +26,7 @@ export function serviceClient() {
 
 /** Which sign-in providers are switched on in Supabase Auth (public information). */
 export async function authProviders(): Promise<Record<string, boolean>> {
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"] ?? "";
+  const key = supabasePublishableKey() ?? "";
   const res = await fetch(`${url()}/auth/v1/settings`, { headers: { apikey: key } });
   if (!res.ok) return {};
   const body = (await res.json()) as { external?: Record<string, boolean> };
