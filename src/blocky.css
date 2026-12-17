@@ -1304,3 +1304,68 @@ textarea.blk-input {
   font-size: 12.5px;
   font-weight: 650;
 }
+
+/* Pro upsell inside a section */
+.pro-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #fff;
+  font-size: 14px;
+}
+.pro-note span {
+  flex: 1;
+  min-width: 220px;
+  color: rgba(0, 0, 0, 0.6);
+}
+.pro-note code {
+  font-size: 12.5px;
+}
+
+/* Save bar, Discord-style: a plain Reset link and a green Save changes button. */
+.blk-savebar-reset {
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.85);
+  font: 600 14px var(--m-font);
+  cursor: pointer;
+}
+.blk-savebar-reset:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.blk-savebar .blk-btn-save,
+.blk-savebar .blk-btn-save:hover:not(:disabled) {
+  background: #22a559;
+  color: #fff;
+}
+.blk-savebar .blk-btn-save:hover:not(:disabled) {
+  background: #1d914e;
+}
+.blk-savebar.is-shaking {
+  background: #d92d20;
+  animation: blk-shake 480ms var(--blk-ease);
+}
+@keyframes blk-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-10px);
+  }
+  40% {
+    transform: translateX(9px);
+  }
+  60% {
+    transform: translateX(-6px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}

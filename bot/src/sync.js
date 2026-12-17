@@ -125,3 +125,22 @@ export function sessionCard(s, ws, ping = null) {
     ],
   });
 }
+
+/**
+ * Applies roles and nicknames to many members, gently enough to stay under Discord's limits.
+ * `onProgress(done)` is called every 25 members.
+ */
+export async function syncMany(members, ws, onProgress) {
+  let n = 0;
+  let changed = 0;
+  for (const m of members) {
+    if (m.user.bot) continue;
+    const r = await syncMember(m, ws).catch(() => null);
+    if (r?.added?.length || r?.removed?.length || r?.nick) changed++;
+    n++;
+    if (n % 10 === 0) await new Promise((res) => setTimeout(res, 1000));
+    if (n % 25 === 0) await onProgress?.(n);
+    if (n >= 2000) break;
+  }
+  return { checked: n, changed };
+}

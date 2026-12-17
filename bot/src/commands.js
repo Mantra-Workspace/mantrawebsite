@@ -1,8 +1,9 @@
-import { ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { isPro, PRO_NOTE } from './plans.js';
 import { pointsFor } from './messages.js';
 import { db, forgetGuild, roleBinds, verifiedAccount, workspaceForGuild } from './db.js';
 import { groupRank, headshot, userById } from './roblox.js';
-import { logTo, refreshGuildCache, syncMember } from './sync.js';
+import { logTo, refreshGuildCache, syncMany, syncMember } from './sync.js';
 import { applyCase, logCase, notifyMember } from './moderation.js';
 import { card, Color, msg, problem, problemCard } from './ui.js';
 
@@ -22,8 +23,21 @@ export const definitions = [
   new SlashCommandBuilder().setName('verify').setDescription('Link your Roblox account'),
   new SlashCommandBuilder()
     .setName('update')
-    .setDescription('Refresh roles and nickname from your Roblox rank')
-    .addUserOption((o) => o.setName('member').setDescription('Someone else (needs Manage Roles)')),
+    .setDescription('Refresh roles and nickname from Roblox ranks')
+    .addUserOption((o) => o.setName('member').setDescription('Someone else (needs Manage Roles)'))
+    .addRoleOption((o) => o.setName('role').setDescription('Everyone with this role (Pro, needs Manage Roles)'))
+    .addBooleanOption((o) => o.setName('everyone').setDescription('Everyone in the server (Pro, needs Manage Roles)')),
+  new SlashCommandBuilder()
+    .setName('verifychannel')
+    .setDescription('Post a verify panel with buttons in a channel')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addChannelOption((o) =>
+      o
+        .setName('channel')
+        .setDescription('Where to post it (defaults to this channel)')
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
+    )
+    .addStringOption((o) => o.setName('message').setDescription('Your own text for the panel').setMaxLength(1000)),
   new SlashCommandBuilder()
     .setName('getinfo')
     .setDescription("Show a member's linked Roblox account")
@@ -104,6 +118,55 @@ function modCommands() {
       .addStringOption((o) => o.setName('user_id').setDescription('Their Discord user ID').setRequired(true))
       .addStringOption(reason),
   ];
+}
+
+/** The message /verifychannel posts: verify on the website, then update roles here. */
+function verifyPanel(ws, guild, text) {
+  return msg(
+    card({
+      eyebrow: guild.name,
+      title: 'Verify to get your roles',
+      size: 'lg',
+      body: text,
+      thumbnail: ws.icon_url ?? ws.roblox_group_icon ?? guild.iconURL({ size: 256 }),
+      details: [
+        ['1', 'Click **Verify** and log in with Roblox and Discord'],
+        ['2', 'Come back and click **Update my roles**'],
+      ],
+      buttons: [
+        new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${SITE}/verify`).setLabel('Verify'),
+        new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId('mantra:update').setLabel('Update my roles'),
+      ],
+      footer: ws.name,
+    }),
+  );
+}
+
+const bulkRunning = new Set(); // guild IDs with a bulk update in progress
+
+/** /update everyone and /update role (Pro). */
+async function updateMany(i, ws, role) {
+  if (!isPro(ws)) return i.reply(problem(`Updating everyone at once is part of Mantra Pro. ${PRO_NOTE.replace('This is part of Mantra Pro. ', '')}`));
+  if (!i.memberPermissions.has(PermissionFlagsBits.ManageRoles)) return i.reply(problem('You need Manage Roles to update other people.'));
+  if (bulkRunning.has(i.guildId)) return i.reply(problem("There's already an update running in this server. Give it a minute."));
+  bulkRunning.add(i.guildId);
+  try {
+    await i.deferReply();
+    const all = await i.guild.members.fetch();
+    const members = role ? all.filter((m) => m.roles.cache.has(role.id)) : all;
+    const total = members.filter((m) => !m.user.bot).size;
+    const who = role ? `everyone with <@&${role.id}>` : 'everyone in the server';
+    const progress = (done) =>
+      i.editReply(msg(card({ eyebrow: 'Verification · Pro', title: 'Updating roles…', body: `${who}: ${done} of ${total} checked.`, color: Color.brand }))).catch(() => {});
+    await progress(0);
+    const r = await syncMany(members.values(), ws, progress);
+    await logTo(i.guild, ws, `<@${i.user.id}> updated ${who}`, [['Checked', String(r.checked)], ['Changed', String(r.changed)]]);
+    return i.editReply(
+      msg(card({ eyebrow: 'Verification · Pro', title: 'Roles updated', body: `Updated ${who}.`, details: [['Checked', String(r.checked)], ['Changed', String(r.changed)]], color: Color.good })),
+    );
+  } finally {
+    bulkRunning.delete(i.guildId);
+  }
 }
 
 async function requireWorkspace(interaction) {
@@ -245,6 +308,9 @@ const handlers = {
   async update(i) {
     const ws = await requireWorkspace(i);
     if (!ws) return;
+    const everyone = i.options.getBoolean('everyone') === true;
+    const role = i.options.getRole('role');
+    if (everyone || role) return updateMany(i, ws, everyone ? null : role);
     const target = await memberOf(i, i.options.getUser('member')?.id ?? i.user.id);
     if (target.id !== i.user.id && !i.memberPermissions.has(PermissionFlagsBits.ManageRoles))
       return i.reply(problem('You need Manage Roles to update someone else.'));
@@ -255,6 +321,24 @@ const handlers = {
       return i.editReply(msg(card({ eyebrow: 'Verification', title: 'Not verified yet', body: `<@${target.id}> needs to run \`/verify\` first.`, color: Color.warn })));
     }
     return i.editReply(msg(card({ eyebrow: 'Verification', title: 'Roles updated', body: `<@${target.id}>`, details: describeSync(r), color: Color.good })));
+  },
+
+  async verifychannel(i) {
+    const ws = await requireWorkspace(i);
+    if (!ws) return;
+    if (!SITE) return i.reply(problem("Verification isn't set up on this bot yet."));
+    const channel = i.options.getChannel('channel') ?? i.channel;
+    if (!channel?.isTextBased?.()) return i.reply(problem('Pick a text channel.'));
+    const me = i.guild.members.me;
+    if (!channel.permissionsFor(me)?.has(['ViewChannel', 'SendMessages'])) {
+      return i.reply(problem(`Mantra can't post in <#${channel.id}>. Give it View Channel and Send Messages there.`));
+    }
+    const text =
+      i.options.getString('message') ??
+      'Link your Roblox account to get your rank roles and nickname in this server. It takes a few seconds and works in every server that uses Mantra.';
+    await channel.send(verifyPanel(ws, i.guild, text));
+    await logTo(i.guild, ws, `<@${i.user.id}> posted a verify panel in <#${channel.id}>`);
+    return i.reply(msg(card({ eyebrow: 'Verification', title: 'Verify panel posted', body: `In <#${channel.id}>. Members click **Verify** to link Roblox, then **Update my roles**.`, color: Color.good }), { ephemeral: true }));
   },
 
   async getinfo(i) {
@@ -484,6 +568,20 @@ async function moderate(i, kind) {
   );
 }
 
+/** "Update my roles" on a verify panel: same as /update for the person who clicked. */
+async function updateButton(i) {
+  const ws = await requireWorkspace(i);
+  if (!ws) return;
+  await i.deferReply({ flags: ephemeral });
+  const r = await syncMember(await memberOf(i), ws);
+  if (!r.verified) {
+    const verify = new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${SITE}/verify`).setLabel('Verify');
+    return i.editReply(msg(card({ eyebrow: 'Verification', title: 'Verify first', body: 'Click **Verify**, log in with Roblox and Discord, then press **Update my roles** again.', color: Color.warn, buttons: SITE ? [verify] : [] })));
+  }
+  if (r.added.length || r.removed.length) await logTo(i.guild, ws, `Updated <@${i.user.id}>`, describeSync(r));
+  return i.editReply(msg(card({ eyebrow: 'Verification', title: `You're all set, ${r.account.roblox_username}`, details: describeSync(r), color: Color.good })));
+}
+
 export async function handleInteraction(i) {
   if (i.isChatInputCommand() && MOD_NAMES.has(i.commandName)) {
     const ws = await workspaceForGuild(i.guildId).catch(() => null);
@@ -491,6 +589,7 @@ export async function handleInteraction(i) {
       return i.reply(problem('Moderation commands are off in this server. A workspace manager can turn them on from the dashboard Bot page.'));
   }
   try {
+    if (i.isButton() && i.customId === 'mantra:update') return await updateButton(i);
     if (i.isChatInputCommand()) return await handlers[i.commandName]?.(i);
   } catch (err) {
     console.error(`[${i.commandName ?? i.customId}]`, err);

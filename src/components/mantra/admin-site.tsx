@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -32,7 +32,7 @@ import {
   type SiteConfig,
   type TeamMember,
 } from "@/lib/mantra/platform.functions";
-import { Checkbox, confirmed } from "./blocks";
+import { Checkbox, SaveBar, confirmed } from "./blocks";
 import { LEGAL_DEFAULTS } from "@/lib/mantra/legal-defaults";
 
 // Admin portal sections for running the site itself: switches, the team page and legal pages.
@@ -56,19 +56,32 @@ function useSiteConfigAdmin() {
 /** Maintenance mode, sign-up and workspace switches, and plan prices. */
 export function SiteTab() {
   const { q, m } = useSiteConfigAdmin();
-  const [message, setMessage] = useState("");
-  const [pro, setPro] = useState("");
-  const [ultra, setUltra] = useState("");
-  useEffect(() => {
-    if (!q.data) return;
-    setMessage(q.data.maintenance_message);
-    setPro(q.data.pro_price);
-    setUltra(q.data.ultra_price);
-  }, [q.data]);
+  const [patch, setPatch] = useState<Partial<SiteConfig>>({});
+  const [shake, setShake] = useState(0);
+  const base = q.data;
+  const changed = base
+    ? (Object.fromEntries(
+        Object.entries(patch).filter(
+          ([k, v]) => v !== (base as unknown as Record<string, unknown>)[k],
+        ),
+      ) as Partial<SiteConfig>)
+    : {};
+  const dirty = Object.keys(changed).length > 0;
+  useBlocker({
+    shouldBlockFn: () => {
+      // Leaving this page (or switching portal page) would lose the draft.
+      if (!dirty) return false;
+      setShake((n) => n + 1);
+      return true;
+    },
+    enableBeforeUnload: dirty,
+  });
   if (q.error) return <ErrorNote error={q.error} />;
-  if (!q.data) return <Spinner />;
-  const c = q.data;
-  const set = (patch: Partial<SiteConfig>) => m.mutate(patch);
+  if (!base) return <Spinner />;
+  const c = { ...base, ...patch };
+  const set = (p: Partial<SiteConfig>) => setPatch((cur) => ({ ...cur, ...p }));
+  const valid =
+    c.maintenance_message.trim().length >= 3 && !!c.pro_price.trim() && !!c.ultra_price.trim();
 
   return (
     <div className="portal-stack">
@@ -90,14 +103,9 @@ export function SiteTab() {
         <Field label="Message on the maintenance page">
           <textarea
             rows={2}
-            value={message}
+            value={c.maintenance_message}
             maxLength={300}
-            onChange={(e) => setMessage(e.target.value)}
-            onBlur={() =>
-              message.trim().length >= 3 &&
-              message !== c.maintenance_message &&
-              set({ maintenance_message: message.trim() })
-            }
+            onChange={(e) => set({ maintenance_message: e.target.value })}
           />
         </Field>
       </section>
@@ -145,24 +153,39 @@ export function SiteTab() {
         <div className="form-row">
           <Field label="Pro, per month">
             <input
-              value={pro}
+              value={c.pro_price}
               maxLength={20}
-              onChange={(e) => setPro(e.target.value)}
-              onBlur={() => pro.trim() && pro !== c.pro_price && set({ pro_price: pro.trim() })}
+              onChange={(e) => set({ pro_price: e.target.value })}
             />
           </Field>
           <Field label="Ultra, per month">
             <input
-              value={ultra}
+              value={c.ultra_price}
               maxLength={20}
-              onChange={(e) => setUltra(e.target.value)}
-              onBlur={() =>
-                ultra.trim() && ultra !== c.ultra_price && set({ ultra_price: ultra.trim() })
-              }
+              onChange={(e) => set({ ultra_price: e.target.value })}
             />
           </Field>
         </div>
       </section>
+
+      <SaveBar
+        dirty={dirty}
+        saving={m.isPending}
+        shake={shake}
+        onSave={() => {
+          if (!valid) {
+            toast.error("Fill in the maintenance message and both prices first.");
+            return;
+          }
+          m.mutate(
+            Object.fromEntries(
+              Object.entries(changed).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]),
+            ),
+            { onSuccess: () => setPatch({}) },
+          );
+        }}
+        onDiscard={() => setPatch({})}
+      />
     </div>
   );
 }

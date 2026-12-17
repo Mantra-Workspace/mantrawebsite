@@ -2,6 +2,7 @@ import { db, verifiedAccount } from './db.js';
 import { userById } from './roblox.js';
 import { logTo } from './sync.js';
 import { card, Color, msg } from './ui.js';
+import { isPro } from './plans.js';
 
 const DAY = 86_400_000;
 
@@ -69,7 +70,8 @@ export async function notifyMember(user, ws, c) {
  * Runs before verification roles are handed out.
  */
 export async function checkAltLock(member, ws) {
-  if (!ws.alt_lock_enabled || member.user.bot) return null;
+  // Alt lock is a Pro feature.
+  if (!ws.alt_lock_enabled || !isPro(ws) || member.user.bot) return null;
   const reasons = [];
   const discordDays = (Date.now() - member.user.createdTimestamp) / DAY;
   if (ws.alt_min_discord_days > 0 && discordDays < ws.alt_min_discord_days) {
