@@ -142,6 +142,19 @@ body {
   stroke: rgba(0, 0, 0, 0.16);
 }
 
+/* More breathing room above the hero on the home page */
+.hero {
+  padding-top: 192px;
+  padding-bottom: 40px;
+}
+
+@media (max-width: 720px) {
+  .hero {
+    padding-top: 150px;
+    padding-bottom: 30px;
+  }
+}
+
 @media (max-width: 560px) {
   .flow-output {
     transform: translate(-42px, -50%);
@@ -254,6 +267,166 @@ body {
 }
 
 /* Intro + reveal for pages that use the shared .intro-* helpers */
+
+/* ------------------------------------------------------ Public nav (old site style) */
+
+.mk-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(252, 252, 252, 0.86);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 180ms ease;
+}
+
+.mk-nav.is-scrolled {
+  border-bottom-color: var(--m-line);
+}
+
+.mk-nav__inner {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 0 24px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.mk-brand {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.mk-brand img {
+  display: block;
+  height: 24px;
+  width: auto;
+}
+
+.mk-nav__links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 auto;
+}
+
+.mk-nav__links a {
+  padding: 7px 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--m-muted);
+  border-radius: 8px;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
+}
+
+.mk-nav__links a:hover,
+.mk-nav__links a.is-active {
+  color: var(--m-text);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.mk-nav__right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.mk-nav__login {
+  padding: 6px 2px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--m-muted);
+  border-radius: 6px;
+  transition: color 140ms ease;
+}
+
+.mk-nav__login:hover {
+  color: var(--m-text);
+}
+
+.mk-nav__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: #fff;
+  background: #000;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+.mk-nav__cta:hover {
+  opacity: 0.82;
+  transform: translateY(-1px);
+}
+
+.mk-nav__cta:active {
+  transform: translateY(1px);
+}
+
+@media (max-width: 720px) {
+  .mk-nav__links {
+    display: none;
+  }
+
+  .mk-nav__inner {
+    height: 60px;
+    padding-inline: 20px;
+    gap: 12px;
+  }
+}
+
+/* The nav is sticky and in flow, so app pages do not need a fixed-header offset. */
+.dash-main {
+  padding-top: 40px;
+}
+
+.docs-page {
+  padding-top: 56px;
+}
+
+.docs-toc {
+  top: 92px;
+}
+
+.app {
+  padding-top: 0;
+}
+
+.side {
+  top: 88px;
+  height: calc(100vh - 104px);
+}
+
+@media (max-width: 960px) {
+  .app {
+    padding-top: 0;
+  }
+
+  .side {
+    top: 76px;
+    height: calc(100vh - 92px);
+  }
+}
 
 /* ------------------------------------------------------------------ Auth */
 
