@@ -214,6 +214,7 @@ export interface Ticket {
   status: "open" | "answered" | "closed";
   opener_name: string;
   opener_discord_id: string | null;
+  opener_avatar_url: string | null;
   discord_thread_id: string | null;
   created_at: string;
   updated_at: string;
@@ -224,6 +225,7 @@ export interface TicketMessage {
   id: string;
   ticket_id: string;
   author_name: string;
+  author_avatar_url: string | null;
   from_staff: boolean;
   source: "discord" | "dashboard";
   content: string;

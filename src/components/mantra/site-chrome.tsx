@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Brand } from "./brand";
 import { useMantraAuth } from "./auth-context";
 import { UserMenu } from "./user-menu";
@@ -16,6 +16,7 @@ const links = [
 export function SiteNav() {
   const { user } = useMantraAuth();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const inApp = path === "/dashboard" || path.startsWith("/w/");
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -41,15 +42,19 @@ export function SiteNav() {
               {l.label}
             </a>
           ))}
+          {user && (
+            <Link
+              to="/dashboard"
+              onClick={() => setOpen(false)}
+              className={inApp ? "is-active" : ""}
+            >
+              Workspaces
+            </Link>
+          )}
         </nav>
         <div className="nav-right">
           {user ? (
-            <>
-              <Link to="/dashboard" className="btn btn-light btn-sm nav-dash">
-                Dashboard <ArrowRight size={14} />
-              </Link>
-              <UserMenu compact />
-            </>
+            <UserMenu compact />
           ) : (
             <>
               <Link to="/auth" className="btn btn-ghost btn-sm">
@@ -75,7 +80,7 @@ export function SiteFooter() {
       <div className="foot-top">
         <div className="foot-brand">
           <Brand />
-          <p>Staff management for Roblox groups, made by the teams behind byDeer.</p>
+          <p>Staff management for Roblox groups, made by byDeer, Milo and Freshway.</p>
         </div>
         <div className="foot-col">
           <h4>Product</h4>

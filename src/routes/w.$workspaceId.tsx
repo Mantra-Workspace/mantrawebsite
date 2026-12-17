@@ -20,9 +20,8 @@ import {
   Settings,
   UsersRound,
 } from "lucide-react";
-import { Brand } from "@/components/mantra/brand";
 import { useMantraAuth } from "@/components/mantra/auth-context";
-import { UserMenu } from "@/components/mantra/user-menu";
+import { SiteNav } from "@/components/mantra/site-chrome";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { can, useWorkspace } from "@/lib/mantra/hooks";
@@ -81,88 +80,71 @@ function WorkspaceLayout() {
   const sub = pathname.slice(base.length).replace(/^\//, "").split("/")[0] ?? "";
 
   return (
-    <div className={`app ${mobile ? "nav-open" : ""}`}>
-      <aside className="side">
-        <Link to="/dashboard" className="side-brand">
-          <Brand size={22} />
-        </Link>
-        <WorkspaceSwitcher current={workspaceId} />
-        <nav className="side-nav">
-          {nav.map((group) => (
-            <div key={group.section}>
-              <span className="side-label">{group.section}</span>
-              {group.items.map((item) => (
-                <Link
-                  key={item.to}
-                  to={
-                    (item.to
-                      ? `/w/$workspaceId/${item.to}`
-                      : "/w/$workspaceId") as "/w/$workspaceId"
-                  }
-                  params={{ workspaceId }}
-                  className={`side-item ${sub === item.to ? "is-active" : ""}`}
-                >
-                  <item.icon size={16} />
-                  <span>{item.label}</span>
-                </Link>
-              ))}
+    <>
+      <SiteNav />
+      <div className={`app ${mobile ? "nav-open" : ""}`}>
+        <aside className="side">
+          <WorkspaceSwitcher current={workspaceId} />
+          <nav className="side-nav">
+            {nav.map((group) => (
+              <div key={group.section}>
+                <span className="side-label">{group.section}</span>
+                {group.items.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={
+                      (item.to
+                        ? `/w/$workspaceId/${item.to}`
+                        : "/w/$workspaceId") as "/w/$workspaceId"
+                    }
+                    params={{ workspaceId }}
+                    className={`side-item ${sub === item.to ? "is-active" : ""}`}
+                  >
+                    <item.icon size={16} />
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+          {ws.data && (
+            <div className="side-plan">
+              <span className="chip chip-plan">{ws.data.plan ?? "free"}</span>
+              <p>Pro and Ultra are coming soon.</p>
             </div>
-          ))}
-        </nav>
-        {ws.data && (
-          <div className="side-plan">
-            <span className="chip chip-plan">{ws.data.plan ?? "free"}</span>
-            <p>Pro and Ultra are coming soon.</p>
-          </div>
-        )}
-      </aside>
-      <div className="side-scrim" onClick={() => setMobile(false)} />
-      <div className="app-main">
-        <header className="app-top">
-          <button
-            className="icon-btn app-menu"
-            aria-label="Open navigation"
-            onClick={() => setMobile(true)}
-          >
-            <Menu size={18} />
-          </button>
-          <div className="app-crumbs">
-            <span>{ws.data?.name ?? "Workspace"}</span>
-            <span className="crumb-sep">/</span>
-            <strong>
-              {nav.flatMap((g) => g.items).find((i) => i.to === sub)?.label ?? "Overview"}
-            </strong>
-          </div>
-          {user && <UserMenu />}
-        </header>
-        <main className="app-content" key={sub}>
-          {ws.isPending || !ready ? (
-            <Spinner label="Loading workspace" />
-          ) : ws.error ? (
-            <ErrorNote error={ws.error} />
-          ) : (
-            <Outlet />
           )}
-        </main>
+        </aside>
+        <div className="side-scrim" onClick={() => setMobile(false)} />
+        <div className="app-main">
+          <main className="app-content" key={sub}>
+            {ws.isPending || !ready ? (
+              <Spinner label="Loading workspace" />
+            ) : ws.error ? (
+              <ErrorNote error={ws.error} />
+            ) : (
+              <Outlet />
+            )}
+          </main>
+        </div>
+        <nav className="tabbar glass" aria-label="Quick navigation">
+          {tabs.map((t) => (
+            <Link
+              key={t.to}
+              to={(t.to ? `/w/$workspaceId/${t.to}` : "/w/$workspaceId") as "/w/$workspaceId"}
+              params={{ workspaceId }}
+              className={`tab ${sub === t.to ? "is-active" : ""}`}
+            >
+              <t.icon size={20} strokeWidth={1.75} />
+              {t.label}
+            </Link>
+          ))}
+          <button className="tab" onClick={() => setMobile(true)}>
+            <Menu size={20} strokeWidth={1.75} />
+            More
+          </button>
+        </nav>
       </div>
-      <nav className="tabbar glass" aria-label="Quick navigation">
-        {tabs.map((t) => (
-          <Link
-            key={t.to}
-            to={(t.to ? `/w/$workspaceId/${t.to}` : "/w/$workspaceId") as "/w/$workspaceId"}
-            params={{ workspaceId }}
-            className={`tab ${sub === t.to ? "is-active" : ""}`}
-          >
-            <t.icon size={20} strokeWidth={1.75} />
-            {t.label}
-          </Link>
-        ))}
-        <button className="tab" onClick={() => setMobile(true)}>
-          <Menu size={20} strokeWidth={1.75} />
-          More
-        </button>
-      </nav>
-    </div>
+    </>
   );
 }
 

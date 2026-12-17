@@ -14,9 +14,9 @@ import {
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Brand } from "@/components/mantra/brand";
 import { useMantraAuth } from "@/components/mantra/auth-context";
-import { UserMenu, useDisplayName } from "@/components/mantra/user-menu";
+import { SiteNav } from "@/components/mantra/site-chrome";
+import { useDisplayName } from "@/components/mantra/user-menu";
 import { Avatar, ErrorNote, Field, Spinner, timeAgo } from "@/components/mantra/ui";
 import {
   adminDeleteWorkspace,
@@ -52,9 +52,8 @@ function AdminPage() {
   });
   // The Setup tab exists only until everything is configured (or an admin hides it).
   const showSetup = !!setupQ.data && !setupQ.data.complete && !setupQ.data.dismissed;
-  const tabs: Tab[] = showSetup
-    ? ["setup", "overview", "users", "workspaces"]
-    : ["overview", "users", "workspaces"];
+  // Configure is always there; it opens first while setup isn't finished.
+  const tabs: Tab[] = ["overview", "users", "workspaces", "setup"];
   const current: Tab = tab && tabs.includes(tab) ? tab : showSetup ? "setup" : "overview";
 
   useEffect(() => {
@@ -63,12 +62,7 @@ function AdminPage() {
 
   return (
     <div className="dash">
-      <header className="dash-top">
-        <Link to="/" aria-label="Mantra home">
-          <Brand />
-        </Link>
-        {user && <UserMenu />}
-      </header>
+      <SiteNav />
       <main className="dash-main">
         {!ready || meQ.isPending ? (
           <Spinner />
@@ -123,7 +117,7 @@ function SetupTab() {
   const save = useMutation({
     mutationFn: (v: { discordClientId: string | null; dismiss: boolean }) => update({ data: v }),
     onSuccess: (_r, v) => {
-      toast.success(v.dismiss ? "Setup tab hidden." : "Saved.");
+      toast.success("Saved.");
       client.invalidateQueries({ queryKey: ["admin", "setup"] });
       client.invalidateQueries({ queryKey: ["site-settings"] });
     },
@@ -137,9 +131,11 @@ function SetupTab() {
       <section className="card">
         <div className="card-head">
           <div>
-            <h2>Finish setting up Mantra</h2>
+            <h2>{q.data.complete ? "All set" : "Finish setting up Mantra"}</h2>
             <p>
-              {done} of {q.data.checks.length} done. This tab goes away once everything is ready.
+              {q.data.complete
+                ? "Sign-in, the bot and the database are all working."
+                : `${done} of ${q.data.checks.length} done.`}
             </p>
           </div>
         </div>
@@ -186,16 +182,6 @@ function SetupTab() {
             file on the server that runs it, never on this website.
           </p>
           <div className="form-actions">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() =>
-                confirm("Hide the setup tab? You can still change these later in Supabase.") &&
-                save.mutate({ discordClientId: null, dismiss: true })
-              }
-            >
-              Hide setup
-            </button>
             <button className="btn btn-light" disabled={save.isPending}>
               Save
             </button>
@@ -207,7 +193,7 @@ function SetupTab() {
 }
 
 const tabLabel: Record<Tab, string> = {
-  setup: "Setup",
+  setup: "Configure",
   overview: "Activity",
   users: "Accounts",
   workspaces: "Workspaces",

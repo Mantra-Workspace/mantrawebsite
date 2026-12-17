@@ -21,7 +21,6 @@ import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { FlowAnimation } from "@/components/mantra/flow";
 import { DiscordIcon, MantraMark, RobloxIcon } from "@/components/mantra/brand";
 import { useReveal } from "@/components/mantra/ui";
-import { OriginStory } from "@/components/mantra/origin";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -288,8 +287,6 @@ function Landing() {
           ))}
         </ol>
       </section>
-
-      <OriginStory />
 
       <section id="pricing" className="section">
         <div className="section-head reveal">
