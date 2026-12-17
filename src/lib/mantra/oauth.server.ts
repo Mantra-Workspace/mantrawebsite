@@ -287,19 +287,19 @@ async function fetchDiscordProfile(request: Request, code: string): Promise<OAut
 async function fetchRobloxProfile(request: Request, code: string): Promise<OAuthProfile> {
   const { clientId, clientSecret } = robloxConfig();
   if (!clientId || !clientSecret) throw new Error("Roblox login is not set up yet.");
-  const basic = btoa(`${clientId}:${clientSecret}`);
+  // Roblox allows one client authentication method: send the credentials in the body only.
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     code,
     redirect_uri: callbackUrl(request, "roblox"),
     client_id: clientId,
+    client_secret: clientSecret,
   });
   const tokenRes = await fetch("https://apis.roblox.com/oauth/v1/token", {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Accept: "application/json",
-      Authorization: `Basic ${basic}`,
     },
     body,
   });
