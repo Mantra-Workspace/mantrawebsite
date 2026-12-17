@@ -70,3 +70,43 @@ export async function fetchHeadshots(userIds: number[]): Promise<Record<number, 
   }
   return result;
 }
+
+export type UserGroup = {
+  id: number;
+  name: string;
+  memberCount: number;
+  rank: number;
+  roleName: string;
+  iconUrl: string | null;
+};
+
+/** Groups a Roblox user is in, highest rank first (owners at the top). */
+export async function fetchUserGroups(userId: string): Promise<UserGroup[]> {
+  type Res = {
+    data: {
+      group: { id: number; name: string; memberCount: number };
+      role: { name: string; rank: number };
+    }[];
+  };
+  const res = await getJson<Res>(`https://groups.roblox.com/v2/users/${userId}/groups/roles`);
+  const groups = res.data
+    .map((g) => ({
+      id: g.group.id,
+      name: g.group.name,
+      memberCount: g.group.memberCount,
+      rank: g.role.rank,
+      roleName: g.role.name,
+      iconUrl: null as string | null,
+    }))
+    .sort((a, b) => b.rank - a.rank || b.memberCount - a.memberCount)
+    .slice(0, 50);
+  if (groups.length) {
+    type Icons = { data: { targetId: number; imageUrl: string | null }[] };
+    const icons = await getJson<Icons>(
+      `https://thumbnails.roblox.com/v1/groups/icons?groupIds=${groups.map((g) => g.id).join(",")}&size=150x150&format=Png&isCircular=false`,
+    ).catch(() => ({ data: [] }));
+    const byId = new Map(icons.data.map((i) => [i.targetId, i.imageUrl]));
+    for (const g of groups) g.iconUrl = byId.get(g.id) ?? null;
+  }
+  return groups;
+}

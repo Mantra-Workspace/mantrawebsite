@@ -55,6 +55,8 @@ function BotPage() {
       <Connection ws={ws} />
       <fieldset disabled={!admin} className="bare">
         <Verification ws={ws} />
+        <AltLock ws={ws} />
+        <SupportSettings ws={ws} />
         <RoleBinds ws={ws} />
         <MemberSync ws={ws} />
       </fieldset>
@@ -548,6 +550,136 @@ function MemberSync({ ws }: { ws: WorkspaceSummary }) {
       ) : (
         <p className="muted">No syncs yet.</p>
       )}
+    </Section>
+  );
+}
+
+function AltLock({ ws }: { ws: WorkspaceSummary }) {
+  const update = useUpdateWorkspace(ws.id);
+  const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
+  return (
+    <Section
+      title="Alt lock"
+      text="Checks everyone who joins your server and stops new or throwaway accounts."
+      aside={
+        <Toggle
+          label="Alt lock"
+          checked={ws.alt_lock_enabled}
+          onChange={(v) => set({ alt_lock_enabled: v })}
+        />
+      }
+    >
+      <div className={`settings-list ${ws.alt_lock_enabled ? "" : "is-dim"}`}>
+        <div className="setting">
+          <div>
+            <strong>Minimum Discord account age</strong>
+            <p>Days since the Discord account was made. 0 turns this check off.</p>
+          </div>
+          <input
+            type="number"
+            min={0}
+            max={3650}
+            defaultValue={ws.alt_min_discord_days}
+            onBlur={(e) =>
+              Number(e.target.value) !== ws.alt_min_discord_days &&
+              set({ alt_min_discord_days: Number(e.target.value) })
+            }
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Minimum Roblox account age</strong>
+            <p>Days since the linked Roblox account was made. Only checked for verified members.</p>
+          </div>
+          <input
+            type="number"
+            min={0}
+            max={3650}
+            defaultValue={ws.alt_min_roblox_days}
+            onBlur={(e) =>
+              Number(e.target.value) !== ws.alt_min_roblox_days &&
+              set({ alt_min_roblox_days: Number(e.target.value) })
+            }
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Must be verified</strong>
+            <p>Only let people in who have already linked a Roblox account with Mantra.</p>
+          </div>
+          <Toggle
+            label="Must be verified"
+            checked={ws.alt_require_verified}
+            onChange={(v) => set({ alt_require_verified: v })}
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>What happens to them</strong>
+            <p>Kick sends them a DM with the reason. Hold gives them a role you lock down.</p>
+          </div>
+          <select
+            aria-label="Alt lock action"
+            value={ws.alt_action}
+            onChange={(e) => set({ alt_action: e.target.value as "kick" })}
+          >
+            <option value="kick">Kick them</option>
+            <option value="quarantine">Hold them with a role</option>
+          </select>
+        </div>
+        {ws.alt_action === "quarantine" && (
+          <div className="setting">
+            <div>
+              <strong>Hold role</strong>
+              <p>Set this role up so it can't see your channels.</p>
+            </div>
+            <RoleSelect
+              ws={ws}
+              label="Hold role"
+              value={ws.alt_quarantine_role_id}
+              onChange={(v) => set({ alt_quarantine_role_id: v })}
+            />
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function SupportSettings({ ws }: { ws: WorkspaceSummary }) {
+  const update = useUpdateWorkspace(ws.id);
+  const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
+  return (
+    <Section
+      title="Support tickets"
+      text="Members run /ticket and get a private thread in this channel. Messages show up on the Support page."
+    >
+      <div className="settings-list">
+        <div className="setting">
+          <div>
+            <strong>Ticket channel</strong>
+            <p>Mantra needs permission to make private threads here.</p>
+          </div>
+          <ChannelSelect
+            ws={ws}
+            label="Ticket channel"
+            value={ws.support_channel_id}
+            onChange={(v) => set({ support_channel_id: v })}
+          />
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Support team role</strong>
+            <p>People with this role are added to every new ticket and count as staff replies.</p>
+          </div>
+          <RoleSelect
+            ws={ws}
+            label="Support role"
+            value={ws.support_role_id}
+            onChange={(v) => set({ support_role_id: v })}
+          />
+        </div>
+      </div>
     </Section>
   );
 }

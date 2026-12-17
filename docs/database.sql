@@ -161,8 +161,10 @@ select id, owner_id, 'owner' from public.workspaces on conflict do nothing;
 -- Replace the owner-only policy: members read, admins update, owner deletes.
 drop policy if exists workspace_owner on public.workspaces;
 drop policy if exists workspaces_read on public.workspaces;
+-- owner_id is checked directly on the row: when a workspace is created, the membership
+-- row doesn't exist yet inside the same statement, so the role lookup alone would refuse it.
 create policy workspaces_read on public.workspaces for select to authenticated
-  using (public.mantra_has_role(id, 'staff'));
+  using (owner_id = (select auth.uid()) or public.mantra_has_role(id, 'staff'));
 drop policy if exists workspaces_insert on public.workspaces;
 create policy workspaces_insert on public.workspaces for insert to authenticated
   with check ((select auth.uid()) = owner_id);
@@ -412,6 +414,80 @@ create table if not exists public.bot_jobs (
 );
 create index if not exists bot_jobs_pending_idx on public.bot_jobs(status, created_at) where status = 'pending';
 
+
+-- ---------------------------------------------------------------------
+-- Alt locks, moderation and support
+-- ---------------------------------------------------------------------
+alter table public.workspaces
+  add column if not exists alt_lock_enabled boolean not null default false,
+  add column if not exists alt_min_discord_days int not null default 7,
+  add column if not exists alt_min_roblox_days int not null default 30,
+  add column if not exists alt_require_verified boolean not null default false,
+  add column if not exists alt_action text not null default 'kick',
+  add column if not exists alt_quarantine_role_id text,
+  add column if not exists support_channel_id text,
+  add column if not exists support_role_id text;
+alter table public.workspaces drop constraint if exists workspaces_alt_action_check;
+alter table public.workspaces add constraint workspaces_alt_action_check check (alt_action in ('kick', 'quarantine'));
+
+-- Moderation case log (warns, timeouts, kicks, bans, alt-lock actions).
+create table if not exists public.mod_cases (
+  id uuid primary key default gen_random_uuid(),
+  number bigint generated always as identity,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  kind text not null check (kind in ('warn', 'timeout', 'kick', 'ban', 'unban', 'note', 'alt_lock')),
+  target_name text not null,
+  target_discord_id text,
+  target_roblox_id bigint,
+  reason text not null,
+  duration_minutes int,
+  moderator_name text,
+  source text not null default 'discord' check (source in ('discord', 'dashboard', 'auto')),
+  created_at timestamptz not null default now()
+);
+create index if not exists mod_cases_ws_idx on public.mod_cases(workspace_id, created_at desc);
+create index if not exists mod_cases_target_idx on public.mod_cases(workspace_id, target_discord_id);
+
+-- Support tickets. Each ticket is a private thread in Discord; messages are mirrored here.
+create table if not exists public.tickets (
+  id uuid primary key default gen_random_uuid(),
+  number bigint generated always as identity,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  subject text not null,
+  category text not null default 'general',
+  status text not null default 'open' check (status in ('open', 'answered', 'closed')),
+  opener_name text not null,
+  opener_discord_id text,
+  discord_thread_id text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  closed_at timestamptz,
+  -- set by the bot once the Discord thread has been archived after closing
+  discord_closed boolean not null default false
+);
+create index if not exists tickets_ws_idx on public.tickets(workspace_id, status, updated_at desc);
+
+create table if not exists public.ticket_messages (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  ticket_id uuid not null references public.tickets(id) on delete cascade,
+  author_name text not null,
+  author_discord_id text,
+  from_staff boolean not null default false,
+  source text not null default 'discord' check (source in ('discord', 'dashboard')),
+  content text not null check (char_length(content) between 1 and 4000),
+  created_at timestamptz not null default now(),
+  -- dashboard replies are posted to Discord by the bot, which then sets this
+  delivered_at timestamptz
+);
+create index if not exists ticket_messages_undelivered_idx on public.ticket_messages(created_at) where delivered_at is null and source = 'dashboard';
+create index if not exists ticket_messages_ticket_idx on public.ticket_messages(ticket_id, created_at);
+
+-- New job the dashboard can queue for the bot (managers and up).
+alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
+alter table public.bot_jobs add constraint bot_jobs_kind_check
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action'));
+
 -- ---------------------------------------------------------------------
 -- RLS for workspace-scoped tables
 -- read: any member. write: per table minimum role.
@@ -421,7 +497,8 @@ declare t text; w text;
 begin
   for t, w in values
     ('staff_members', 'manager'), ('activity_logs', 'admin'), ('sessions', 'manager'),
-    ('staff_actions', 'manager'), ('documents', 'manager'), ('role_binds', 'admin'), ('bot_jobs', 'admin')
+    ('staff_actions', 'manager'), ('documents', 'manager'), ('role_binds', 'admin'), ('bot_jobs', 'manager'),
+    ('mod_cases', 'manager'), ('tickets', 'staff'), ('ticket_messages', 'staff')
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
@@ -547,7 +624,9 @@ begin
     'verified', (select count(*) from public.verified_accounts),
     'bots', (select count(*) from public.workspaces where bot_connected_at is not null),
     'activity_minutes_7d', (select coalesce(sum(minutes), 0) from public.activity_logs where started_at > now() - interval '7 days'),
-    'admins', (select count(*) from public.platform_admins)
+    'admins', (select count(*) from public.platform_admins),
+    'open_tickets', (select count(*) from public.tickets where status <> 'closed'),
+    'mod_cases_7d', (select count(*) from public.mod_cases where created_at > now() - interval '7 days')
   );
 end $$;
 

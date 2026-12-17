@@ -22,10 +22,12 @@ import { Route as WWorkspaceIdActionsRouteImport } from './routes/w.$workspaceId
 import { Route as WWorkspaceIdActivityRouteImport } from './routes/w.$workspaceId.activity'
 import { Route as WWorkspaceIdBotRouteImport } from './routes/w.$workspaceId.bot'
 import { Route as WWorkspaceIdDocumentsRouteImport } from './routes/w.$workspaceId.documents'
+import { Route as WWorkspaceIdModerationRouteImport } from './routes/w.$workspaceId.moderation'
 import { Route as WWorkspaceIdNoticesRouteImport } from './routes/w.$workspaceId.notices'
 import { Route as WWorkspaceIdSessionsRouteImport } from './routes/w.$workspaceId.sessions'
 import { Route as WWorkspaceIdSettingsRouteImport } from './routes/w.$workspaceId.settings'
 import { Route as WWorkspaceIdStaffRouteImport } from './routes/w.$workspaceId.staff'
+import { Route as WWorkspaceIdSupportRouteImport } from './routes/w.$workspaceId.support'
 import { Route as WWorkspaceIdWallRouteImport } from './routes/w.$workspaceId.wall'
 
 const IndexRoute = IndexRouteImport.update({
@@ -93,6 +95,11 @@ const WWorkspaceIdDocumentsRoute = WWorkspaceIdDocumentsRouteImport.update({
   path: '/documents',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdModerationRoute = WWorkspaceIdModerationRouteImport.update({
+  id: '/moderation',
+  path: '/moderation',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdNoticesRoute = WWorkspaceIdNoticesRouteImport.update({
   id: '/notices',
   path: '/notices',
@@ -111,6 +118,11 @@ const WWorkspaceIdSettingsRoute = WWorkspaceIdSettingsRouteImport.update({
 const WWorkspaceIdStaffRoute = WWorkspaceIdStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdSupportRoute = WWorkspaceIdSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
 const WWorkspaceIdWallRoute = WWorkspaceIdWallRouteImport.update({
@@ -132,10 +144,12 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/support': typeof WWorkspaceIdSupportRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
 }
@@ -151,10 +165,12 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/support': typeof WWorkspaceIdSupportRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId': typeof WWorkspaceIdIndexRoute
 }
@@ -172,10 +188,12 @@ export interface FileRoutesById {
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/support': typeof WWorkspaceIdSupportRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
 }
@@ -194,10 +212,12 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/activity'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/moderation'
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/support'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId/'
   fileRoutesByTo: FileRoutesByTo
@@ -213,10 +233,12 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/activity'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/moderation'
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/support'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId'
   id:
@@ -233,10 +255,12 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/activity'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/moderation'
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/support'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId/'
   fileRoutesById: FileRoutesById
@@ -345,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdDocumentsRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/moderation': {
+      id: '/w/$workspaceId/moderation'
+      path: '/moderation'
+      fullPath: '/w/$workspaceId/moderation'
+      preLoaderRoute: typeof WWorkspaceIdModerationRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/notices': {
       id: '/w/$workspaceId/notices'
       path: '/notices'
@@ -373,6 +404,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdStaffRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/support': {
+      id: '/w/$workspaceId/support'
+      path: '/support'
+      fullPath: '/w/$workspaceId/support'
+      preLoaderRoute: typeof WWorkspaceIdSupportRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/wall': {
       id: '/w/$workspaceId/wall'
       path: '/wall'
@@ -388,10 +426,12 @@ interface WWorkspaceIdRouteChildren {
   WWorkspaceIdActivityRoute: typeof WWorkspaceIdActivityRoute
   WWorkspaceIdBotRoute: typeof WWorkspaceIdBotRoute
   WWorkspaceIdDocumentsRoute: typeof WWorkspaceIdDocumentsRoute
+  WWorkspaceIdModerationRoute: typeof WWorkspaceIdModerationRoute
   WWorkspaceIdNoticesRoute: typeof WWorkspaceIdNoticesRoute
   WWorkspaceIdSessionsRoute: typeof WWorkspaceIdSessionsRoute
   WWorkspaceIdSettingsRoute: typeof WWorkspaceIdSettingsRoute
   WWorkspaceIdStaffRoute: typeof WWorkspaceIdStaffRoute
+  WWorkspaceIdSupportRoute: typeof WWorkspaceIdSupportRoute
   WWorkspaceIdWallRoute: typeof WWorkspaceIdWallRoute
   WWorkspaceIdIndexRoute: typeof WWorkspaceIdIndexRoute
 }
@@ -401,10 +441,12 @@ const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdActivityRoute: WWorkspaceIdActivityRoute,
   WWorkspaceIdBotRoute: WWorkspaceIdBotRoute,
   WWorkspaceIdDocumentsRoute: WWorkspaceIdDocumentsRoute,
+  WWorkspaceIdModerationRoute: WWorkspaceIdModerationRoute,
   WWorkspaceIdNoticesRoute: WWorkspaceIdNoticesRoute,
   WWorkspaceIdSessionsRoute: WWorkspaceIdSessionsRoute,
   WWorkspaceIdSettingsRoute: WWorkspaceIdSettingsRoute,
   WWorkspaceIdStaffRoute: WWorkspaceIdStaffRoute,
+  WWorkspaceIdSupportRoute: WWorkspaceIdSupportRoute,
   WWorkspaceIdWallRoute: WWorkspaceIdWallRoute,
   WWorkspaceIdIndexRoute: WWorkspaceIdIndexRoute,
 }

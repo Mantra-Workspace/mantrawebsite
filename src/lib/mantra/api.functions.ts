@@ -1,7 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { fetchHeadshots, fetchRobloxGroup, fetchRoleMembers } from "./roblox.server";
+import {
+  fetchHeadshots,
+  fetchRobloxGroup,
+  fetchRoleMembers,
+  fetchUserGroups,
+} from "./roblox.server";
 import type {
   ActivityLog,
   MemberRole,
@@ -22,8 +27,13 @@ function fail(error: PgError, fallback: string): never {
   if (code === "42P01" || code === "PGRST205" || code === "PGRST202" || code === "42703") {
     throw new Error("Mantra database update pending: apply docs/database.sql through Lovable.");
   }
-  if (code === "42501" || code === "PGRST301")
-    throw new Error("You don't have permission to do that.");
+  if (code === "42501" || code === "PGRST301") {
+    // Say which rule refused it (e.g. "row-level security policy for table workspaces").
+    const detail = error?.message?.match(
+      /(row-level security policy for table "?\w+"?|permission denied for \w+ \w+)/,
+    )?.[1];
+    throw new Error(`You don't have permission to do that${detail ? ` (${detail})` : ""}.`);
+  }
   if (error?.message && code === "P0001") throw new Error(error.message);
   throw new Error(fallback);
 }
@@ -139,6 +149,14 @@ const workspacePatch = z
     welcome_message: z.string().trim().min(1).max(500),
     log_channel_id: snowflake.nullable(),
     session_channel_id: snowflake.nullable(),
+    alt_lock_enabled: z.boolean(),
+    alt_min_discord_days: z.number().int().min(0).max(3650),
+    alt_min_roblox_days: z.number().int().min(0).max(3650),
+    alt_require_verified: z.boolean(),
+    alt_action: z.enum(["kick", "quarantine"]),
+    alt_quarantine_role_id: snowflake.nullable(),
+    support_channel_id: snowflake.nullable(),
+    support_role_id: snowflake.nullable(),
   })
   .partial();
 
@@ -254,6 +272,27 @@ export const lookupRobloxGroup = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ groupId }))
   .handler(async ({ data }) => fetchRobloxGroup(data.groupId));
+
+/**
+ * The signed-in user's Roblox groups, found automatically from their Roblox login
+ * (or their verified account), so they can pick one instead of typing an ID.
+ */
+export const myRobloxGroups = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const identity = (context.user.identities ?? []).find((i) => i.provider.includes("roblox"));
+    let robloxId = (identity?.identity_data?.["sub"] as string | undefined) ?? identity?.id ?? null;
+    if (!robloxId) {
+      const { data } = await context.supabase
+        .from("verified_accounts")
+        .select("roblox_user_id")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      robloxId = data ? String((data as { roblox_user_id: number }).roblox_user_id) : null;
+    }
+    if (!robloxId || !/^\d+$/.test(robloxId)) return { linked: false, groups: [] };
+    return { linked: true, groups: await fetchUserGroups(robloxId) };
+  });
 
 export const robloxHeadshots = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
@@ -423,8 +462,31 @@ const recordSchemas = {
     discord_role_name: z.string().max(100).nullable(),
   }),
   bot_jobs: z.object({
-    kind: z.enum(["sync_all", "announce_session", "refresh_guild"]),
+    kind: z.enum(["sync_all", "announce_session", "refresh_guild", "mod_action"]),
     payload: z.record(z.string(), z.unknown()),
+  }),
+  mod_cases: z.object({
+    kind: z.enum(["warn", "timeout", "kick", "ban", "unban", "note"]),
+    target_name: z.string().trim().min(1).max(60),
+    target_discord_id: snowflake.nullable(),
+    target_roblox_id: z.number().int().positive().nullable(),
+    reason: z.string().trim().min(2).max(1000),
+    duration_minutes: z.number().int().min(1).max(40320).nullable(),
+    moderator_name: z.string().trim().max(60).nullable(),
+    source: z.literal("dashboard"),
+  }),
+  tickets: z.object({
+    subject: z.string().trim().min(2).max(120),
+    category: z.string().trim().min(2).max(40),
+    status: z.enum(["open", "answered", "closed"]),
+    opener_name: z.string().trim().min(1).max(60),
+  }),
+  ticket_messages: z.object({
+    ticket_id: id,
+    author_name: z.string().trim().min(1).max(60),
+    content: z.string().trim().min(1).max(4000),
+    from_staff: z.literal(true),
+    source: z.literal("dashboard"),
   }),
   staff_members: z.object({
     status: z.enum(["active", "loa", "suspended", "inactive"]),
@@ -445,6 +507,9 @@ const orderBy: Record<RecordTable, { column: string; ascending: boolean }> = {
   role_binds: { column: "min_rank", ascending: true },
   bot_jobs: { column: "created_at", ascending: false },
   staff_members: { column: "rank_number", ascending: false },
+  mod_cases: { column: "created_at", ascending: false },
+  tickets: { column: "updated_at", ascending: false },
+  ticket_messages: { column: "created_at", ascending: true },
 };
 
 export const listRecords = createServerFn({ method: "GET" })
@@ -490,6 +555,11 @@ export const saveRecord = createServerFn({ method: "POST" })
     if (data.table === "notices" && !data.recordId) values["status"] = "pending";
     if (data.table === "wall_posts" && !data.recordId) values["author_id"] = context.userId;
     if (data.table === "documents") values["updated_at"] = new Date().toISOString();
+    if (data.table === "tickets") {
+      values["updated_at"] = new Date().toISOString();
+      if (values["status"] === "closed") values["closed_at"] = new Date().toISOString();
+      if (!data.recordId) throw new Error("Tickets are opened from Discord with /ticket.");
+    }
     const q = context.supabase.from(data.table);
     const { data: row, error } = data.recordId
       ? await q

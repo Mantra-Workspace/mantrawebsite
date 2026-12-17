@@ -1,147 +1,195 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, Search, UsersRound } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, Check, Crown, Search, UsersRound } from "lucide-react";
 import { toast } from "sonner";
-import { createWorkspace, joinWorkspace, lookupRobloxGroup } from "@/lib/mantra/api.functions";
-import type { RobloxGroupInfo } from "@/lib/mantra/types";
-import { ErrorNote, Field, Modal } from "./ui";
+import {
+  createWorkspace,
+  joinWorkspace,
+  lookupRobloxGroup,
+  myRobloxGroups,
+} from "@/lib/mantra/api.functions";
+import { ErrorNote, Field, Modal, Spinner } from "./ui";
 import { RobloxIcon } from "./brand";
 
+type Picked = { id: number; name: string; iconUrl: string | null; memberCount: number };
+
+/**
+ * Create a workspace in two steps: pick a Roblox group (found automatically from the
+ * user's Roblox account, or by ID), then name it. The Discord server is linked later
+ * by running /setup with the bot, so there's no ID to copy here.
+ */
 export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [step, setStep] = useState(0);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [manual, setManual] = useState(false);
   const [groupId, setGroupId] = useState("");
-  const [group, setGroup] = useState<RobloxGroupInfo | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [discord, setDiscord] = useState("");
+  const loadGroups = useServerFn(myRobloxGroups);
   const lookup = useServerFn(lookupRobloxGroup);
   const create = useServerFn(createWorkspace);
   const navigate = useNavigate();
   const client = useQueryClient();
 
+  const groups = useQuery({
+    queryKey: ["my-roblox-groups"],
+    queryFn: () => loadGroups(),
+    enabled: open,
+    staleTime: 300000,
+  });
   const find = useMutation({
     mutationFn: () => lookup({ data: { groupId: groupId.trim() } }),
-    onSuccess: (g) => {
-      setGroup(g);
-      setName((n) => n || g.name);
-    },
+    onSuccess: (g) =>
+      choose({ id: g.id, name: g.name, iconUrl: g.iconUrl, memberCount: g.memberCount }),
   });
   const save = useMutation({
     mutationFn: () =>
       create({
         data: {
           name,
-          roblox_group_id: groupId.trim(),
+          roblox_group_id: String(picked?.id ?? ""),
           ...(description ? { description } : {}),
-          ...(discord ? { discord_server_id: discord.trim() } : {}),
         },
       }),
     onSuccess: (ws) => {
       client.invalidateQueries({ queryKey: ["workspaces"] });
       toast.success(`${ws.name} is ready.`);
       close();
-      navigate({ to: "/w/$workspaceId/bot", params: { workspaceId: ws.id } });
+      navigate({ to: "/w/$workspaceId", params: { workspaceId: ws.id } });
     },
   });
 
+  function choose(g: Picked) {
+    setPicked(g);
+    setName(g.name);
+  }
   function close() {
-    setStep(0);
+    setPicked(null);
+    setManual(false);
     setGroupId("");
-    setGroup(null);
     setName("");
     setDescription("");
-    setDiscord("");
     find.reset();
     save.reset();
     onClose();
   }
 
+  const list = groups.data?.groups ?? [];
+  const showList = !manual && groups.data?.linked && list.length > 0;
+
   return (
     <Modal
       open={open}
       onClose={close}
-      title="Create a workspace"
-      description="One workspace for each Roblox group."
+      title={picked ? "Name your workspace" : "Pick your group"}
+      description={
+        picked
+          ? "You can change this later in settings."
+          : "Each workspace is for one Roblox group."
+      }
     >
-      <div className="stepper" aria-label={`Step ${step + 1} of 3`}>
-        {["Roblox group", "Details", "Discord"].map((s, i) => (
-          <span key={s} className={i <= step ? "is-active" : ""}>
-            <i>{i < step ? <Check size={11} /> : i + 1}</i> {s}
-          </span>
-        ))}
-      </div>
-
-      {step === 0 && (
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (group && String(group.id) === groupId.trim()) setStep(1);
-            else find.mutate();
-          }}
-        >
-          <Field
-            label="Roblox group ID"
-            hint="The number in your group's URL: roblox.com/communities/12345678/…"
-          >
-            <div className="input-with-btn">
-              <input
-                value={groupId}
-                onChange={(e) => setGroupId(e.target.value.replace(/\D/g, ""))}
-                inputMode="numeric"
-                placeholder="12345678"
-                autoFocus
-                required
-              />
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                disabled={!groupId || find.isPending}
-                onClick={() => find.mutate()}
-              >
-                <Search size={14} /> {find.isPending ? "Finding…" : "Find"}
-              </button>
-            </div>
-          </Field>
-          {find.error && <ErrorNote error={find.error} />}
-          {group && (
-            <div className="group-preview">
-              {group.iconUrl ? (
-                <img src={group.iconUrl} alt="" />
-              ) : (
-                <span className="group-fallback">
-                  <RobloxIcon />
-                </span>
-              )}
-              <div>
-                <strong>{group.name}</strong>
-                <span>
-                  <UsersRound size={12} /> {group.memberCount.toLocaleString()} members ·{" "}
-                  {group.roles.length} ranks
-                </span>
-                {group.ownerName && <small>Owned by {group.ownerName}</small>}
+      {!picked ? (
+        <div className="form">
+          {groups.isPending ? (
+            <Spinner label="Finding your groups" />
+          ) : showList ? (
+            <>
+              <div className="group-list" role="listbox" aria-label="Your Roblox groups">
+                {list.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className="group-option"
+                    onClick={() => choose(g)}
+                  >
+                    {g.iconUrl ? (
+                      <img src={g.iconUrl} alt="" />
+                    ) : (
+                      <span className="group-fallback">
+                        <RobloxIcon size={18} />
+                      </span>
+                    )}
+                    <span className="group-option-text">
+                      <strong>{g.name}</strong>
+                      <small>
+                        <UsersRound size={11} /> {g.memberCount.toLocaleString()} ·{" "}
+                        {g.rank === 255 ? "Owner" : g.roleName}
+                      </small>
+                    </span>
+                    {g.rank === 255 ? <Crown size={15} /> : <ArrowRight size={15} />}
+                  </button>
+                ))}
               </div>
-              <Check size={18} className="ok" />
-            </div>
+              <button type="button" className="text-link" onClick={() => setManual(true)}>
+                My group isn't listed
+              </button>
+            </>
+          ) : (
+            <form
+              className="form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                find.mutate();
+              }}
+            >
+              {!groups.data?.linked && (
+                <p className="field-hint">
+                  Log in with Roblox and we'll find your groups for you. Or enter the ID below.
+                </p>
+              )}
+              <Field
+                label="Roblox group ID"
+                hint="The number in your group's link: roblox.com/communities/12345678/…"
+              >
+                <div className="input-with-btn">
+                  <input
+                    value={groupId}
+                    onChange={(e) => setGroupId(e.target.value.replace(/\D/g, ""))}
+                    inputMode="numeric"
+                    placeholder="12345678"
+                    autoFocus
+                    required
+                  />
+                  <button className="btn btn-light btn-sm" disabled={!groupId || find.isPending}>
+                    <Search size={14} /> {find.isPending ? "Looking…" : "Find"}
+                  </button>
+                </div>
+              </Field>
+              {find.error && <ErrorNote error={find.error} />}
+              {showList === false && manual && (
+                <button type="button" className="text-link" onClick={() => setManual(false)}>
+                  Back to my groups
+                </button>
+              )}
+            </form>
           )}
-          <div className="form-actions">
-            <button className="btn btn-light" disabled={!group}>
-              Continue <ArrowRight size={15} />
-            </button>
-          </div>
-        </form>
-      )}
-
-      {step === 1 && (
+          {groups.error && <ErrorNote error={groups.error} />}
+        </div>
+      ) : (
         <form
           className="form"
           onSubmit={(e) => {
             e.preventDefault();
-            setStep(2);
+            save.mutate();
           }}
         >
+          <div className="group-preview">
+            {picked.iconUrl ? (
+              <img src={picked.iconUrl} alt="" />
+            ) : (
+              <span className="group-fallback">
+                <RobloxIcon />
+              </span>
+            )}
+            <div>
+              <strong>{picked.name}</strong>
+              <span>
+                <UsersRound size={12} /> {picked.memberCount.toLocaleString()} members
+              </span>
+            </div>
+            <Check size={18} className="ok" />
+          </div>
           <Field label="Workspace name">
             <input
               value={name}
@@ -152,47 +200,19 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
               autoFocus
             />
           </Field>
-          <Field label="Description" hint="Optional. Shown to your team.">
+          <Field label="Description" hint="Optional. Your team sees this.">
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={200}
-              placeholder="The friendliest café on Roblox"
             />
           </Field>
-          <div className="form-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setStep(0)}>
-              <ArrowLeft size={15} /> Back
-            </button>
-            <button className="btn btn-light">
-              Continue <ArrowRight size={15} />
-            </button>
-          </div>
-        </form>
-      )}
-
-      {step === 2 && (
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-        >
-          <Field
-            label="Discord server ID"
-            hint="Optional. Turn on Developer Mode in Discord, right-click your server, then Copy Server ID. You'll confirm it by running /setup with the bot."
-          >
-            <input
-              value={discord}
-              onChange={(e) => setDiscord(e.target.value.replace(/\D/g, ""))}
-              inputMode="numeric"
-              placeholder="123456789012345678"
-            />
-          </Field>
+          <p className="field-hint">
+            You'll connect your Discord server next, by inviting the bot and running /setup.
+          </p>
           {save.error && <ErrorNote error={save.error} />}
           <div className="form-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setStep(1)}>
+            <button type="button" className="btn btn-ghost" onClick={() => setPicked(null)}>
               <ArrowLeft size={15} /> Back
             </button>
             <button className="btn btn-light" disabled={save.isPending}>
