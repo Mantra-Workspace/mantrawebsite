@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Activity, CalendarDays, Gauge, TrendingUp } from "lucide-react";
-import { DiscordIcon, MANTRA_PATH, MantraMark, RobloxIcon } from "./brand";
+import {
+  DiscordIcon,
+  FOUNDER_1_PATH,
+  FOUNDER_2_PATH,
+  FOUNDER_3_PATH,
+  MANTRA_PATH,
+  MantraMark,
+  RobloxIcon,
+} from "./brand";
 
 /**
  * Hero flow diagram.
  *
  * On every page load (including a refresh) the three founding logos are shown
- * as clean artwork for a moment, then they melt, pull together like droplets,
+ * as clean vector artwork and hold for a moment, then they melt, pull together like droplets,
  * fuse into one blob through a crisp gooey filter and settle into the exact
  * Mantra mark at the centre. Then the connector lines draw out to Roblox,
  * Discord and the four outputs, and blue data dots flow along them.
@@ -23,8 +31,8 @@ import { DiscordIcon, MANTRA_PATH, MantraMark, RobloxIcon } from "./brand";
  * Coordinates live in a 1000 x 360 box; nodes are placed in percentages of
  * that box so they stay on the lines at any width.
  */
-/** Clean holding time: the three founder logos stay still so they can be read. */
-const HOLD_MS = 780;
+/** Clean holding time: the three founder logos hold still long enough to read. */
+const HOLD_MS = 1400;
 /** Melt duration: the clean artwork eases into liquid; the pull starts after. */
 const MELT_MS = 300;
 /** Total merge time: hold, then the original 3200ms pull and landing. */
@@ -47,11 +55,12 @@ const OUT = outputs.map((o, i) => ({
   d: `M568 180 C682 180 708 ${o.y} 834 ${o.y}`,
 }));
 
+/** Founder artwork: clean vector paths scaled to the same display sizes. */
 const FOUNDERS = [
-  { src: "/brand/founder-1.png", w: 44, h: 62, side: -1 },
-  { src: "/brand/founder-2.png", w: 66, h: 45, side: 0 },
-  { src: "/brand/founder-3.png", w: 44, h: 58, side: 1 },
-];
+  { d: FOUNDER_1_PATH, vbW: 142, vbH: 200, h: 62, side: -1 },
+  { d: FOUNDER_2_PATH, vbW: 205, vbH: 140, h: 45, side: 0 },
+  { d: FOUNDER_3_PATH, vbW: 125, vbH: 166, h: 58, side: 1 },
+].map((f) => ({ ...f, w: (f.vbW * f.h) / f.vbH, scale: f.h / f.vbH }));
 
 const pct = (x: number, y: number) => ({ left: `${x / 10}%`, top: `${(y / 360) * 100}%` });
 
@@ -178,7 +187,7 @@ function MergeScene({
       // fade away beneath it (black on black, so the seam is invisible). No
       // filtered copy of the mark is drawn, so its edges stay sharp and clean.
       const markScale = 0.55 + 0.45 * easeOutCubic(seg(u, 1900, 3100));
-      const markTransform = `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${((markW / 1265) * markScale).toFixed(5)}) translate(-632.5 -381)`;
+      const markTransform = `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${((markW / 1170) * markScale).toFixed(5)}) translate(-585 -355)`;
       const crispIn = easeOutCubic(seg(u, 1900, 2350));
       if (crispMarkRef.current) {
         crispMarkRef.current.setAttribute("opacity", crispIn.toFixed(3));
@@ -212,35 +221,19 @@ function MergeScene({
     let startTime = 0;
     let cancelled = false;
 
-    const preload = Promise.all(
-      FOUNDERS.map(
-        (f) =>
-          new Promise<void>((resolve) => {
-            const img = new Image();
-            img.onload = () => resolve();
-            img.onerror = () => resolve();
-            img.src = f.src;
-          }),
-      ),
-    );
-    const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 400));
-
-    Promise.race([preload, timeout]).then(() => {
+    const tick = (now: number) => {
       if (cancelled) return;
-      const tick = (now: number) => {
-        if (cancelled) return;
-        if (!startTime) startTime = now;
-        const t = now - startTime;
-        if (t >= MERGE_MS) {
-          apply(MERGE_MS);
-          doneRef.current();
-          return;
-        }
-        apply(t);
-        raf = requestAnimationFrame(tick);
-      };
+      if (!startTime) startTime = now;
+      const t = now - startTime;
+      if (t >= MERGE_MS) {
+        apply(MERGE_MS);
+        doneRef.current();
+        return;
+      }
+      apply(t);
       raf = requestAnimationFrame(tick);
-    });
+    };
+    raf = requestAnimationFrame(tick);
 
     return () => {
       cancelled = true;
@@ -284,19 +277,16 @@ function MergeScene({
       <g filter="url(#hf-goo)">
         {FOUNDERS.map((f, i) => (
           <g
-            key={f.src}
+            key={`founder-${i}`}
             ref={(el) => {
               founderRefs.current[i] = el;
             }}
             opacity="0"
           >
-            <image
-              href={f.src}
-              x={-f.w / 2}
-              y={-f.h / 2}
-              width={f.w}
-              height={f.h}
-              preserveAspectRatio="xMidYMid meet"
+            <path
+              d={f.d}
+              transform={`translate(${(-f.w / 2).toFixed(2)} ${(-f.h / 2).toFixed(2)}) scale(${f.scale.toFixed(5)})`}
+              fill="currentColor"
             />
           </g>
         ))}
