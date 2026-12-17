@@ -67,7 +67,7 @@ export async function fetchRoleMembers(groupId: string, roleId: number, cap = 10
   let cursor: string | null = "";
   while (cursor !== null && out.length < cap) {
     const page: Page = await getJson<Page>(
-      `https://groups.roblox.com/v1/groups/${groupId}/roles/${roleId}/users?limit=100&sortOrder=Asc${cursor ? `&cursor=${cursor}` : ""}`,
+      `https://groups.roblox.com/v1/groups/${groupId}/roles/${roleId}/users?limit=100&sortOrder=Asc${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
     );
     out.push(...page.data);
     cursor = page.nextPageCursor;

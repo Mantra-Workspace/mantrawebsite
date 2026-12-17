@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { anonClient } from "./service.server";
+import { hasSiteRole, requireRole, requireSiteRole } from "./access.server";
 
 // Site-wide features: plans, announcements, the web moderation queue and feature requests.
 // Every write goes through a database rule or a SECURITY DEFINER function that checks the
@@ -61,6 +62,7 @@ export const adminUpdatePlanLimits = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
     const { error } = await context.supabase.rpc("mantra_admin_update_plan_limits", {
       p_plan: data.plan,
       p: data.values,
@@ -73,6 +75,7 @@ export const adminSetWorkspaceLimit = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ userId: z.string().uuid(), limit: nullableCount }))
   .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
     const { error } = await context.supabase.rpc("mantra_admin_set_workspace_limit", {
       p_user: data.userId,
       p_limit: data.limit,
@@ -85,6 +88,7 @@ export const adminSetMemberLimit = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ workspaceId: z.string().uuid(), limit: nullableCount }))
   .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
     const { error } = await context.supabase.rpc("mantra_admin_set_member_limit", {
       p_workspace: data.workspaceId,
       p_limit: data.limit,
@@ -117,6 +121,7 @@ export const getSiteAnnouncements = createServerFn({ method: "GET" }).handler(as
 export const adminListSiteAnnouncements = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
     const { data, error } = await context.supabase
       .from("site_announcements")
       .select("id, title, body, tone, active, created_at")
@@ -139,6 +144,7 @@ export const adminSaveSiteAnnouncement = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
     const q = context.supabase.from("site_announcements");
     const { id, remove, ...values } = data;
     const { error } =
@@ -183,6 +189,10 @@ export const listFlags = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ context, data }) => {
+    if (data.scope === "site") await requireSiteRole(context.supabase, context.userId, "moderator");
+    else if (!data.workspaceId) throw new Error("Pick a workspace.");
+    else if (!(await hasSiteRole(context.supabase, context.userId, "moderator")))
+      await requireRole(context.supabase, data.workspaceId, context.userId, "manager");
     let q = context.supabase
       .from("flags")
       .select("*")
@@ -206,6 +216,18 @@ export const reviewFlag = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    const { data: flag } = await context.supabase
+      .from("flags")
+      .select("scope, workspace_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!flag) throw new Error("Flag not found.");
+    const f = flag as { scope: string; workspace_id: string | null };
+    if (!(await hasSiteRole(context.supabase, context.userId, "moderator"))) {
+      if (f.scope !== "workspace" || !f.workspace_id)
+        throw new Error("You don't have access to this page.");
+      await requireRole(context.supabase, f.workspace_id, context.userId, "manager");
+    }
     const { error } = await context.supabase
       .from("flags")
       .update({
@@ -254,6 +276,7 @@ export const suspendWorkspace = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "moderator");
     const { error } = await context.supabase.rpc("mantra_mod_suspend_workspace", {
       p_workspace: data.workspaceId,
       p_suspend: data.suspend,
@@ -282,6 +305,10 @@ export const listFeatureRequests = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ workspaceId: z.string().uuid().optional() }))
   .handler(async ({ context, data }) => {
+    if (data.workspaceId) {
+      if (!(await hasSiteRole(context.supabase, context.userId, "staff")))
+        await requireRole(context.supabase, data.workspaceId, context.userId, "staff");
+    } else await requireSiteRole(context.supabase, context.userId, "staff");
     let q = context.supabase
       .from("feature_requests")
       .select("*, workspace:workspaces(name)")
@@ -304,6 +331,19 @@ export const submitFeatureRequest = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, data.workspaceId, context.userId, "admin");
+    const { data: ws } = await context.supabase
+      .from("workspaces")
+      .select("plan")
+      .eq("id", data.workspaceId)
+      .maybeSingle();
+    const { data: limits } = await context.supabase
+      .from("plan_limits")
+      .select("feature_requests")
+      .eq("plan", (ws as { plan?: string } | null)?.plan ?? "free")
+      .maybeSingle();
+    if (!(limits as { feature_requests?: boolean } | null)?.feature_requests)
+      throw new Error("Feature requests are part of Ultra.");
     const { error } = await context.supabase.from("feature_requests").insert({
       workspace_id: data.workspaceId,
       title: data.title,
@@ -327,6 +367,7 @@ export const reviewFeatureRequest = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
     const { error } = await context.supabase
       .from("feature_requests")
       .update({

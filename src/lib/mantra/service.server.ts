@@ -31,13 +31,20 @@ export function anonClient() {
   });
 }
 
-/** Service-role client: bypasses row level security. Use for the few server-only actions. */
-export function serviceClient() {
+/**
+ * Service-role client: bypasses row level security. Use for server-only actions.
+ * With `actingUser`, database functions see that user as the caller (public.mantra_uid()),
+ * so permission checks inside the database work for website (cookie) logins too.
+ */
+export function serviceClient(actingUser?: string) {
   const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!key) throw new Error("The server is missing SUPABASE_SERVICE_ROLE_KEY.");
   return createClient(url(), key, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: keyFetch(key) },
+    global: {
+      fetch: keyFetch(key),
+      ...(actingUser ? { headers: { "x-mantra-user": actingUser } } : {}),
+    },
   });
 }
 

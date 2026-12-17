@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { requireRole, workspaceRole } from "./access.server";
+import { requireRole, workspaceRole, hasSiteRole } from "./access.server";
 import {
   fetchHeadshots,
   fetchRobloxGroup,
@@ -117,6 +117,17 @@ export const createWorkspace = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(createWorkspaceInput)
   .handler(async ({ context, data }) => {
+    const { data: settings } = await context.supabase
+      .from("site_settings")
+      .select("workspace_creation_enabled")
+      .eq("id", 1)
+      .maybeSingle();
+    if (
+      (settings as { workspace_creation_enabled?: boolean } | null)?.workspace_creation_enabled ===
+        false &&
+      !(await hasSiteRole(context.supabase, context.userId, "admin"))
+    )
+      throw new Error("New workspaces are paused right now. Check back soon.");
     const group = await fetchRobloxGroup(data.roblox_group_id).catch(() => null);
     const base = {
       owner_id: context.userId,
@@ -219,6 +230,13 @@ export const joinWorkspace = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ code: z.string().trim().min(4).max(32) }))
   .handler(async ({ context, data }) => {
+    // The database function checks suspensions and the plan's member limit. It knows who is
+    // joining through mantra_uid(); the plain insert below is only for databases that
+    // haven't been updated yet.
+    const rpc = await context.supabase.rpc("mantra_join_workspace", { p_code: data.code });
+    if (!rpc.error) return { id: rpc.data as string };
+    if (context.session !== "cookie" || !/sign in first/i.test(rpc.error.message ?? ""))
+      fail(rpc.error, "That invite code did not work.");
     if (context.session === "cookie") {
       const code = data.code.toLowerCase().trim();
       const { data: ws, error } = await context.supabase
@@ -232,7 +250,8 @@ export const joinWorkspace = createServerFn({ method: "POST" })
       const ins = await context.supabase
         .from("workspace_members")
         .insert({ workspace_id: wsId, user_id: context.userId, role: "staff" });
-      if (ins.error && ins.error.code !== "23505") fail(ins.error, "That invite code did not work.");
+      if (ins.error && ins.error.code !== "23505")
+        fail(ins.error, "That invite code did not work.");
       return { id: wsId };
     }
     const { data: wsId, error } = await context.supabase.rpc("mantra_join_workspace", {
@@ -384,24 +403,33 @@ export const syncRoster = createServerFn({ method: "POST" })
     >;
     if (!roblox_group_id) throw new Error("Link a Roblox group first.");
     const group = await fetchRobloxGroup(roblox_group_id);
-    const staffRoles = group.roles.filter(
-      (r) => r.rank >= Math.max(1, min_staff_rank) && r.rank < 255,
-    );
+    // Every rank from the lowest staff rank up to and including the owner (255).
+    const staffRoles = group.roles
+      .filter((r) => r.rank >= Math.max(1, min_staff_rank) && r.memberCount > 0)
+      .sort((a, b) => b.rank - a.rank);
     const rows: Omit<StaffMember, "id" | "status" | "notes">[] = [];
-    for (const role of staffRoles) {
-      const users = await fetchRoleMembers(roblox_group_id, role.id, 500);
-      for (const u of users) {
-        rows.push({
-          workspace_id: data.id,
-          roblox_user_id: u.userId,
-          roblox_username: u.username,
-          display_name: u.displayName,
-          rank_number: role.rank,
-          rank_name: role.name,
-          synced_at: new Date().toISOString(),
-        });
+    const now = new Date().toISOString();
+    // A few ranks at a time keeps it quick without tripping Roblox's rate limit.
+    for (let i = 0; i < staffRoles.length && rows.length < 2000; i += 4) {
+      const batch = staffRoles.slice(i, i + 4);
+      const results = await Promise.all(
+        batch.map((role) =>
+          fetchRoleMembers(roblox_group_id, role.id, 500).then((users) => ({ role, users })),
+        ),
+      );
+      for (const { role, users } of results) {
+        for (const u of users) {
+          rows.push({
+            workspace_id: data.id,
+            roblox_user_id: u.userId,
+            roblox_username: u.username,
+            display_name: u.displayName,
+            rank_number: role.rank,
+            rank_name: role.name,
+            synced_at: now,
+          });
+        }
       }
-      if (rows.length >= 2000) break;
     }
     if (rows.length) {
       const up = await context.supabase
@@ -409,14 +437,22 @@ export const syncRoster = createServerFn({ method: "POST" })
         .upsert(rows, { onConflict: "workspace_id,roblox_user_id" });
       if (up.error) fail(up.error, "The roster could not be saved.");
     }
-    // Anyone no longer holding a staff rank is marked inactive.
-    const keep = rows.map((r) => r.roblox_user_id);
-    let stale = context.supabase
+    // Everyone synced in this run carries this run's timestamp, so no ID lists go in the URL.
+    // Back on a staff rank: active again. Not seen this run: no longer staff, so inactive.
+    await context.supabase
       .from("staff_members")
-      .update({ status: "inactive" })
-      .eq("workspace_id", data.id);
-    if (keep.length) stale = stale.not("roblox_user_id", "in", `(${keep.join(",")})`);
-    await stale;
+      .update({ status: "active" })
+      .eq("workspace_id", data.id)
+      .eq("synced_at", now)
+      .eq("status", "inactive");
+    if (rows.length) {
+      await context.supabase
+        .from("staff_members")
+        .update({ status: "inactive" })
+        .eq("workspace_id", data.id)
+        .lt("synced_at", now)
+        .neq("status", "inactive");
+    }
     return { synced: rows.length, roles: staffRoles.length };
   });
 
@@ -753,7 +789,12 @@ export const deleteRecord = createServerFn({ method: "POST" })
         bot_jobs: "manager",
         mod_cases: "manager",
       };
-      await requireRole(context.supabase, data.workspaceId, context.userId, min[data.table] ?? "manager");
+      await requireRole(
+        context.supabase,
+        data.workspaceId,
+        context.userId,
+        min[data.table] ?? "manager",
+      );
     }
     const { error } = await context.supabase
       .from(data.table)

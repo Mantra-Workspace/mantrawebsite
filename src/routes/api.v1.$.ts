@@ -99,8 +99,132 @@ async function handle(request: Request, path: string): Promise<Response> {
   const ok = (data: unknown) => json(200, { data }, usage);
   const route = `${method} ${path.replace(/\/+$/, "")}`;
 
+  // ---------------------------------------------------- Roblox games and Discord bots (Free)
+  // GET roblox/{robloxUserId}: is this player staff here? rank, leave and this week's points.
+  // GET discord/{discordUserId}: the Roblox account a Discord member verified with, plus the same.
+  const lookup = /^GET (roblox|discord)\/(\d{1,20})$/.exec(route);
+  if (lookup) {
+    const [, kind, idText] = lookup as unknown as [string, "roblox" | "discord", string];
+    let robloxId: number | null = kind === "roblox" ? Number(idText) : null;
+    let discordId: string | null = kind === "discord" ? idText : null;
+    let robloxName: string | null = null;
+    const { data: link } = await (
+      kind === "discord"
+        ? db
+            .from("verified_accounts")
+            .select("discord_id, roblox_user_id, roblox_username")
+            .eq("discord_id", idText)
+        : db
+            .from("verified_accounts")
+            .select("discord_id, roblox_user_id, roblox_username")
+            .eq("roblox_user_id", Number(idText))
+    ).limit(1);
+    const acc = (link ?? [])[0] as
+      { discord_id: string; roblox_user_id: number; roblox_username: string } | undefined;
+    if (acc) {
+      robloxId = acc.roblox_user_id;
+      robloxName = acc.roblox_username;
+    }
+    if (kind === "discord" && !acc)
+      return err(404, "not_verified", "That Discord user hasn't verified with Mantra.");
+    const { data: staffRow } = await db
+      .from("staff_members")
+      .select("roblox_username, rank_number, rank_name, status")
+      .eq("workspace_id", ws)
+      .eq("roblox_user_id", robloxId!)
+      .maybeSingle();
+    const staff = staffRow as {
+      roblox_username: string;
+      rank_number: number;
+      rank_name: string;
+      status: string;
+    } | null;
+    // The Discord ID behind a Roblox account is only shared for this workspace's own staff.
+    if (kind === "roblox") discordId = staff && acc ? acc.discord_id : null;
+    const since = new Date(Date.now() - 7 * 86400000);
+    const [{ data: logs }, { data: msgs }, { data: wsRow }] = await Promise.all([
+      db
+        .from("activity_logs")
+        .select("minutes")
+        .eq("workspace_id", ws)
+        .eq("roblox_user_id", robloxId!)
+        .gte("started_at", since.toISOString()),
+      acc
+        ? db
+            .from("message_activity")
+            .select("messages")
+            .eq("workspace_id", ws)
+            .eq("discord_id", acc.discord_id)
+            .gte("day", since.toISOString().slice(0, 10))
+        : Promise.resolve({ data: [] }),
+      db.from("workspaces").select("quota_mode, quota_points").eq("id", ws).single(),
+    ]);
+    const w = (wsRow ?? {}) as { quota_mode?: string; quota_points?: number };
+    const minutes = ((logs ?? []) as { minutes: number }[]).reduce((n, r) => n + r.minutes, 0);
+    const messages = ((msgs ?? []) as { messages: number }[]).reduce((n, r) => n + r.messages, 0);
+    const mode = w.quota_mode ?? "game";
+    const points = (mode !== "discord" ? minutes * 3 : 0) + (mode !== "game" ? messages * 3 : 0);
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: leave } = await db
+      .from("notices")
+      .select("starts_on, ends_on")
+      .eq("workspace_id", ws)
+      .eq("status", "approved")
+      .ilike("member_name", staff?.roblox_username ?? robloxName ?? "")
+      .lte("starts_on", today)
+      .gte("ends_on", today)
+      .limit(1);
+    return ok({
+      roblox_user_id: robloxId,
+      roblox_username: staff?.roblox_username ?? robloxName,
+      discord_id: discordId,
+      verified: !!acc,
+      is_staff: !!staff && staff.status !== "inactive",
+      rank_number: staff?.rank_number ?? null,
+      rank_name: staff?.rank_name ?? null,
+      status: staff?.status ?? null,
+      on_leave: (leave ?? []).length > 0,
+      week: {
+        points,
+        quota: w.quota_points ?? 0,
+        met: !w.quota_points || points >= w.quota_points,
+        minutes_in_game: minutes,
+        messages,
+      },
+    });
+  }
+
   switch (route) {
     // ------------------------------------------------------------------ Free
+    case "GET leaderboard": {
+      const days = Math.min(30, Math.max(1, Number(url.searchParams.get("days")) || 7));
+      const since = new Date(Date.now() - days * 86400000);
+      const { data } = await db
+        .from("activity_logs")
+        .select("roblox_user_id, roblox_username, minutes")
+        .eq("workspace_id", ws)
+        .gte("started_at", since.toISOString())
+        .limit(10000);
+      const totals = new Map<
+        number,
+        { roblox_user_id: number; roblox_username: string; minutes: number }
+      >();
+      for (const r of (data ?? []) as {
+        roblox_user_id: number;
+        roblox_username: string;
+        minutes: number;
+      }[]) {
+        const t = totals.get(r.roblox_user_id) ?? { ...r, minutes: 0 };
+        t.minutes += r.minutes;
+        totals.set(r.roblox_user_id, t);
+      }
+      return ok(
+        [...totals.values()]
+          .map((t) => ({ ...t, points: t.minutes * 3 }))
+          .sort((a, b) => b.points - a.points)
+          .slice(0, 50),
+      );
+    }
     case "GET workspace": {
       const { data } = await db
         .from("workspaces")

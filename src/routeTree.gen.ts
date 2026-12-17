@@ -13,7 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as MantraRouteImport } from './routes/mantra'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SupportRouteImport } from './routes/support'
@@ -54,9 +57,24 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FeaturesRoute = FeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MantraRoute = MantraRouteImport.update({
+  id: '/mantra',
+  path: '/mantra',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -161,7 +179,10 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/features': typeof FeaturesRoute
   '/help': typeof HelpRoute
+  '/mantra': typeof MantraRoute
+  '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
@@ -187,7 +208,10 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/features': typeof FeaturesRoute
   '/help': typeof HelpRoute
+  '/mantra': typeof MantraRoute
+  '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
@@ -213,7 +237,10 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/features': typeof FeaturesRoute
   '/help': typeof HelpRoute
+  '/mantra': typeof MantraRoute
+  '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
@@ -241,7 +268,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/dashboard'
+    | '/features'
     | '/help'
+    | '/mantra'
+    | '/pricing'
     | '/privacy'
     | '/setup'
     | '/support'
@@ -267,7 +297,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/dashboard'
+    | '/features'
     | '/help'
+    | '/mantra'
+    | '/pricing'
     | '/privacy'
     | '/setup'
     | '/support'
@@ -292,7 +325,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/dashboard'
+    | '/features'
     | '/help'
+    | '/mantra'
+    | '/pricing'
     | '/privacy'
     | '/setup'
     | '/support'
@@ -319,7 +355,10 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
+  FeaturesRoute: typeof FeaturesRoute
   HelpRoute: typeof HelpRoute
+  MantraRoute: typeof MantraRoute
+  PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   SetupRoute: typeof SetupRoute
   SupportRoute: typeof SupportRoute
@@ -359,11 +398,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/features': {
+      id: '/features'
+      path: '/features'
+      fullPath: '/features'
+      preLoaderRoute: typeof FeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/help': {
       id: '/help'
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mantra': {
+      id: '/mantra'
+      path: '/mantra'
+      fullPath: '/mantra'
+      preLoaderRoute: typeof MantraRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -541,7 +601,10 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
+  FeaturesRoute: FeaturesRoute,
   HelpRoute: HelpRoute,
+  MantraRoute: MantraRoute,
+  PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   SetupRoute: SetupRoute,
   SupportRoute: SupportRoute,

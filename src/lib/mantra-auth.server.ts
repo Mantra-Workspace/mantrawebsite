@@ -20,7 +20,7 @@ export const requireMantraAuth = createMiddleware({ type: "function" }).server(a
     setResponseHeader("Cache-Control", "private, no-store");
     return next({
       context: {
-        supabase: serviceClient(),
+        supabase: serviceClient(user.id),
         userId: user.id,
         user,
         session: "cookie" as "cookie" | "supabase",

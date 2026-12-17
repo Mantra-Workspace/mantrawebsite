@@ -347,6 +347,7 @@ function metadataFor(profile: OAuthProfile) {
     provider_id: profile.providerId,
     [`${profile.provider}_id`]: profile.providerId,
     [`${profile.provider}_name`]: profile.username,
+    [`${profile.provider}_avatar`]: profile.avatarUrl,
     ...(profile.provider === "roblox" ? { roblox_username: profile.username } : {}),
   };
 }
@@ -414,6 +415,13 @@ async function findOrCreateUser(profile: OAuthProfile) {
     await saveVerifiedLink(admin, user.id, merged);
     return data.user ?? user;
   }
+  const { data: settings } = await admin
+    .from("site_settings")
+    .select("signups_enabled")
+    .eq("id", 1)
+    .maybeSingle();
+  if ((settings as { signups_enabled?: boolean } | null)?.signups_enabled === false)
+    throw new Error("New accounts are paused right now. Check back soon.");
   const email = profile.email ?? `${profile.provider}-${profile.providerId}@login.mantra.invalid`;
   const { data, error } = await admin.auth.admin.createUser({
     email,
