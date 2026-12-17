@@ -1,0 +1,183 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Empty, ErrorNote, Field, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
+import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
+import type { MantraDocument } from "@/lib/mantra/types";
+
+export const Route = createFileRoute("/w/$workspaceId/documents")({ component: DocumentsPage });
+
+function DocumentsPage() {
+  const { workspaceId } = Route.useParams();
+  const ws = useWorkspace(workspaceId).data;
+  const docs = useRecords<MantraDocument>("documents", workspaceId);
+  const save = useSaveRecord("documents", workspaceId);
+  const remove = useDeleteRecord("documents", workspaceId);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Partial<MantraDocument> | null>(null);
+  const manager = can(ws?.my_role, "manager");
+
+  useEffect(() => {
+    if (!selected && docs.data?.[0]) setSelected(docs.data[0].id);
+  }, [docs.data, selected]);
+
+  const current = docs.data?.find((d) => d.id === selected);
+  const groups = new Map<string, MantraDocument[]>();
+  for (const d of docs.data ?? []) groups.set(d.category, [...(groups.get(d.category) ?? []), d]);
+
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="Documents"
+        title="Handbooks & guides"
+        text="Your handbook, training guides and rules."
+        actions={
+          manager && (
+            <button
+              className="btn btn-light"
+              onClick={() => setEditing({ title: "", category: "General", content: "" })}
+            >
+              <Plus size={16} /> New document
+            </button>
+          )
+        }
+      />
+      {docs.error ? (
+        <ErrorNote error={docs.error} />
+      ) : docs.isPending ? (
+        <Spinner />
+      ) : editing ? (
+        <form
+          className="card form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(
+              {
+                ...(editing.id ? { recordId: editing.id } : {}),
+                values: {
+                  title: editing.title,
+                  category: editing.category,
+                  content: editing.content ?? "",
+                },
+              },
+              {
+                onSuccess: (row) => {
+                  toast.success("Document saved.");
+                  setSelected(String(row["id"]));
+                  setEditing(null);
+                },
+              },
+            );
+          }}
+        >
+          <div className="form-row">
+            <Field label="Title">
+              <input
+                value={editing.title ?? ""}
+                onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                required
+                minLength={2}
+                maxLength={100}
+              />
+            </Field>
+            <Field label="Category">
+              <input
+                value={editing.category ?? ""}
+                onChange={(e) => setEditing({ ...editing, category: e.target.value })}
+                required
+                minLength={2}
+                maxLength={40}
+              />
+            </Field>
+          </div>
+          <Field
+            label="Content"
+            hint="Plain text. Blank lines start new paragraphs; lines starting with # become headings."
+          >
+            <textarea
+              className="doc-editor"
+              value={editing.content ?? ""}
+              onChange={(e) => setEditing({ ...editing, content: e.target.value })}
+              rows={18}
+            />
+          </Field>
+          <div className="form-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+            <button className="btn btn-light" disabled={save.isPending}>
+              Save document
+            </button>
+          </div>
+        </form>
+      ) : !docs.data.length ? (
+        <Empty
+          icon={<FileText size={22} />}
+          title="No documents yet"
+          text="Write your staff handbook, training guide or rules."
+        />
+      ) : (
+        <div className="docs">
+          <nav className="card docs-nav">
+            {[...groups.entries()].map(([cat, items]) => (
+              <div key={cat}>
+                <span className="side-label">{cat}</span>
+                {items.map((d) => (
+                  <button
+                    key={d.id}
+                    className={`side-item ${d.id === selected ? "is-active" : ""}`}
+                    onClick={() => setSelected(d.id)}
+                  >
+                    <FileText size={14} /> <span>{d.title}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+          {current && (
+            <article className="card doc">
+              <div className="doc-head">
+                <div>
+                  <span className="chip">{current.category}</span>
+                  <h2>{current.title}</h2>
+                  <small className="muted">Updated {timeAgo(current.updated_at)}</small>
+                </div>
+                {manager && (
+                  <div className="page-actions">
+                    <button className="btn btn-outline btn-sm" onClick={() => setEditing(current)}>
+                      <Pencil size={14} /> Edit
+                    </button>
+                    <button
+                      className="icon-btn"
+                      aria-label="Delete"
+                      onClick={() => {
+                        if (confirm("Delete this document?")) {
+                          remove.mutate(current.id);
+                          setSelected(null);
+                        }
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="doc-body">
+                {current.content
+                  .split(/\n{2,}/)
+                  .map((block, i) =>
+                    block.startsWith("#") ? (
+                      <h3 key={i}>{block.replace(/^#+\s*/, "")}</h3>
+                    ) : (
+                      <p key={i}>{block}</p>
+                    ),
+                  )}
+              </div>
+            </article>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

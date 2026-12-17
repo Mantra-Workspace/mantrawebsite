@@ -1,0 +1,557 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireMantraAuth } from "../mantra-auth.server";
+import { fetchHeadshots, fetchRobloxGroup, fetchRoleMembers } from "./roblox.server";
+import type {
+  ActivityLog,
+  MemberRole,
+  StaffMember,
+  Workspace,
+  WorkspaceMember,
+  WorkspaceSummary,
+} from "./types";
+
+// ---------------------------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------------------------
+type PgError = { code?: string; message?: string } | null;
+
+/** Turns a Supabase error into a message a person can act on. */
+function fail(error: PgError, fallback: string): never {
+  const code = error?.code ?? "";
+  if (code === "42P01" || code === "PGRST205" || code === "PGRST202" || code === "42703") {
+    throw new Error("Mantra database update pending: apply docs/database.sql through Lovable.");
+  }
+  if (code === "42501" || code === "PGRST301")
+    throw new Error("You don't have permission to do that.");
+  if (error?.message && code === "P0001") throw new Error(error.message);
+  throw new Error(fallback);
+}
+
+const id = z.string().uuid();
+const snowflake = z.string().regex(/^\d{17,20}$/, "Enter a valid Discord ID (17–20 digits).");
+const groupId = z.string().regex(/^\d{1,12}$/, "Enter a numeric Roblox group ID.");
+
+// ---------------------------------------------------------------------------------------------
+// Workspaces
+// ---------------------------------------------------------------------------------------------
+export const listMyWorkspaces = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("workspace_members")
+      .select("role, workspace:workspaces(*)")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false });
+    if (error) {
+      // Before the v2 schema exists, fall back to owned workspaces.
+      const owned = await context.supabase
+        .from("workspaces")
+        .select("*")
+        .eq("owner_id", context.userId);
+      if (owned.error) fail(owned.error, "Your workspaces could not be loaded.");
+      return (owned.data as Workspace[]).map((w) => ({ ...w, my_role: "owner" as const }));
+    }
+    return (data as unknown as { role: MemberRole; workspace: Workspace | null }[])
+      .filter((r) => r.workspace)
+      .map((r) => ({
+        ...(r.workspace as Workspace),
+        my_role: r.role,
+      })) satisfies WorkspaceSummary[];
+  });
+
+export const getWorkspace = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { data: ws, error } = await context.supabase
+      .from("workspaces")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) fail(error, "This workspace could not be loaded.");
+    if (!ws) throw new Error("Workspace not found, or you are not a member.");
+    const workspace = ws as Workspace;
+    let role: MemberRole = workspace.owner_id === context.userId ? "owner" : "staff";
+    const member = await context.supabase
+      .from("workspace_members")
+      .select("role")
+      .eq("workspace_id", data.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!member.error && member.data) role = (member.data as { role: MemberRole }).role;
+    return {
+      ...workspace,
+      discord_roles: workspace.discord_roles ?? [],
+      discord_channels: workspace.discord_channels ?? [],
+      my_role: role,
+    } as WorkspaceSummary;
+  });
+
+export const createWorkspaceInput = z.object({
+  name: z.string().trim().min(2, "Use at least 2 characters.").max(60),
+  description: z.string().trim().max(200).optional(),
+  roblox_group_id: groupId,
+  discord_server_id: snowflake.optional().or(z.literal("")),
+});
+
+export const createWorkspace = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(createWorkspaceInput)
+  .handler(async ({ context, data }) => {
+    const group = await fetchRobloxGroup(data.roblox_group_id).catch(() => null);
+    const base = {
+      owner_id: context.userId,
+      name: data.name,
+      roblox_group_id: data.roblox_group_id,
+      discord_server_id: data.discord_server_id || null,
+    };
+    const extended = {
+      ...base,
+      description: data.description ?? null,
+      roblox_group_name: group?.name ?? null,
+      roblox_group_icon: group?.iconUrl ?? null,
+    };
+    let res = await context.supabase.from("workspaces").insert(extended).select().single();
+    if (res.error?.code === "PGRST204" || res.error?.code === "42703") {
+      // v2 columns are not there yet: save the basics.
+      res = await context.supabase.from("workspaces").insert(base).select().single();
+    }
+    if (res.error) fail(res.error, "Your workspace could not be created.");
+    return res.data as Workspace;
+  });
+
+const workspacePatch = z
+  .object({
+    name: z.string().trim().min(2).max(60),
+    description: z.string().trim().max(200).nullable(),
+    roblox_group_id: groupId,
+    discord_server_id: snowflake.nullable(),
+    min_staff_rank: z.number().int().min(0).max(255),
+    activity_quota_minutes: z.number().int().min(0).max(10080),
+    nickname_template: z.string().trim().min(1).max(60),
+    verification_enabled: z.boolean(),
+    role_sync_enabled: z.boolean(),
+    welcome_enabled: z.boolean(),
+    verified_role_id: snowflake.nullable(),
+    unverified_role_id: snowflake.nullable(),
+    welcome_channel_id: snowflake.nullable(),
+    welcome_message: z.string().trim().min(1).max(500),
+    log_channel_id: snowflake.nullable(),
+    session_channel_id: snowflake.nullable(),
+  })
+  .partial();
+
+export const updateWorkspace = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, patch: workspacePatch }))
+  .handler(async ({ context, data }) => {
+    const patch: Record<string, unknown> = { ...data.patch };
+    if (data.patch.roblox_group_id) {
+      const group = await fetchRobloxGroup(data.patch.roblox_group_id);
+      patch["roblox_group_name"] = group.name;
+      patch["roblox_group_icon"] = group.iconUrl;
+    }
+    const { data: ws, error } = await context.supabase
+      .from("workspaces")
+      .update(patch)
+      .eq("id", data.id)
+      .select()
+      .single();
+    if (error) fail(error, "Settings could not be saved.");
+    return ws as Workspace;
+  });
+
+export const deleteWorkspace = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase
+      .from("workspaces")
+      .delete()
+      .eq("id", data.id)
+      .eq("owner_id", context.userId);
+    if (error) fail(error, "The workspace could not be deleted.");
+    return { ok: true };
+  });
+
+export const joinWorkspace = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ code: z.string().trim().min(4).max(32) }))
+  .handler(async ({ context, data }) => {
+    const { data: wsId, error } = await context.supabase.rpc("mantra_join_workspace", {
+      p_code: data.code,
+    });
+    if (error) fail(error, "That invite code did not work.");
+    return { id: wsId as string };
+  });
+
+export const rotateCode = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, kind: z.enum(["invite", "game_key"]) }))
+  .handler(async ({ context, data }) => {
+    const fn = data.kind === "invite" ? "mantra_rotate_invite" : "mantra_rotate_game_key";
+    const { data: code, error } = await context.supabase.rpc(fn, { ws: data.id });
+    if (error) fail(error, "A new code could not be generated.");
+    return { code: code as string };
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Team members (people with dashboard access)
+// ---------------------------------------------------------------------------------------------
+export const listMembers = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await context.supabase
+      .from("workspace_members")
+      .select("workspace_id, user_id, role, created_at")
+      .eq("workspace_id", data.id)
+      .order("created_at");
+    if (error) fail(error, "Members could not be loaded.");
+    const members = rows as Omit<WorkspaceMember, "display_name" | "avatar_url">[];
+    const { data: profiles } = await context.supabase
+      .from("profiles")
+      .select("id, display_name, avatar_url")
+      .in(
+        "id",
+        members.map((m) => m.user_id),
+      );
+    const byId = new Map(
+      (profiles ?? []).map(
+        (p: { id: string; display_name: string | null; avatar_url: string | null }) => [p.id, p],
+      ),
+    );
+    return members.map((m) => ({
+      ...m,
+      display_name: byId.get(m.user_id)?.display_name ?? null,
+      avatar_url: byId.get(m.user_id)?.avatar_url ?? null,
+    })) satisfies WorkspaceMember[];
+  });
+
+export const setMemberRole = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({ id, userId: id, role: z.enum(["admin", "manager", "staff"]).nullable() }),
+  )
+  .handler(async ({ context, data }) => {
+    const q = context.supabase.from("workspace_members");
+    const { error } =
+      data.role === null
+        ? await q.delete().eq("workspace_id", data.id).eq("user_id", data.userId)
+        : await q
+            .update({ role: data.role })
+            .eq("workspace_id", data.id)
+            .eq("user_id", data.userId);
+    if (error) fail(error, "The member could not be updated.");
+    return { ok: true };
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Roblox
+// ---------------------------------------------------------------------------------------------
+export const lookupRobloxGroup = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ groupId }))
+  .handler(async ({ data }) => fetchRobloxGroup(data.groupId));
+
+export const robloxHeadshots = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ userIds: z.array(z.number().int().positive()).max(500) }))
+  .handler(async ({ data }) => fetchHeadshots(data.userIds));
+
+export const syncRoster = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { data: ws, error } = await context.supabase
+      .from("workspaces")
+      .select("roblox_group_id, min_staff_rank")
+      .eq("id", data.id)
+      .single();
+    if (error) fail(error, "The workspace could not be loaded.");
+    const { roblox_group_id, min_staff_rank } = ws as Pick<
+      Workspace,
+      "roblox_group_id" | "min_staff_rank"
+    >;
+    if (!roblox_group_id) throw new Error("Link a Roblox group first.");
+    const group = await fetchRobloxGroup(roblox_group_id);
+    const staffRoles = group.roles.filter(
+      (r) => r.rank >= Math.max(1, min_staff_rank) && r.rank < 255,
+    );
+    const rows: Omit<StaffMember, "id" | "status" | "notes">[] = [];
+    for (const role of staffRoles) {
+      const users = await fetchRoleMembers(roblox_group_id, role.id, 500);
+      for (const u of users) {
+        rows.push({
+          workspace_id: data.id,
+          roblox_user_id: u.userId,
+          roblox_username: u.username,
+          display_name: u.displayName,
+          rank_number: role.rank,
+          rank_name: role.name,
+          synced_at: new Date().toISOString(),
+        });
+      }
+      if (rows.length >= 2000) break;
+    }
+    if (rows.length) {
+      const up = await context.supabase
+        .from("staff_members")
+        .upsert(rows, { onConflict: "workspace_id,roblox_user_id" });
+      if (up.error) fail(up.error, "The roster could not be saved.");
+    }
+    // Anyone no longer holding a staff rank is marked inactive.
+    const keep = rows.map((r) => r.roblox_user_id);
+    let stale = context.supabase
+      .from("staff_members")
+      .update({ status: "inactive" })
+      .eq("workspace_id", data.id);
+    if (keep.length) stale = stale.not("roblox_user_id", "in", `(${keep.join(",")})`);
+    await stale;
+    return { synced: rows.length, roles: staffRoles.length };
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Activity
+// ---------------------------------------------------------------------------------------------
+export const activitySummary = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, days: z.number().int().min(1).max(90) }))
+  .handler(async ({ context, data }) => {
+    const since = new Date(Date.now() - data.days * 86400000);
+    const { data: logs, error } = await context.supabase
+      .from("activity_logs")
+      .select("roblox_user_id, roblox_username, started_at, ended_at, minutes")
+      .eq("workspace_id", data.id)
+      .gte("started_at", since.toISOString())
+      .order("started_at", { ascending: false })
+      .limit(5000);
+    if (error) fail(error, "Activity could not be loaded.");
+    const rows = logs as Omit<ActivityLog, "id" | "workspace_id">[];
+    const people = new Map<
+      number,
+      {
+        roblox_user_id: number;
+        roblox_username: string;
+        minutes: number;
+        sessions: number;
+        last_seen: string;
+      }
+    >();
+    const daily = new Map<string, number>();
+    for (let i = data.days - 1; i >= 0; i--)
+      daily.set(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10), 0);
+    for (const r of rows) {
+      const p = people.get(r.roblox_user_id) ?? {
+        roblox_user_id: r.roblox_user_id,
+        roblox_username: r.roblox_username,
+        minutes: 0,
+        sessions: 0,
+        last_seen: r.ended_at,
+      };
+      p.minutes += r.minutes;
+      p.sessions += 1;
+      if (r.ended_at > p.last_seen) p.last_seen = r.ended_at;
+      people.set(r.roblox_user_id, p);
+      const day = r.started_at.slice(0, 10);
+      if (daily.has(day)) daily.set(day, (daily.get(day) ?? 0) + r.minutes);
+    }
+    return {
+      totalMinutes: rows.reduce((s, r) => s + r.minutes, 0),
+      sessions: rows.length,
+      people: [...people.values()].sort((a, b) => b.minutes - a.minutes),
+      daily: [...daily.entries()].map(([day, minutes]) => ({ day, minutes })),
+      recent: rows.slice(0, 15),
+    };
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Generic workspace records. RLS decides who may read or write each table;
+// zod decides what may be written.
+// ---------------------------------------------------------------------------------------------
+const iso = z.string().datetime({ offset: true });
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const recordSchemas = {
+  sessions: z.object({
+    title: z.string().trim().min(2).max(80),
+    kind: z.enum(["training", "shift", "interview", "meeting", "event"]),
+    starts_at: iso,
+    duration_minutes: z.number().int().min(5).max(720),
+    host_name: z.string().trim().max(40).nullable(),
+    description: z.string().trim().max(1000).nullable(),
+    status: z.enum(["scheduled", "live", "completed", "cancelled"]),
+  }),
+  notices: z.object({
+    member_name: z.string().trim().min(2).max(40),
+    reason: z.string().trim().min(3).max(500),
+    starts_on: day,
+    ends_on: day,
+    status: z.enum(["pending", "approved", "denied"]),
+  }),
+  staff_actions: z.object({
+    target_name: z.string().trim().min(2).max(40),
+    target_roblox_id: z.number().int().positive().nullable(),
+    kind: z.enum([
+      "promotion",
+      "demotion",
+      "warning",
+      "strike",
+      "suspension",
+      "termination",
+      "note",
+    ]),
+    reason: z.string().trim().min(3).max(1000),
+    from_rank: z.string().trim().max(40).nullable(),
+    to_rank: z.string().trim().max(40).nullable(),
+    created_by_name: z.string().trim().max(60).nullable(),
+  }),
+  wall_posts: z.object({
+    author_name: z.string().trim().min(1).max(60),
+    content: z.string().trim().min(1).max(2000),
+    pinned: z.boolean(),
+  }),
+  documents: z.object({
+    title: z.string().trim().min(2).max(100),
+    category: z.string().trim().min(2).max(40),
+    content: z.string().max(50000),
+  }),
+  role_binds: z.object({
+    min_rank: z.number().int().min(0).max(255),
+    max_rank: z.number().int().min(0).max(255),
+    discord_role_id: snowflake,
+    discord_role_name: z.string().max(100).nullable(),
+  }),
+  bot_jobs: z.object({
+    kind: z.enum(["sync_all", "announce_session", "refresh_guild"]),
+    payload: z.record(z.string(), z.unknown()),
+  }),
+  staff_members: z.object({
+    status: z.enum(["active", "loa", "suspended", "inactive"]),
+    notes: z.string().max(1000).nullable(),
+  }),
+} as const;
+type RecordTable = keyof typeof recordSchemas;
+/** A loosely typed row; callers cast it to an interface from ./types. */
+type Row = Record<string, string | number | boolean | null>;
+const tableName = z.enum(Object.keys(recordSchemas) as [RecordTable, ...RecordTable[]]);
+
+const orderBy: Record<RecordTable, { column: string; ascending: boolean }> = {
+  sessions: { column: "starts_at", ascending: true },
+  notices: { column: "created_at", ascending: false },
+  staff_actions: { column: "created_at", ascending: false },
+  wall_posts: { column: "created_at", ascending: false },
+  documents: { column: "title", ascending: true },
+  role_binds: { column: "min_rank", ascending: true },
+  bot_jobs: { column: "created_at", ascending: false },
+  staff_members: { column: "rank_number", ascending: false },
+};
+
+export const listRecords = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      table: tableName,
+      workspaceId: id,
+      limit: z.number().int().min(1).max(1000).optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const o = orderBy[data.table];
+    const { data: rows, error } = await context.supabase
+      .from(data.table)
+      .select("*")
+      .eq("workspace_id", data.workspaceId)
+      .order(o.column, { ascending: o.ascending })
+      .limit(data.limit ?? 200);
+    if (error) fail(error, "Records could not be loaded.");
+    return rows as Row[];
+  });
+
+export const saveRecord = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      table: tableName,
+      workspaceId: id,
+      recordId: id.optional(),
+      values: z.record(z.string(), z.unknown()),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const schema = recordSchemas[data.table];
+    const parsed = data.recordId
+      ? schema.partial().safeParse(data.values)
+      : schema.safeParse(data.values);
+    if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Check the form.");
+    const values = parsed.data as Record<string, unknown>;
+    if (data.table === "staff_members" && !data.recordId)
+      throw new Error("Staff are added by syncing the Roblox group.");
+    if (data.table === "notices" && !data.recordId) values["status"] = "pending";
+    if (data.table === "wall_posts" && !data.recordId) values["author_id"] = context.userId;
+    if (data.table === "documents") values["updated_at"] = new Date().toISOString();
+    const q = context.supabase.from(data.table);
+    const { data: row, error } = data.recordId
+      ? await q
+          .update(values)
+          .eq("id", data.recordId)
+          .eq("workspace_id", data.workspaceId)
+          .select()
+          .single()
+      : await q
+          .insert({ ...values, workspace_id: data.workspaceId })
+          .select()
+          .single();
+    if (error) fail(error, "That could not be saved.");
+    return row as Row;
+  });
+
+export const deleteRecord = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ table: tableName, workspaceId: id, recordId: id }))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase
+      .from(data.table)
+      .delete()
+      .eq("id", data.recordId)
+      .eq("workspace_id", data.workspaceId);
+    if (error) fail(error, "That could not be deleted.");
+    return { ok: true };
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Verification (Discord <-> Roblox)
+// ---------------------------------------------------------------------------------------------
+export const getMyVerification = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const identities = (context.user.identities ?? []).map((i) => ({
+      provider: i.provider,
+      id: i.id,
+      name:
+        (i.identity_data?.["preferred_username"] as string | undefined) ??
+        (i.identity_data?.["full_name"] as string | undefined) ??
+        (i.identity_data?.["name"] as string | undefined) ??
+        null,
+    }));
+    const { data } = await context.supabase
+      .from("verified_accounts")
+      .select("*")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    return {
+      discord: identities.find((i) => i.provider === "discord") ?? null,
+      roblox: identities.find((i) => i.provider.includes("roblox")) ?? null,
+      verified:
+        (data as { roblox_username: string; roblox_user_id: number; verified_at: string } | null) ??
+        null,
+    };
+  });
+
+export const verifySelf = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.rpc("mantra_verify_self");
+    if (error) fail(error, "Verification failed.");
+    return data as { roblox_username: string; roblox_user_id: number };
+  });
