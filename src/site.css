@@ -846,25 +846,111 @@ h1.auth__title {
     transition: none;
   }
 
+  /* Phones: no image on the login and signup page. Desktop keeps it. */
   .auth__visual {
-    padding: 12px 12px 0;
-  }
-
-  .auth__visual-card {
-    height: 230px;
+    display: none;
   }
 
   .auth__panel {
-    padding: 32px 20px 48px;
+    flex: 1;
+    padding: 28px 20px calc(36px + env(safe-area-inset-bottom, 0px));
     overflow: visible;
   }
 
   .auth__form-wrap {
+    max-width: 400px;
     margin: 0 auto;
   }
 
   .auth__top {
     margin-bottom: 28px;
+  }
+
+  .auth__tabs {
+    margin-bottom: 24px;
+  }
+
+  .auth__tabs button {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 0.9rem;
+  }
+
+  h1.auth__title {
+    margin-bottom: 6px;
+    font-size: 1.7rem;
+  }
+
+  .auth__sub {
+    margin-bottom: 24px;
+    font-size: 0.92rem;
+  }
+
+  .auth__social {
+    gap: 10px;
+  }
+
+  .auth__social-btn {
+    height: 50px;
+    padding: 0 16px;
+    font-size: 0.92rem;
+  }
+
+  .auth__divider {
+    margin: 20px 0;
+  }
+
+  .auth__field {
+    margin-bottom: 16px;
+  }
+
+  .auth__field label {
+    margin-bottom: 7px;
+    font-size: 0.82rem;
+    text-align: left;
+  }
+
+  .auth .auth__input {
+    height: 50px;
+    padding: 0 14px;
+    font-size: 16px;
+    background: #fff;
+    border-radius: 12px;
+  }
+
+  .auth__hint {
+    margin-top: 7px;
+    font-size: 0.78rem;
+    text-align: left;
+  }
+
+  .auth__error,
+  .auth__notice {
+    padding: 11px 13px;
+    font-size: 0.84rem;
+    text-align: left;
+    border-radius: 10px;
+  }
+
+  .auth__submit {
+    height: 50px;
+    margin-top: 20px;
+    font-size: 0.92rem;
+  }
+
+  .auth__fine {
+    justify-content: flex-start;
+    margin-top: 18px;
+    padding: 0 2px;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    text-align: left;
+  }
+}
+
+@media (max-width: 360px) {
+  .auth__panel {
+    padding-inline: 16px;
   }
 }
 
