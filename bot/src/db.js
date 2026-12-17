@@ -20,11 +20,21 @@ export const db = createClient(url, key, {
 
 /** Checks the key works. Returns null when fine, or a message to show. */
 export async function checkDatabase() {
-  const { error, status } = await db.from('workspaces').select('id', { head: true, count: 'exact' });
+  const { error, status } = await db.from('workspaces').select('id').limit(1);
   if (!error) return null;
   if (status === 401) return 'Supabase rejected SUPABASE_SERVICE_ROLE_KEY. Copy the secret key again from Supabase -> Project Settings -> API Keys.';
   if (error.code === '42P01' || error.code === 'PGRST205') return 'The database tables are missing. Run docs/database.sql in the Supabase SQL editor.';
   return `Database problem: ${error.message || status}`;
+}
+
+/** Tables added by later updates of docs/database.sql that are not there yet. */
+export async function missingTables() {
+  const missing = [];
+  for (const t of ['message_activity', 'rank_roles']) {
+    const { error } = await db.from(t).select('*').limit(1);
+    if (error?.code === 'PGRST205' || error?.code === '42P01') missing.push(t);
+  }
+  return missing;
 }
 
 const cache = new Map(); // guildId -> { ws, at }

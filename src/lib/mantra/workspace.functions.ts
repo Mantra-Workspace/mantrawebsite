@@ -381,3 +381,95 @@ export const groupRanks = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ groupId: z.string().regex(/^\d{1,12}$/) }))
   .handler(async ({ data }) => (await fetchRobloxGroup(data.groupId)).roles);
+
+// ------------------------------------------------------------------------- rank roles
+export interface RankRoleRow {
+  roblox_rank: number;
+  roblox_role_name: string | null;
+  name: string;
+  color: number;
+  hoist: boolean;
+  enabled: boolean;
+  discord_role_id: string | null;
+  created_by_mantra: boolean;
+}
+
+/** The group's ranks merged with what the workspace saved for each one. */
+export const getRankRoles = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { data: ws, error } = await context.supabase
+      .from("workspaces")
+      .select("roblox_group_id, min_staff_rank")
+      .eq("id", data.id)
+      .single();
+    if (error) fail(error);
+    const w = ws as { roblox_group_id: string | null; min_staff_rank: number };
+    if (!w.roblox_group_id) return { ranks: [] as RankRoleRow[], linked: false };
+    const [group, saved] = await Promise.all([
+      fetchRobloxGroup(w.roblox_group_id),
+      context.supabase.from("rank_roles").select("*").eq("workspace_id", data.id),
+    ]);
+    if (saved.error) fail(saved.error);
+    const byRank = new Map(
+      ((saved.data ?? []) as RankRoleRow[]).map((r) => [r.roblox_rank, r] as const),
+    );
+    const ranks: RankRoleRow[] = group.roles
+      .filter((r) => r.rank > 0)
+      .sort((a, b) => b.rank - a.rank)
+      .map(
+        (r) =>
+          byRank.get(r.rank) ?? {
+            roblox_rank: r.rank,
+            roblox_role_name: r.name,
+            name: r.name,
+            color: 0,
+            hoist: false,
+            enabled: r.rank >= w.min_staff_rank,
+            discord_role_id: null,
+            created_by_mantra: false,
+          },
+      );
+    return { ranks, linked: true };
+  });
+
+/** Saves names and colours for each rank and asks the bot to build the roles. */
+export const saveRankRoles = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      reuse: z.boolean(),
+      rows: z
+        .array(
+          z.object({
+            roblox_rank: z.number().int().min(1).max(255),
+            roblox_role_name: z.string().max(100).nullable(),
+            name: z.string().trim().min(1).max(100),
+            color: z.number().int().min(0).max(16777215),
+            hoist: z.boolean(),
+            enabled: z.boolean(),
+          }),
+        )
+        .max(255),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const rows = data.rows.map((r) => ({
+      ...r,
+      workspace_id: data.id,
+      updated_at: new Date().toISOString(),
+    }));
+    const { error } = await context.supabase
+      .from("rank_roles")
+      .upsert(rows, { onConflict: "workspace_id,roblox_rank" });
+    if (error) fail(error, "Rank roles could not be saved.");
+    const { error: jobError } = await context.supabase.from("bot_jobs").insert({
+      workspace_id: data.id,
+      kind: "rank_roles",
+      payload: { reuse: data.reuse },
+    });
+    if (jobError) fail(jobError, "Saved, but the bot could not be asked to build the roles.");
+    return { ok: true };
+  });

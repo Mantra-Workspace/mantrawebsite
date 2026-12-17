@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Select } from "@/components/mantra/controls";
+import { RankRoles } from "@/components/mantra/rank-roles";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { ErrorNote, Field, PageHeader, Toggle, timeAgo } from "@/components/mantra/ui";
 import { lookupRobloxGroup } from "@/lib/mantra/api.functions";
@@ -57,6 +58,12 @@ function BotPage() {
       <fieldset disabled={!admin} className="bare">
         <Verification ws={ws} />
         <AltLock ws={ws} />
+        <Section
+          title="Rank roles"
+          text="Make a Discord role for each rank in your Roblox group. Pick the names and colours here, and the bot creates them, binds each one to its rank and gives everyone the right role."
+        >
+          <RankRoles ws={ws} />
+        </Section>
         <RoleBinds ws={ws} />
         <MemberSync ws={ws} />
       </fieldset>
@@ -261,7 +268,26 @@ function ChannelSelect({
 
 function Verification({ ws }: { ws: WorkspaceSummary }) {
   const update = useUpdateWorkspace(ws.id);
+  const queue = useSaveRecord("bot_jobs", ws.id);
   const set = (patch: Partial<WorkspaceSummary>) => update.mutate(patch);
+  const [nick, setNick] = useState(ws.nickname_template);
+  const saveNickname = () => {
+    const value = nick.trim();
+    if (!value || value === ws.nickname_template) return;
+    update.mutate(
+      { nickname_template: value },
+      {
+        onSuccess: () => {
+          if (!ws.bot_connected_at) return;
+          // Re-apply the new template to everyone in the server.
+          queue.mutate(
+            { values: { kind: "sync_all", payload: {} } },
+            { onSuccess: () => toast.success("Nickname saved. The bot is renaming members now.") },
+          );
+        },
+      },
+    );
+  };
   return (
     <Section
       title="Verification & roles"
@@ -321,15 +347,42 @@ function Verification({ ws }: { ws: WorkspaceSummary }) {
               Use {"{roblox-name}"}, {"{display-name}"}, {"{rank}"}, {"{discord-name}"}.
             </p>
           </div>
-          <input
-            defaultValue={ws.nickname_template}
-            maxLength={60}
-            onBlur={(e) =>
-              e.target.value !== ws.nickname_template &&
-              e.target.value.trim() &&
-              set({ nickname_template: e.target.value })
-            }
-          />
+          <div className="nick-edit">
+            <input
+              value={nick}
+              maxLength={60}
+              onChange={(e) => setNick(e.target.value)}
+              onBlur={saveNickname}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
+            <div className="nick-tags">
+              {["{roblox-name}", "{display-name}", "{rank}", "{discord-name}"].map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="chip"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() =>
+                    setNick((v) => (v + (v && !v.endsWith(" ") ? " " : "") + t).slice(0, 60))
+                  }
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <small className="muted">
+              Looks like:{" "}
+              <strong>
+                {nick
+                  .replaceAll("{roblox-name}", "builderman")
+                  .replaceAll("{display-name}", "Builder")
+                  .replaceAll("{rank}", "Moderator")
+                  .replaceAll("{discord-name}", "builder")
+                  .slice(0, 32) || "—"}
+              </strong>
+              . Saving renames everyone in the server.
+            </small>
+          </div>
         </div>
         <div className="setting">
           <div>
