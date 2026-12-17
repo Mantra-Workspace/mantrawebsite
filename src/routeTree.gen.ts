@@ -14,13 +14,17 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SupportRouteImport } from './routes/support'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WWorkspaceIdRouteImport } from './routes/w.$workspaceId'
+import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 import { Route as WWorkspaceIdIndexRouteImport } from './routes/w.$workspaceId.index'
 import { Route as WWorkspaceIdActionsRouteImport } from './routes/w.$workspaceId.actions'
 import { Route as WWorkspaceIdActivityRouteImport } from './routes/w.$workspaceId.activity'
+import { Route as WWorkspaceIdAnnouncementsRouteImport } from './routes/w.$workspaceId.announcements'
 import { Route as WWorkspaceIdBotRouteImport } from './routes/w.$workspaceId.bot'
 import { Route as WWorkspaceIdDocumentsRouteImport } from './routes/w.$workspaceId.documents'
 import { Route as WWorkspaceIdModerationRouteImport } from './routes/w.$workspaceId.moderation'
@@ -55,6 +59,11 @@ const HelpRoute = HelpRouteImport.update({
   path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
@@ -65,6 +74,11 @@ const SupportRoute = SupportRouteImport.update({
   path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyRoute = VerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
@@ -73,6 +87,11 @@ const VerifyRoute = VerifyRouteImport.update({
 const WWorkspaceIdRoute = WWorkspaceIdRouteImport.update({
   id: '/w/$workspaceId',
   path: '/w/$workspaceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WWorkspaceIdIndexRoute = WWorkspaceIdIndexRouteImport.update({
@@ -90,6 +109,12 @@ const WWorkspaceIdActivityRoute = WWorkspaceIdActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdAnnouncementsRoute =
+  WWorkspaceIdAnnouncementsRouteImport.update({
+    id: '/announcements',
+    path: '/announcements',
+    getParentRoute: () => WWorkspaceIdRoute,
+  } as any)
 const WWorkspaceIdBotRoute = WWorkspaceIdBotRouteImport.update({
   id: '/bot',
   path: '/bot',
@@ -137,12 +162,16 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
+  '/privacy': typeof PrivacyRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
+  '/terms': typeof TermsRoute
   '/verify': typeof VerifyRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/announcements': typeof WWorkspaceIdAnnouncementsRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
   '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
@@ -159,11 +188,15 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
+  '/privacy': typeof PrivacyRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
+  '/terms': typeof TermsRoute
   '/verify': typeof VerifyRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/announcements': typeof WWorkspaceIdAnnouncementsRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
   '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
@@ -181,12 +214,16 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/help': typeof HelpRoute
+  '/privacy': typeof PrivacyRoute
   '/setup': typeof SetupRoute
   '/support': typeof SupportRoute
+  '/terms': typeof TermsRoute
   '/verify': typeof VerifyRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/announcements': typeof WWorkspaceIdAnnouncementsRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
   '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
@@ -205,12 +242,16 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/help'
+    | '/privacy'
     | '/setup'
     | '/support'
+    | '/terms'
     | '/verify'
     | '/w/$workspaceId'
+    | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/announcements'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
     | '/w/$workspaceId/moderation'
@@ -227,11 +268,15 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/help'
+    | '/privacy'
     | '/setup'
     | '/support'
+    | '/terms'
     | '/verify'
+    | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/announcements'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
     | '/w/$workspaceId/moderation'
@@ -248,12 +293,16 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/help'
+    | '/privacy'
     | '/setup'
     | '/support'
+    | '/terms'
     | '/verify'
     | '/w/$workspaceId'
+    | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/announcements'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
     | '/w/$workspaceId/moderation'
@@ -271,10 +320,13 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
   HelpRoute: typeof HelpRoute
+  PrivacyRoute: typeof PrivacyRoute
   SetupRoute: typeof SetupRoute
   SupportRoute: typeof SupportRoute
+  TermsRoute: typeof TermsRoute
   VerifyRoute: typeof VerifyRoute
   WWorkspaceIdRoute: typeof WWorkspaceIdRouteWithChildren
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -314,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setup': {
       id: '/setup'
       path: '/setup'
@@ -328,6 +387,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify': {
       id: '/verify'
       path: '/verify'
@@ -340,6 +406,13 @@ declare module '@tanstack/react-router' {
       path: '/w/$workspaceId'
       fullPath: '/w/$workspaceId'
       preLoaderRoute: typeof WWorkspaceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/w/$workspaceId/': {
@@ -361,6 +434,13 @@ declare module '@tanstack/react-router' {
       path: '/activity'
       fullPath: '/w/$workspaceId/activity'
       preLoaderRoute: typeof WWorkspaceIdActivityRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/announcements': {
+      id: '/w/$workspaceId/announcements'
+      path: '/announcements'
+      fullPath: '/w/$workspaceId/announcements'
+      preLoaderRoute: typeof WWorkspaceIdAnnouncementsRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
     '/w/$workspaceId/bot': {
@@ -425,6 +505,7 @@ declare module '@tanstack/react-router' {
 interface WWorkspaceIdRouteChildren {
   WWorkspaceIdActionsRoute: typeof WWorkspaceIdActionsRoute
   WWorkspaceIdActivityRoute: typeof WWorkspaceIdActivityRoute
+  WWorkspaceIdAnnouncementsRoute: typeof WWorkspaceIdAnnouncementsRoute
   WWorkspaceIdBotRoute: typeof WWorkspaceIdBotRoute
   WWorkspaceIdDocumentsRoute: typeof WWorkspaceIdDocumentsRoute
   WWorkspaceIdModerationRoute: typeof WWorkspaceIdModerationRoute
@@ -439,6 +520,7 @@ interface WWorkspaceIdRouteChildren {
 const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdActionsRoute: WWorkspaceIdActionsRoute,
   WWorkspaceIdActivityRoute: WWorkspaceIdActivityRoute,
+  WWorkspaceIdAnnouncementsRoute: WWorkspaceIdAnnouncementsRoute,
   WWorkspaceIdBotRoute: WWorkspaceIdBotRoute,
   WWorkspaceIdDocumentsRoute: WWorkspaceIdDocumentsRoute,
   WWorkspaceIdModerationRoute: WWorkspaceIdModerationRoute,
@@ -460,10 +542,13 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
   HelpRoute: HelpRoute,
+  PrivacyRoute: PrivacyRoute,
   SetupRoute: SetupRoute,
   SupportRoute: SupportRoute,
+  TermsRoute: TermsRoute,
   VerifyRoute: VerifyRoute,
   WWorkspaceIdRoute: WWorkspaceIdRouteWithChildren,
+  ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

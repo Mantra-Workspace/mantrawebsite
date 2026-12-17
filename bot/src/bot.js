@@ -1,70 +1,103 @@
-import { ActivityType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
+import { ActivityType, Client, EmbedBuilder, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { db, workspaceForGuild } from './db.js';
 import { definitions, handleInteraction } from './commands.js';
 import { logTo, refreshGuildCache, sessionEmbed, syncMember } from './sync.js';
 import { applyCase, checkAltLock, notifyMember } from './moderation.js';
+import { decryptToken } from './crypto.js';
+
+// One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
+// A workspace's own bot only handles that workspace's server; the main bot stays out of it.
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error('Set DISCORD_TOKEN in bot/.env');
 
-const client = new Client({
-  // GuildMembers is a privileged intent: enable "Server Members Intent" in the Developer Portal.
-  // GuildMembers is privileged: turn on "Server Members Intent" in the Developer Portal.
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
-  partials: [Partials.GuildMember],
-});
+/** guildId -> workspaceId for servers handled by a workspace's own bot. */
+const customGuilds = new Map();
+/** workspaceId -> Client for running custom bots. */
+const customBots = new Map();
 
-client.once(Events.ClientReady, async (c) => {
-  await c.application.commands.set(definitions);
-  c.user.setActivity({ name: 'your community', type: ActivityType.Watching });
-  console.log(`Mantra bot online as ${c.user.tag} in ${c.guilds.cache.size} servers`);
-  setInterval(runJobs, 5000);
-  // Heartbeat so the website's admin Setup tab can show the bot is running.
-  const beat = () => db.from('site_settings').update({ bot_last_seen: new Date().toISOString() }).eq('id', 1).then(() => {}, () => {});
-  beat();
-  setInterval(beat, 60_000);
-});
-
-client.on(Events.InteractionCreate, handleInteraction);
-
-client.on(Events.GuildCreate, async (guild) => {
-  const channel = guild.systemChannel ?? guild.channels.cache.find((c) => c.isTextBased() && c.permissionsFor(guild.members.me)?.has('SendMessages'));
-  await channel
-    ?.send('👋 Thanks for adding **Mantra**! An admin can link this server by running `/setup` with the code from the workspace **Bot** page.')
-    .catch(() => {});
-});
-
-client.on(Events.GuildMemberAdd, async (member) => {
-  const ws = await workspaceForGuild(member.guild.id).catch(() => null);
-  if (!ws) return;
-  if (ws.welcome_enabled && ws.welcome_channel_id) {
-    const channel = member.guild.channels.cache.get(ws.welcome_channel_id);
-    if (channel?.isTextBased()) await channel.send(ws.welcome_message.replaceAll('{user}', `<@${member.id}>`).replaceAll('{server}', member.guild.name)).catch(() => {});
-  }
-  const stopped = await checkAltLock(member, ws).catch((e) => {
-    console.error('alt lock', e);
-    return null;
+function createBot({ token, workspaceId = null }) {
+  const isMain = workspaceId === null;
+  const client = new Client({
+    // GuildMembers is privileged: turn on "Server Members Intent" in the Developer Portal.
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
+    partials: [Partials.GuildMember],
   });
-  if (stopped) return;
-  if (ws.verification_enabled) await syncMember(member, ws).catch((e) => console.error('join sync', e));
-});
 
-// Keep the dashboard's role and channel dropdowns fresh.
-const refreshTimers = new Map();
-function scheduleRefresh(guild) {
-  clearTimeout(refreshTimers.get(guild.id));
-  refreshTimers.set(
-    guild.id,
-    setTimeout(async () => {
-      const ws = await workspaceForGuild(guild.id).catch(() => null);
-      if (ws) await refreshGuildCache(guild, ws.id).catch(() => {});
-    }, 3000),
-  );
+  /** Should this client act in this server? */
+  const handles = (guildId) => {
+    if (!guildId) return false;
+    if (isMain) return !customGuilds.has(guildId);
+    return customGuilds.get(guildId) === workspaceId;
+  };
+
+  client.once(Events.ClientReady, async (c) => {
+    await c.application.commands.set(definitions);
+    c.user.setActivity({ name: 'your community', type: ActivityType.Watching });
+    console.log(`${isMain ? 'Mantra bot' : `Custom bot for ${workspaceId}`} online as ${c.user.tag}`);
+    if (!isMain) {
+      await db.from('bot_tokens').update({ status: 'online', status_message: `Online as ${c.user.tag}` }).eq('workspace_id', workspaceId);
+    }
+  });
+
+  client.on(Events.InteractionCreate, (i) => {
+    // /setup is allowed anywhere so a new server can be linked; everything else follows ownership.
+    if (i.isChatInputCommand() && i.commandName === 'setup') return handleInteraction(i);
+    if (!handles(i.guildId)) return;
+    return handleInteraction(i);
+  });
+
+  client.on(Events.GuildCreate, async (guild) => {
+    if (!isMain) return;
+    const channel = guild.systemChannel ?? guild.channels.cache.find((c) => c.isTextBased() && c.permissionsFor(guild.members.me)?.has('SendMessages'));
+    await channel
+      ?.send('Thanks for adding Mantra. An admin can link this server by running `/setup` with the code from the workspace Bot page.')
+      .catch(() => {});
+  });
+
+  client.on(Events.GuildMemberAdd, async (member) => {
+    if (!handles(member.guild.id)) return;
+    const ws = await workspaceForGuild(member.guild.id).catch(() => null);
+    if (!ws || ws.suspended_at) return;
+    if (ws.welcome_enabled && ws.welcome_channel_id) {
+      const channel = member.guild.channels.cache.get(ws.welcome_channel_id);
+      if (channel?.isTextBased()) await channel.send(ws.welcome_message.replaceAll('{user}', `<@${member.id}>`).replaceAll('{server}', member.guild.name)).catch(() => {});
+    }
+    const stopped = await checkAltLock(member, ws).catch((e) => {
+      console.error('alt lock', e);
+      return null;
+    });
+    if (stopped) return;
+    if (ws.verification_enabled) await syncMember(member, ws).catch((e) => console.error('join sync', e));
+  });
+
+  // Keep the dashboard's role and channel dropdowns fresh.
+  const refreshTimers = new Map();
+  const scheduleRefresh = (guild) => {
+    if (!handles(guild.id)) return;
+    clearTimeout(refreshTimers.get(guild.id));
+    refreshTimers.set(
+      guild.id,
+      setTimeout(async () => {
+        const ws = await workspaceForGuild(guild.id).catch(() => null);
+        if (ws) await refreshGuildCache(guild, ws.id).catch(() => {});
+      }, 3000),
+    );
+  };
+  for (const e of [Events.GuildRoleCreate, Events.GuildRoleDelete, Events.GuildRoleUpdate]) client.on(e, (role) => scheduleRefresh(role.guild));
+  for (const e of [Events.ChannelCreate, Events.ChannelDelete, Events.ChannelUpdate]) client.on(e, (ch) => ch.guild && scheduleRefresh(ch.guild));
+
+  client.handles = handles;
+  return client;
 }
-for (const e of [Events.GuildRoleCreate, Events.GuildRoleDelete, Events.GuildRoleUpdate]) client.on(e, (role) => scheduleRefresh(role.guild));
-for (const e of [Events.ChannelCreate, Events.ChannelDelete, Events.ChannelUpdate]) client.on(e, (ch) => ch.guild && scheduleRefresh(ch.guild));
 
 // ------------------------------------------------------------- dashboard job queue
+
+/** The client that should run work for a server: its custom bot if it has one, otherwise the main bot. */
+function clientFor(guildId) {
+  const wsId = customGuilds.get(guildId);
+  return (wsId && customBots.get(wsId)?.isReady() ? customBots.get(wsId) : null) ?? main;
+}
 
 let busy = false;
 async function runJobs() {
@@ -74,14 +107,17 @@ async function runJobs() {
     const { data: jobs } = await db.from('bot_jobs').select('*, workspace:workspaces(*)').eq('status', 'pending').order('created_at').limit(10);
     for (const job of jobs ?? []) {
       const ws = job.workspace;
-      const guild = ws?.discord_server_id && ws.bot_connected_at ? client.guilds.cache.get(ws.discord_server_id) : null;
+      if (!ws?.discord_server_id || !ws.bot_connected_at) continue;
+      const client = clientFor(ws.discord_server_id);
+      const guild = client.guilds.cache.get(ws.discord_server_id);
       if (!guild) continue; // another bot instance, or the bot is not in this server
       const { data: claimed } = await db.from('bot_jobs').update({ status: 'running' }).eq('id', job.id).eq('status', 'pending').select('id');
       if (!claimed?.length) continue;
       let status = 'done';
       let result = '';
       try {
-        result = await runJob(job, ws, guild);
+        if (ws.suspended_at) throw new Error('This workspace is suspended.');
+        result = await runJob(job, ws, guild, client);
       } catch (err) {
         status = 'failed';
         result = err instanceof Error ? err.message : String(err);
@@ -94,7 +130,7 @@ async function runJobs() {
   }
 }
 
-async function runJob(job, ws, guild) {
+async function runJob(job, ws, guild, client) {
   switch (job.kind) {
     case 'refresh_guild':
       await refreshGuildCache(guild, ws.id);
@@ -107,7 +143,22 @@ async function runJob(job, ws, guild) {
       const ping = guild.roles.cache.find((r) => r.name === 'Session Ping');
       await channel.send({ content: ping ? `<@&${ping.id}>` : undefined, embeds: [sessionEmbed(s, ws)], allowedMentions: { roles: ping ? [ping.id] : [] } });
       await db.from('sessions').update({ announced: true }).eq('id', s.id);
-      return `Announced in #${channel.name}.`;
+      return `Posted in #${channel.name}.`;
+    }
+    case 'announce_post': {
+      const { data: a } = await db.from('announcements').select('*').eq('id', job.payload.announcement_id).eq('workspace_id', ws.id).single();
+      const channel = guild.channels.cache.get(ws.announce_channel_id ?? '');
+      if (!a) throw new Error('Announcement not found.');
+      if (!channel?.isTextBased()) throw new Error('Pick an announcement channel on the Bot page first.');
+      const e = new EmbedBuilder()
+        .setColor(0x2f6b45)
+        .setTitle(a.title)
+        .setDescription(a.body.slice(0, 4000))
+        .setFooter({ text: a.author_name ? `Posted by ${a.author_name}` : ws.name })
+        .setTimestamp(new Date(a.created_at));
+      await channel.send({ embeds: [e], allowedMentions: { parse: [] } });
+      await db.from('announcements').update({ posted_to_discord: true }).eq('id', a.id);
+      return `Posted in #${channel.name}.`;
     }
     case 'mod_action': {
       const { data: modCase } = await db.from('mod_cases').select('*').eq('id', job.payload.case_id).eq('workspace_id', ws.id).single();
@@ -134,5 +185,55 @@ async function runJob(job, ws, guild) {
   }
 }
 
+// ------------------------------------------------------------- workspaces' own bots
+
+async function syncCustomBots() {
+  if (!process.env.MANTRA_TOKEN_KEY) return; // custom bots are off without the shared key
+  const { data: rows } = await db
+    .from('bot_tokens')
+    .select('workspace_id, token_cipher, updated_at, workspace:workspaces(discord_server_id, suspended_at, plan)')
+    .neq('status', 'off');
+  const wanted = new Map((rows ?? []).filter((r) => r.workspace && !r.workspace.suspended_at).map((r) => [r.workspace_id, r]));
+
+  // Stop bots that were removed, suspended, or changed.
+  for (const [wsId, client] of customBots) {
+    const row = wanted.get(wsId);
+    if (!row || row.updated_at !== client.loadedAt) {
+      client.destroy();
+      customBots.delete(wsId);
+      for (const [g, w] of customGuilds) if (w === wsId) customGuilds.delete(g);
+    }
+  }
+  // Start new ones.
+  for (const [wsId, row] of wanted) {
+    if (row.workspace?.discord_server_id) customGuilds.set(row.workspace.discord_server_id, wsId);
+    if (customBots.has(wsId)) continue;
+    try {
+      const client = createBot({ token: decryptToken(row.token_cipher), workspaceId: wsId });
+      client.loadedAt = row.updated_at;
+      customBots.set(wsId, client);
+      await client.login(decryptToken(row.token_cipher));
+    } catch (err) {
+      customBots.delete(wsId);
+      if (row.workspace?.discord_server_id) customGuilds.delete(row.workspace.discord_server_id);
+      const message = /TOKEN_INVALID|invalid token/i.test(String(err)) ? 'Discord rejected the token. Paste a new one.' : 'The bot could not start. Check its intents and try again.';
+      await db.from('bot_tokens').update({ status: 'error', status_message: message }).eq('workspace_id', wsId);
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------ start
+
+const main = createBot({ token });
+main.once(Events.ClientReady, () => {
+  setInterval(runJobs, 5000);
+  // Heartbeat so the website's admin Configure tab can show the bot is running.
+  const beat = () => db.from('site_settings').update({ bot_last_seen: new Date().toISOString() }).eq('id', 1).then(() => {}, () => {});
+  beat();
+  setInterval(beat, 60_000);
+  syncCustomBots().catch((e) => console.error('custom bots', e));
+  setInterval(() => syncCustomBots().catch((e) => console.error('custom bots', e)), 60_000);
+});
+
 process.on('unhandledRejection', (e) => console.error('unhandled', e));
-client.login(token);
+main.login(token);

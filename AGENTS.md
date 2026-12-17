@@ -37,4 +37,8 @@ use the editor.
 - Discord bot: separate Node package in `bot/` using the Supabase service role key, which never goes into the website. Dashboard actions reach it through the `bot_jobs` queue.
 - Roblox game script: `roblox/MantraActivity.server.lua` calls the `mantra_log_activity` RPC with a hashed per-workspace game key.
 - Social sign-in uses Supabase with Discord and a custom `custom:roblox` OIDC provider; no provider tokens or bot credentials enter browser code.
-- Plans: `workspaces.plan` is free | pro | ultra. Pro and Ultra features are not defined yet.
+- Plans: `workspaces.plan` is free | pro | ultra; limits and features live in `plan_limits` (editable in the admin portal) and are enforced in the database (workspace/member limits, `mantra_plan_has`).
+- Site roles: `platform_admins` (admin) and `site_staff` (moderator | staff). `mantra_site_role()` drives the portal at /admin; moderators can read every workspace via `mantra_can_view`.
+- Public API: `src/routes/api.v1.$.ts`, keys hashed in `api_keys`, checked and rate limited by `mantra_api_check` (service role only).
+- Custom bots: tokens encrypted with `MANTRA_TOKEN_KEY` (website `crypto.server.ts`, bot `crypto.js`); the bot process starts them from `bot_tokens`.
+- Setup and secrets: see `docs/SETUP.md`.

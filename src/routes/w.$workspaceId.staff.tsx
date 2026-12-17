@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { RefreshCw, Search, UsersRound } from "lucide-react";
+import { RefreshCw, Search, UserPlus, UsersRound } from "lucide-react";
+import { Select } from "@/components/mantra/controls";
+import { addStaffByUsername } from "@/lib/mantra/workspace.functions";
 import { toast } from "sonner";
 import {
   Avatar,
@@ -35,6 +37,17 @@ function StaffPage() {
   const [q, setQ] = useState("");
   const [rank, setRank] = useState("all");
   const [showInactive, setShowInactive] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const addStaff = useServerFn(addStaffByUsername);
+  const add = useMutation({
+    mutationFn: (v: { username: string; rankName?: string }) =>
+      addStaff({ data: { id: workspaceId, ...v } }),
+    onSuccess: (r) => {
+      toast.success(`Added ${r.name} as ${r.rank}.`);
+      setAdding(false);
+      client.invalidateQueries({ queryKey: ["records", "staff_members", workspaceId] });
+    },
+  });
   const [editing, setEditing] = useState<StaffMember | null>(null);
 
   const activity = useQuery({
@@ -80,14 +93,19 @@ function StaffPage() {
         text={`Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group. Weekly quota: ${formatMinutes(quota)}.`}
         actions={
           manager && (
-            <button
-              className="btn btn-light"
-              onClick={() => runSync.mutate()}
-              disabled={runSync.isPending}
-            >
-              <RefreshCw size={15} className={runSync.isPending ? "spin" : ""} />{" "}
-              {runSync.isPending ? "Syncing…" : "Sync from Roblox"}
-            </button>
+            <>
+              <button className="btn btn-outline" onClick={() => setAdding(true)}>
+                <UserPlus size={15} /> Add staff
+              </button>
+              <button
+                className="btn btn-light"
+                onClick={() => runSync.mutate()}
+                disabled={runSync.isPending}
+              >
+                <RefreshCw size={15} className={runSync.isPending ? "spin" : ""} />{" "}
+                {runSync.isPending ? "Syncing…" : "Sync from Roblox"}
+              </button>
+            </>
           )
         }
       />
@@ -102,12 +120,18 @@ function StaffPage() {
             aria-label="Search staff"
           />
         </label>
-        <select value={rank} onChange={(e) => setRank(e.target.value)} aria-label="Filter by rank">
-          <option value="all">All ranks</option>
-          {ranks.map((r) => (
-            <option key={r}>{r}</option>
-          ))}
-        </select>
+        <div className="toolbar-select">
+          <Select
+            size="sm"
+            label="Filter by rank"
+            value={rank}
+            onChange={setRank}
+            options={[
+              { value: "all", label: "All ranks" },
+              ...ranks.map((r) => ({ value: r, label: r })),
+            ]}
+          />
+        </div>
         <label className="check">
           <input
             type="checkbox"
@@ -218,14 +242,8 @@ function StaffPage() {
               );
             }}
           >
-            <Field label="Status">
-              <select name="status" defaultValue={editing.status}>
-                {statuses.map((s) => (
-                  <option key={s} value={s}>
-                    {s === "loa" ? "On leave (LOA)" : s}
-                  </option>
-                ))}
-              </select>
+            <Field label="Status" block>
+              <StatusSelect initial={editing.status} />
             </Field>
             <Field label="Private notes">
               <textarea name="notes" defaultValue={editing.notes ?? ""} rows={4} maxLength={1000} />
@@ -246,6 +264,56 @@ function StaffPage() {
           </form>
         )}
       </Modal>
+      <Modal
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="Add staff"
+        description="Add someone by their Roblox username. We'll use their group rank if they're in your group."
+      >
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const rankName = String(f.get("rank") || "").trim();
+            add.mutate({
+              username: String(f.get("username")).trim(),
+              ...(rankName ? { rankName } : {}),
+            });
+          }}
+        >
+          <Field label="Roblox username">
+            <input name="username" required minLength={3} maxLength={20} pattern="\w+" autoFocus />
+          </Field>
+          <Field label="Rank name" hint="Optional. Leave empty to use their rank in your group.">
+            <input name="rank" maxLength={40} placeholder="Trainee" />
+          </Field>
+          {add.error && <ErrorNote error={add.error} />}
+          <div className="form-actions">
+            <button className="btn btn-light" disabled={add.isPending}>
+              {add.isPending ? "Looking them up…" : "Add to staff"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
+  );
+}
+
+function StatusSelect({ initial }: { initial: StaffMember["status"] }) {
+  const [value, setValue] = useState<StaffMember["status"]>(initial);
+  return (
+    <Select
+      name="status"
+      label="Status"
+      value={value}
+      onChange={setValue}
+      options={[
+        { value: "active", label: "Active" },
+        { value: "loa", label: "On leave (LOA)" },
+        { value: "suspended", label: "Suspended" },
+        { value: "inactive", label: "Inactive" },
+      ]}
+    />
   );
 }

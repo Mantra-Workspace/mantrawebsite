@@ -38,10 +38,19 @@ Slash commands are registered globally when the bot starts. Discord can take a f
 | `/bind add/remove/list` | Manage Roles | Manage rank → role binds |
 | `/warn`, `/timeout`, `/kick`, `/ban`, `/unban` | Moderators | Take action and log a numbered case |
 | `/history member` | Moderators | Someone's last 10 cases |
+| `/activity [member]` | Everyone | In-game time this week and quota |
+| `/announce title message` | Manage Server | Post an announcement in Discord and on the dashboard |
 | `/sessions` | Everyone | Upcoming sessions |
 | `/loa from until reason` | Verified members | Submit a leave request |
 
 The bot only removes roles that appear in a bind, so roles given by hand are never touched. Its own role must sit above every role it manages.
+
+## Workspaces' own bots (Pro and Ultra)
+
+Workspaces on Pro or Ultra can paste their own bot token in Settings. The website checks it with
+Discord, encrypts it with `MANTRA_TOKEN_KEY` and stores only the encrypted value. This process
+starts those bots automatically (checking every minute) and lets each one handle its own server.
+Set the same `MANTRA_TOKEN_KEY` here and on the website. Without it, custom bots stay off.
 
 ## Hosting
 

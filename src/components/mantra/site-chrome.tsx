@@ -6,7 +6,7 @@ import { UserMenu } from "./user-menu";
 
 const links = [
   { href: "/#features", label: "Features" },
-  { href: "/#how", label: "How It Works" },
+  { href: "/#how", label: "How it works" },
   { href: "/#faq", label: "FAQ" },
   { href: "/support", label: "Support" },
 ];
@@ -53,10 +53,10 @@ export function SiteNav() {
           ) : (
             <>
               <Link to="/auth" className="mk-nav__login">
-                Log In
+                Log in
               </Link>
               <Link to="/auth" search={{ mode: "signup" }} className="mk-nav__cta">
-                Join the Beta
+                Join the beta
               </Link>
             </>
           )}
@@ -89,12 +89,8 @@ export function SiteFooter() {
         </div>
         <div className="foot-col">
           <h4>Legal</h4>
-          <Link to="/help" hash="terms">
-            Terms of Service
-          </Link>
-          <Link to="/help" hash="privacy">
-            Privacy Policy
-          </Link>
+          <Link to="/terms">Terms of Service</Link>
+          <Link to="/privacy">Privacy Policy</Link>
         </div>
       </div>
       <p className="foot-note">

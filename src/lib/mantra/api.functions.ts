@@ -165,6 +165,9 @@ const workspacePatch = z
     alt_require_verified: z.boolean(),
     alt_action: z.enum(["kick", "quarantine"]),
     alt_quarantine_role_id: snowflake.nullable(),
+    auto_flag_enabled: z.boolean(),
+    flag_words: z.array(z.string().trim().min(2).max(40)).max(50),
+    announce_channel_id: snowflake.nullable(),
   })
   .partial();
 

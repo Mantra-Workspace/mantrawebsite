@@ -60,6 +60,16 @@ export const definitions = [
     .addStringOption((o) => o.setName('from').setDescription('Start date, YYYY-MM-DD').setRequired(true))
     .addStringOption((o) => o.setName('until').setDescription('End date, YYYY-MM-DD').setRequired(true))
     .addStringOption((o) => o.setName('reason').setDescription('Why you will be away').setRequired(true).setMaxLength(500)),
+  new SlashCommandBuilder()
+    .setName('activity')
+    .setDescription('In-game time over the last 7 days')
+    .addUserOption((o) => o.setName('member').setDescription('Someone else (defaults to you)')),
+  new SlashCommandBuilder()
+    .setName('announce')
+    .setDescription('Post an announcement here and on the dashboard')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption((o) => o.setName('title').setDescription('Title').setRequired(true).setMaxLength(120))
+    .addStringOption((o) => o.setName('message').setDescription('What you want to say').setRequired(true).setMaxLength(2000)),
   ...modCommands(),
   new SlashCommandBuilder()
     .setName('history')
@@ -95,6 +105,10 @@ async function requireWorkspace(interaction) {
   const ws = await workspaceForGuild(interaction.guildId);
   if (!ws) {
     await interaction.reply(fail('This server is not linked to Mantra yet. An admin can run `/setup` with the code from the dashboard.'));
+    return null;
+  }
+  if (ws.suspended_at) {
+    await interaction.reply(fail('This workspace is suspended by Mantra moderators, so the bot is paused here.'));
     return null;
   }
   return ws;
@@ -225,6 +239,54 @@ const handlers = {
     await db.from('notices').insert({ workspace_id: ws.id, member_name: acc.roblox_username, reason: i.options.getString('reason', true), starts_on: from, ends_on: until, status: 'pending', created_by: acc.user_id ?? null });
     await logTo(i.guild, ws, `<@${i.user.id}> (${acc.roblox_username}) requested leave ${from} → ${until}.`);
     return i.reply({ embeds: [embed('Notice submitted', `Your leave from **${from}** to **${until}** is waiting for a manager.`, 0x4ade80)], flags: ephemeral });
+  },
+
+  async activity(i) {
+    const ws = await requireWorkspace(i);
+    if (!ws) return;
+    const user = i.options.getUser('member') ?? i.user;
+    const acc = await verifiedAccount(user.id);
+    if (!acc) return i.reply(fail(`<@${user.id}> hasn't linked a Roblox account yet. They can run /verify.`));
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    const { data } = await db
+      .from('activity_logs')
+      .select('minutes')
+      .eq('workspace_id', ws.id)
+      .eq('roblox_user_id', acc.roblox_user_id)
+      .gte('started_at', since);
+    const minutes = (data ?? []).reduce((n, r) => n + r.minutes, 0);
+    const quota = ws.activity_quota_minutes ?? 0;
+    const fmt = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+    const met = quota === 0 || minutes >= quota;
+    return i.reply({
+      embeds: [
+        embed(
+          `${acc.roblox_username} · last 7 days`,
+          `**${fmt(minutes)}** in game across ${(data ?? []).length} sessions.\n${quota ? `Weekly quota: ${fmt(quota)} · ${met ? 'met' : `${fmt(quota - minutes)} to go`}` : 'No weekly quota set.'}`,
+          met ? 0x2f6b45 : 0xc98a46,
+        ),
+      ],
+      flags: user.id === i.user.id ? ephemeral : undefined,
+    });
+  },
+
+  async announce(i) {
+    const ws = await requireWorkspace(i);
+    if (!ws) return;
+    const channel = i.guild.channels.cache.get(ws.announce_channel_id ?? '');
+    if (!channel?.isTextBased()) return i.reply(fail('Pick an announcement channel on the dashboard Bot page first.'));
+    const title = i.options.getString('title', true);
+    const body = i.options.getString('message', true);
+    await i.deferReply({ flags: ephemeral });
+    const name = i.member?.displayName ?? i.user.username;
+    const { data: a } = await db
+      .from('announcements')
+      .insert({ workspace_id: ws.id, title, body, author_name: name, author_avatar_url: i.user.displayAvatarURL({ size: 128 }), posted_to_discord: true, author_id: null })
+      .select('id')
+      .single();
+    const e = new EmbedBuilder().setColor(0x2f6b45).setTitle(title).setDescription(body).setFooter({ text: `Posted by ${name}` }).setTimestamp();
+    await channel.send({ embeds: [e], allowedMentions: { parse: [] } });
+    return i.editReply({ embeds: [embed('Posted', `In <#${channel.id}>${a ? ' and on the dashboard' : ''}.`, 0x2f6b45)] });
   },
 
   warn: (i) => moderate(i, 'warn'),

@@ -1,4 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Select } from "@/components/mantra/controls";
+import { AutoFlagSettings, FlagQueue } from "@/components/mantra/flags";
+import { getWorkspacePlan } from "@/lib/mantra/workspace.functions";
 import { useState } from "react";
 import {
   Ban,
@@ -54,6 +59,12 @@ function ModerationPage() {
   const [filter, setFilter] = useState<"all" | ModKind>("all");
   const [q, setQ] = useState("");
   const manager = can(ws?.my_role, "manager");
+  const [view, setView] = useState<"cases" | "flags" | "settings">("cases");
+  const loadPlan = useServerFn(getWorkspacePlan);
+  const plan = useQuery({
+    queryKey: ["workspace-plan", workspaceId],
+    queryFn: () => loadPlan({ data: { id: workspaceId } }),
+  });
 
   const list = (cases.data ?? []).filter(
     (c) =>
@@ -82,91 +93,122 @@ function ModerationPage() {
         }
       />
 
-      <div className="stat-grid">
+      <div className="segmented" role="tablist">
         {(
           [
-            ["Warnings this week", count("warn"), TriangleAlert],
-            ["Timeouts this week", count("timeout"), Clock],
-            ["Bans this week", count("ban"), Ban],
-            ["Alt locks this week", count("alt_lock"), ShieldAlert],
+            ["cases", "Cases"],
+            ["flags", "Flags"],
+            ["settings", "Auto flag"],
           ] as const
-        ).map(([label, n, Icon]) => (
-          <div key={label} className="stat">
-            <span className="stat-label">
-              <span className="ic ic-sm">
-                <Icon size={15} />
-              </span>
-              {label}
-            </span>
-            <strong>{cases.data ? n : "–"}</strong>
-          </div>
+        ).map(([v, label]) => (
+          <button
+            key={v}
+            role="tab"
+            aria-selected={view === v}
+            className={view === v ? "is-active" : ""}
+            onClick={() => setView(v)}
+          >
+            {label}
+          </button>
         ))}
       </div>
 
-      <div className="toolbar">
-        <label className="search">
-          <Search size={15} />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by name, Discord ID or reason…"
-            aria-label="Search cases"
-          />
-        </label>
-        <select
-          value={filter}
-          onChange={(e) => setFilter(e.target.value as "all")}
-          aria-label="Filter by type"
-        >
-          <option value="all">All types</option>
-          {(Object.keys(kinds) as ModKind[]).map((k) => (
-            <option key={k} value={k}>
-              {kinds[k].label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {cases.error ? (
-        <ErrorNote error={cases.error} />
-      ) : cases.isPending ? (
-        <Spinner />
-      ) : !list.length ? (
-        <Empty
-          icon={<Gavel size={22} />}
-          title={cases.data.length ? "Nothing matches" : "No cases yet"}
-          text="Cases show up here when your mods use /warn, /timeout, /kick or /ban, or when the alt lock catches someone."
-        />
+      {view === "flags" ? (
+        <FlagQueue scope="workspace" workspaceId={workspaceId} />
+      ) : view === "settings" ? (
+        ws && <AutoFlagSettings ws={ws} allowed={!!plan.data?.limits?.auto_flag} />
       ) : (
-        <div className="card list">
-          {list.map((c) => {
-            const K = kinds[c.kind];
-            return (
-              <div key={c.id} className="list-row case-row">
-                <span className="ic ic-sm">
-                  <K.icon size={15} />
+        <>
+          <div className="stat-grid">
+            {(
+              [
+                ["Warnings this week", count("warn"), TriangleAlert],
+                ["Timeouts this week", count("timeout"), Clock],
+                ["Bans this week", count("ban"), Ban],
+                ["Alt locks this week", count("alt_lock"), ShieldAlert],
+              ] as const
+            ).map(([label, n, Icon]) => (
+              <div key={label} className="stat">
+                <span className="stat-label">
+                  <span className="ic ic-sm">
+                    <Icon size={15} />
+                  </span>
+                  {label}
                 </span>
-                <div className="list-grow">
-                  <div>
-                    <strong>{c.target_name}</strong>{" "}
-                    <span className={`chip chip-${K.tone}`}>{K.label}</span>
-                    {c.duration_minutes ? (
-                      <span className="muted"> · {formatDuration(c.duration_minutes)}</span>
-                    ) : null}
-                  </div>
-                  <small>{c.reason}</small>
-                </div>
-                <div className="case-meta">
-                  <span className="case-no">#{c.number}</span>
-                  <small className="muted">
-                    {c.moderator_name ?? (c.source === "auto" ? "Mantra" : "Unknown")} ·{" "}
-                    {timeAgo(c.created_at)}
-                  </small>
-                </div>
+                <strong>{cases.data ? n : "–"}</strong>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+
+          <div className="toolbar">
+            <label className="search">
+              <Search size={15} />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search by name, Discord ID or reason…"
+                aria-label="Search cases"
+              />
+            </label>
+            <div className="toolbar-select">
+              <Select
+                size="sm"
+                label="Filter by type"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "all" as const, label: "All types" },
+                  ...(Object.keys(kinds) as ModKind[]).map((k) => ({
+                    value: k,
+                    label: kinds[k].label,
+                  })),
+                ]}
+              />
+            </div>
+          </div>
+
+          {cases.error ? (
+            <ErrorNote error={cases.error} />
+          ) : cases.isPending ? (
+            <Spinner />
+          ) : !list.length ? (
+            <Empty
+              icon={<Gavel size={22} />}
+              title={cases.data.length ? "Nothing matches" : "No cases yet"}
+              text="Cases show up here when your mods use /warn, /timeout, /kick or /ban, or when the alt lock catches someone."
+            />
+          ) : (
+            <div className="card list">
+              {list.map((c) => {
+                const K = kinds[c.kind];
+                return (
+                  <div key={c.id} className="list-row case-row">
+                    <span className="ic ic-sm">
+                      <K.icon size={15} />
+                    </span>
+                    <div className="list-grow">
+                      <div>
+                        <strong>{c.target_name}</strong>{" "}
+                        <span className={`chip chip-${K.tone}`}>{K.label}</span>
+                        {c.duration_minutes ? (
+                          <span className="muted"> · {formatDuration(c.duration_minutes)}</span>
+                        ) : null}
+                      </div>
+                      <small>{c.reason}</small>
+                    </div>
+                    <div className="case-meta">
+                      <span className="case-no">#{c.number}</span>
+                      <small className="muted">
+                        {c.moderator_name ?? (c.source === "auto" ? "Mantra" : "Unknown")} ·{" "}
+                        {timeAgo(c.created_at)}
+                      </small>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="New case">

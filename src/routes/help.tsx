@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 
 export const Route = createFileRoute("/help")({
@@ -25,6 +25,8 @@ const toc = [
   ["binds", "Role binds & nicknames"],
   ["activity", "Activity tracking"],
   ["roles", "Team roles"],
+  ["api", "API"],
+  ["plans", "Plans and limits"],
   ["auth", "Self-hosting: sign-in"],
   ["terms", "Terms"],
   ["privacy", "Privacy"],
@@ -189,19 +191,128 @@ function Help() {
             URLs.
           </p>
 
+          <h2 id="api">API</h2>
+          <p>
+            Create a key in <strong>Workspace → Settings → API</strong>. Send it with every request,
+            from a server or a Roblox game, never from a browser:
+          </p>
+          <pre className="code-sample">{`curl https://YOUR-SITE/api/v1/staff \\
+  -H "Authorization: Bearer mk_live_..."`}</pre>
+          <p>
+            Answers come back as <code>{"{ data: ... }"}</code>. Errors come back as{" "}
+            <code>{"{ error: { code, message } }"}</code> with codes like <code>invalid_key</code>,{" "}
+            <code>plan_required</code>, <code>rate_limited</code> and <code>invalid_body</code>.
+            Each response has <code>x-ratelimit-limit</code> and <code>x-ratelimit-used</code>{" "}
+            headers for the day.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Endpoint</th>
+                <th>Plan</th>
+                <th>What it does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>GET /api/v1/workspace</code>
+                </td>
+                <td>Free</td>
+                <td>Name, group and plan</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/staff</code>
+                </td>
+                <td>Free</td>
+                <td>Active staff and ranks</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/sessions</code>
+                </td>
+                <td>Free</td>
+                <td>Sessions from yesterday onward</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/activity?days=7</code>
+                </td>
+                <td>Pro</td>
+                <td>Activity logs (1 to 90 days)</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/cases</code>
+                </td>
+                <td>Pro</td>
+                <td>Latest 500 moderation cases</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/sessions</code>
+                </td>
+                <td>Pro</td>
+                <td>Schedule a session</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/activity</code>
+                </td>
+                <td>Pro</td>
+                <td>Log time in game</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/cases</code>
+                </td>
+                <td>Ultra</td>
+                <td>Log a case, optionally apply it in Discord</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/announcements</code>
+                </td>
+                <td>Ultra</td>
+                <td>Post an announcement, optionally to Discord</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Request bodies are JSON. Dates use ISO format with a timezone, like{" "}
+            <code>2026-12-20T18:00:00Z</code>.
+          </p>
+
+          <h2 id="plans">Plans and limits</h2>
+          <ul>
+            <li>
+              <strong>Free</strong>: 5 workspaces per person, 5 people per workspace, 500 API
+              requests a day.
+            </li>
+            <li>
+              <strong>Pro</strong>: 15 workspaces, 20 people per workspace, custom invite codes,
+              auto flag, live documents, your own bot and 5,000 API requests a day.
+            </li>
+            <li>
+              <strong>Ultra</strong>: no workspace or people limits, feature requests, the full API
+              and 50,000 requests a day.
+            </li>
+          </ul>
+          <p>
+            Hitting a limit? Ask in <Link to="/support">Support Central</Link>. Admins can approve
+            more workspaces or people for you.
+          </p>
+
           <h2 id="terms">Terms</h2>
           <p>
-            Mantra is provided as is during beta. Don't use it to break the Roblox or Discord terms
-            of service. Workspace owners are responsible for how their team uses the data in their
-            workspace.
+            Read the full <Link to="/terms">Terms of Service</Link>.
           </p>
 
           <h2 id="privacy">Privacy</h2>
           <p>
-            Mantra stores your public Roblox and Discord identifiers, display name and avatar, plus
-            the workspace data your team enters. Activity logs contain Roblox user IDs, usernames
-            and session times. Mantra never receives your passwords. Delete a workspace to remove
-            its data.
+            Read the full <Link to="/privacy">Privacy Policy</Link>, including what Mantra staff,
+            moderators and admins can see.
           </p>
         </article>
       </div>

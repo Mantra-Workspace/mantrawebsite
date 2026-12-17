@@ -1,0 +1,383 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireMantraAuth } from "../mantra-auth.server";
+import { fetchUserByName, fetchRobloxGroup } from "./roblox.server";
+import { encryptSecret } from "./crypto.server";
+import { serviceClient } from "./service.server";
+import type { PlanLimits } from "./site.functions";
+
+// Workspace features that need more than the generic record functions:
+// plan limits, staff by Roblox username, invite codes, API keys, announcements and custom bots.
+
+type PgError = { code?: string; message?: string } | null;
+function fail(error: PgError, fallback = "That did not work. Try again."): never {
+  const code = error?.code ?? "";
+  if (code === "42P01" || code === "PGRST205" || code === "PGRST202" || code === "42883")
+    throw new Error("Mantra database update pending: apply docs/database.sql.");
+  if (error?.message === "Not allowed" || code === "42501")
+    throw new Error("You don't have permission to do that.");
+  if (code === "P0001" && error?.message) throw new Error(error.message);
+  throw new Error(fallback);
+}
+const id = z.string().uuid();
+
+type Ctx = { supabase: ReturnType<typeof serviceClient>; userId: string };
+async function requireRole(ctx: Ctx, ws: string, role: "staff" | "manager" | "admin") {
+  const { data } = await ctx.supabase.rpc("mantra_has_role", { ws, min_role: role });
+  if (data !== true) throw new Error("You don't have permission to do that.");
+}
+async function planHas(ctx: Ctx, ws: string, feature: keyof PlanLimits) {
+  const { data } = await ctx.supabase.rpc("mantra_plan_has", { ws, feature });
+  return data === true;
+}
+
+// ------------------------------------------------------------------------------- limits
+export const getWorkspacePlan = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { data: ws, error } = await context.supabase
+      .from("workspaces")
+      .select("plan, member_limit_override, suspended_at, suspended_reason")
+      .eq("id", data.id)
+      .single();
+    if (error) fail(error);
+    const w = ws as {
+      plan: PlanLimits["plan"];
+      member_limit_override: number | null;
+      suspended_at: string | null;
+      suspended_reason: string | null;
+    };
+    const [{ data: limits }, { count }, { data: usage }] = await Promise.all([
+      context.supabase.from("plan_limits").select("*").eq("plan", w.plan).maybeSingle(),
+      context.supabase
+        .from("workspace_members")
+        .select("user_id", { count: "exact", head: true })
+        .eq("workspace_id", data.id),
+      context.supabase
+        .from("api_usage")
+        .select("count")
+        .eq("workspace_id", data.id)
+        .eq("day", new Date().toISOString().slice(0, 10))
+        .maybeSingle(),
+    ]);
+    const l = (limits as PlanLimits | null) ?? null;
+    return {
+      plan: w.plan,
+      limits: l,
+      members: count ?? 0,
+      memberLimit: w.member_limit_override ?? l?.max_members ?? null,
+      apiUsedToday: (usage as { count: number } | null)?.count ?? 0,
+      suspendedAt: w.suspended_at,
+      suspendedReason: w.suspended_reason,
+    };
+  });
+
+// ------------------------------------------------------------------- staff by username
+export const addStaffByUsername = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      username: z.string().trim().min(3).max(20).regex(/^\w+$/, "That isn't a Roblox username."),
+      rankName: z.string().trim().max(40).optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "manager");
+    const user = await fetchUserByName(data.username);
+    if (!user) throw new Error(`No Roblox user called ${data.username}.`);
+    // Use their real group rank if they're in the workspace's group.
+    let rankName = data.rankName || "Staff";
+    let rankNumber = 0;
+    const { data: ws } = await context.supabase
+      .from("workspaces")
+      .select("roblox_group_id")
+      .eq("id", data.id)
+      .single();
+    const groupId = (ws as { roblox_group_id: string | null } | null)?.roblox_group_id;
+    if (groupId && !data.rankName) {
+      const res = await fetch(`https://groups.roblox.com/v2/users/${user.id}/groups/roles`).catch(
+        () => null,
+      );
+      const body = res?.ok
+        ? ((await res.json()) as {
+            data: { group: { id: number }; role: { name: string; rank: number } }[];
+          })
+        : null;
+      const entry = body?.data.find((g) => String(g.group.id) === groupId);
+      if (entry) {
+        rankName = entry.role.name;
+        rankNumber = entry.role.rank;
+      }
+    }
+    const { error } = await context.supabase.from("staff_members").upsert(
+      {
+        workspace_id: data.id,
+        roblox_user_id: user.id,
+        roblox_username: user.name,
+        display_name: user.displayName,
+        rank_name: rankName,
+        rank_number: rankNumber,
+        status: "active",
+        synced_at: new Date().toISOString(),
+      },
+      { onConflict: "workspace_id,roblox_user_id" },
+    );
+    if (error) fail(error, "They could not be added.");
+    return { name: user.name, rank: rankName };
+  });
+
+// ---------------------------------------------------------------------- invite codes
+export const setInviteCode = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, code: z.string().trim().min(4).max(24) }))
+  .handler(async ({ context, data }) => {
+    const { data: code, error } = await context.supabase.rpc("mantra_set_invite_code", {
+      ws: data.id,
+      p_code: data.code,
+    });
+    if (error) fail(error);
+    return { code: code as string };
+  });
+
+// --------------------------------------------------------------------------- API keys
+export interface ApiKey {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export const listApiKeys = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await context.supabase
+      .from("api_keys")
+      .select("id, name, prefix, created_at, last_used_at, revoked_at")
+      .eq("workspace_id", data.id)
+      .order("created_at", { ascending: false });
+    if (error) fail(error);
+    return rows as ApiKey[];
+  });
+
+export const createApiKey = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, name: z.string().trim().min(1).max(60) }))
+  .handler(async ({ context, data }) => {
+    const { data: key, error } = await context.supabase.rpc("mantra_create_api_key", {
+      ws: data.id,
+      p_name: data.name,
+    });
+    if (error) fail(error);
+    return { key: key as string };
+  });
+
+export const revokeApiKey = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, keyId: id }))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase
+      .from("api_keys")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", data.keyId)
+      .eq("workspace_id", data.id);
+    if (error) fail(error);
+    return { ok: true };
+  });
+
+// ---------------------------------------------------------------------- announcements
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  author_name: string | null;
+  author_avatar_url: string | null;
+  pinned: boolean;
+  require_ack: boolean;
+  posted_to_discord: boolean;
+  created_at: string;
+  read_by_me: boolean;
+  read_count: number | null;
+}
+
+export const listAnnouncements = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await context.supabase
+      .from("announcements")
+      .select(
+        "id, title, body, author_name, author_avatar_url, pinned, require_ack, posted_to_discord, created_at",
+      )
+      .eq("workspace_id", data.id)
+      .order("pinned", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) fail(error);
+    const list = rows as Omit<Announcement, "read_by_me" | "read_count">[];
+    const ids = list.map((a) => a.id);
+    // Managers can see every read; everyone else only sees their own.
+    const { data: reads } = ids.length
+      ? await context.supabase
+          .from("announcement_reads")
+          .select("announcement_id, user_id")
+          .in("announcement_id", ids)
+      : { data: [] };
+    const r = (reads ?? []) as { announcement_id: string; user_id: string }[];
+    const { data: isManager } = await context.supabase.rpc("mantra_has_role", {
+      ws: data.id,
+      min_role: "manager",
+    });
+    return list.map((a) => ({
+      ...a,
+      read_by_me: r.some((x) => x.announcement_id === a.id && x.user_id === context.userId),
+      read_count: isManager === true ? r.filter((x) => x.announcement_id === a.id).length : null,
+    })) satisfies Announcement[];
+  });
+
+export const saveAnnouncement = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      announcementId: id.optional(),
+      title: z.string().trim().min(2).max(120).optional(),
+      body: z.string().trim().min(1).max(5000).optional(),
+      pinned: z.boolean().optional(),
+      requireAck: z.boolean().optional(),
+      postToDiscord: z.boolean().optional(),
+      remove: z.boolean().optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const q = context.supabase.from("announcements");
+    if (data.remove && data.announcementId) {
+      const { error } = await q.delete().eq("id", data.announcementId).eq("workspace_id", data.id);
+      if (error) fail(error);
+      return { ok: true };
+    }
+    const m = context.user.user_metadata ?? {};
+    const values: Record<string, unknown> = {};
+    if (data.title !== undefined) values["title"] = data.title;
+    if (data.body !== undefined) values["body"] = data.body;
+    if (data.pinned !== undefined) values["pinned"] = data.pinned;
+    if (data.requireAck !== undefined) values["require_ack"] = data.requireAck;
+    let annId = data.announcementId;
+    if (annId) {
+      const { error } = await q.update(values).eq("id", annId).eq("workspace_id", data.id);
+      if (error) fail(error);
+    } else {
+      annId = crypto.randomUUID();
+      const { error } = await q.insert({
+        id: annId,
+        workspace_id: data.id,
+        author_name: String(m["full_name"] ?? m["name"] ?? "Staff").slice(0, 60),
+        author_avatar_url: (m["avatar_url"] as string | undefined) ?? null,
+        ...values,
+      });
+      if (error) fail(error, "The announcement could not be posted.");
+    }
+    if (data.postToDiscord) {
+      const { error } = await context.supabase.from("bot_jobs").insert({
+        workspace_id: data.id,
+        kind: "announce_post",
+        payload: { announcement_id: annId },
+      });
+      if (error) fail(error, "Posted here, but the bot could not be asked to post it in Discord.");
+    }
+    return { ok: true };
+  });
+
+export const markAnnouncementRead = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ announcementId: id }))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase
+      .from("announcement_reads")
+      .upsert(
+        { announcement_id: data.announcementId, user_id: context.userId },
+        { ignoreDuplicates: true },
+      );
+    if (error) fail(error);
+    return { ok: true };
+  });
+
+// ------------------------------------------------------------------------- custom bot
+export const getCustomBot = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const [{ data: row }, allowed] = await Promise.all([
+      context.supabase
+        .from("bot_tokens")
+        .select("application_id, token_hint, status, status_message, updated_at")
+        .eq("workspace_id", data.id)
+        .maybeSingle(),
+      planHas(context, data.id, "custom_bot_token"),
+    ]);
+    return {
+      allowed,
+      bot: row as {
+        application_id: string | null;
+        token_hint: string | null;
+        status: "pending" | "online" | "error" | "off";
+        status_message: string | null;
+        updated_at: string;
+      } | null,
+    };
+  });
+
+export const setCustomBot = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      token: z
+        .string()
+        .trim()
+        .min(50)
+        .max(100)
+        .regex(/^[\w-]+\.[\w-]+\.[\w-]+$/, "That doesn't look like a Discord bot token.")
+        .nullable(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const admin = serviceClient();
+    if (data.token === null) {
+      await admin.from("bot_tokens").delete().eq("workspace_id", data.id);
+      return { ok: true, name: null };
+    }
+    if (!(await planHas(context, data.id, "custom_bot_token"))) {
+      throw new Error("Your own bot is part of Pro and Ultra.");
+    }
+    // Check the token with Discord before saving it.
+    const res = await fetch("https://discord.com/api/v10/users/@me", {
+      headers: { Authorization: `Bot ${data.token}` },
+    });
+    if (!res.ok)
+      throw new Error("Discord didn't accept that token. Copy it again from the Bot tab.");
+    const me = (await res.json()) as { id: string; username: string };
+    const { error } = await admin.from("bot_tokens").upsert({
+      workspace_id: data.id,
+      application_id: me.id,
+      token_cipher: await encryptSecret(data.token),
+      token_hint: `${me.username} · ends in ${data.token.slice(-4)}`,
+      status: "pending",
+      status_message: "Waiting for Mantra to start your bot.",
+      updated_by: context.userId,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) fail(error, "The bot could not be saved.");
+    return { ok: true, name: me.username };
+  });
+
+// Re-exported so the settings page can show the group's ranks when adding staff.
+export const groupRanks = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ groupId: z.string().regex(/^\d{1,12}$/) }))
+  .handler(async ({ data }) => (await fetchRobloxGroup(data.groupId)).roles);

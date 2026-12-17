@@ -142,6 +142,52 @@ const botFeatures = [
   },
 ];
 
+const plans = [
+  {
+    name: "Free",
+    price: "$0",
+    text: "Everything you need to run a group.",
+    featured: false,
+    features: [
+      "Up to 5 workspaces",
+      "5 people per workspace",
+      "Sessions, promotions, leave and announcements",
+      "Activity and quota",
+      "Verification, role binds, alt lock and moderation",
+      "500 API requests a day",
+    ],
+  },
+  {
+    name: "Pro",
+    price: "Ask us",
+    text: "For established groups with a bigger team.",
+    featured: true,
+    features: [
+      "Up to 15 workspaces",
+      "20 people per workspace",
+      "Your own invite codes",
+      "Auto flag for scams and mass bans",
+      "Live documents that update themselves",
+      "Run Mantra as your own bot",
+      "5,000 API requests a day",
+    ],
+  },
+  {
+    name: "Ultra",
+    price: "Ask us",
+    text: "For the biggest communities on Roblox.",
+    featured: false,
+    features: [
+      "Unlimited workspaces",
+      "Unlimited people",
+      "Everything in Pro",
+      "Request custom website and bot features",
+      "Full API, including cases and announcements",
+      "50,000 API requests a day",
+    ],
+  },
+];
+
 function Landing() {
   const ref = useReveal<HTMLDivElement>();
   return (
@@ -290,47 +336,39 @@ function Landing() {
       <section id="pricing" className="section">
         <div className="section-head reveal">
           <span className="eyebrow">Pricing</span>
-          <h2>Free during the beta</h2>
-          <p>Pro and Ultra are coming later. We'll post the details when they're ready.</p>
+          <h2>Start free, grow when you need to</h2>
+          <p>
+            Free covers most groups. Pro and Ultra add room for bigger teams and the extras below.
+          </p>
         </div>
         <div className="pricing">
-          <article className="price-card reveal">
-            <h3>Free</h3>
-            <div className="price">
-              <strong>$0</strong>
-            </div>
-            <p>Everything on this page.</p>
-            <ul>
-              {[
-                "Unlimited staff",
-                "Sessions, promotions and notices",
-                "Activity and quota",
-                "Verification bot and role binds",
-              ].map((f) => (
-                <li key={f}>
-                  <Check size={15} /> {f}
-                </li>
-              ))}
-            </ul>
-            <Link to="/auth" className="btn btn-light btn-block">
-              Get started
-            </Link>
-          </article>
-          {[
-            { name: "Pro", text: "Details soon." },
-            { name: "Ultra", text: "Details soon." },
-          ].map((p) => (
-            <article key={p.name} className="price-card reveal">
-              <span className="price-badge">Coming soon</span>
+          {plans.map((p) => (
+            <article
+              key={p.name}
+              className={`price-card reveal ${p.featured ? "price-featured" : ""}`}
+            >
+              {p.featured && <span className="price-badge">Most groups pick this</span>}
               <h3>{p.name}</h3>
               <div className="price">
-                <strong className="price-soon">TBA</strong>
+                <strong className={p.price === "$0" ? "" : "price-soon"}>{p.price}</strong>
               </div>
               <p>{p.text}</p>
-              <ul />
-              <button className="btn btn-outline btn-block" disabled>
-                Coming soon
-              </button>
+              <ul>
+                {p.features.map((f) => (
+                  <li key={f}>
+                    <Check size={15} /> {f}
+                  </li>
+                ))}
+              </ul>
+              {p.name === "Free" ? (
+                <Link to="/auth" className="btn btn-light btn-block">
+                  Get started
+                </Link>
+              ) : (
+                <Link to="/support" className="btn btn-outline btn-block">
+                  Ask about {p.name}
+                </Link>
+              )}
             </article>
           ))}
         </div>

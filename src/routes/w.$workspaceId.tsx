@@ -12,6 +12,7 @@ import {
   Gavel,
   ShieldAlert,
   Home,
+  Megaphone,
   Menu,
   MessagesSquare,
   Plane,
@@ -23,6 +24,7 @@ import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
+import { getMe } from "@/lib/mantra/admin.functions";
 import { can, useWorkspace } from "@/lib/mantra/hooks";
 
 export const Route = createFileRoute("/w/$workspaceId")({
@@ -42,6 +44,7 @@ const nav: { section: string; items: NavItem[] }[] = [
     section: "Workspace",
     items: [
       { to: "", label: "Overview", icon: Home },
+      { to: "announcements", label: "Announcements", icon: Megaphone },
       { to: "staff", label: "Staff", icon: UsersRound },
       { to: "activity", label: "Activity", icon: Activity },
       { to: "sessions", label: "Sessions", icon: CalendarDays },
@@ -67,6 +70,9 @@ function WorkspaceLayout() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const ws = useWorkspace(workspaceId);
+  const loadMe = useServerFn(getMe);
+  const me = useQuery({ queryKey: ["me", user?.id], queryFn: () => loadMe(), enabled: !!user });
+  const siteMod = me.data?.siteRole === "admin" || me.data?.siteRole === "moderator";
   const [mobile, setMobile] = useState(false);
 
   useEffect(() => {
@@ -119,8 +125,28 @@ function WorkspaceLayout() {
               <Spinner label="Loading workspace" />
             ) : ws.error ? (
               <ErrorNote error={ws.error} />
+            ) : ws.data.suspended_at && !siteMod ? (
+              <div className="empty suspended">
+                <h3>This workspace is suspended</h3>
+                <p>
+                  {ws.data.suspended_reason ??
+                    "Mantra moderators suspended it for breaking the rules."}{" "}
+                  If you think this is a mistake, open a ticket in Support Central.
+                </p>
+                <Link to="/support" className="btn btn-light btn-sm">
+                  Go to Support Central
+                </Link>
+              </div>
             ) : (
-              <Outlet />
+              <>
+                {ws.data.suspended_at && (
+                  <div className="note note-warn">
+                    <strong>Suspended workspace</strong>
+                    <span>You can see it because you're a Mantra moderator.</span>
+                  </div>
+                )}
+                <Outlet />
+              </>
             )}
           </main>
         </div>
