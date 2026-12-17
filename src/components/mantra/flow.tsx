@@ -5,16 +5,16 @@ import { DiscordIcon, MANTRA_PATH, MantraMark, RobloxIcon } from "./brand";
 /**
  * Hero flow diagram.
  *
- * On every page load (including a refresh) the three founding marks are pulled
- * together like droplets, fuse into one blob through a crisp gooey filter and
- * settle into the exact Mantra mark at the centre. Then the connector lines
- * draw out to Roblox, Discord and the four outputs, and blue data dots flow
- * along them.
+ * On every page load (including a refresh) the three founding logos are shown
+ * as clean artwork for a moment, then they melt, pull together like droplets,
+ * fuse into one blob through a crisp gooey filter and settle into the exact
+ * Mantra mark at the centre. Then the connector lines draw out to Roblox,
+ * Discord and the four outputs, and blue data dots flow along them.
  *
  * The merge runs on one requestAnimationFrame clock with smooth easing curves,
- * so every property (position, stretch, fade, scale) stays in step: no holds,
- * no bounce, no jumps. The gooey filter outputs pure black with a steep alpha
- * edge, so the shapes stay sharp on desktop and mobile.
+ * so every property (position, stretch, fade, scale, filter) stays in step: no
+ * holds, no bounce, no jumps. The gooey filter outputs pure black with a steep
+ * alpha edge, so the shapes stay sharp on desktop and mobile.
  *
  * Dots are continuous streams: every line carries 2 evenly spaced dots moving
  * at the same speed (4800ms per loop). The six lines are staggered by 800ms,
@@ -23,7 +23,12 @@ import { DiscordIcon, MANTRA_PATH, MantraMark, RobloxIcon } from "./brand";
  * Coordinates live in a 1000 x 360 box; nodes are placed in percentages of
  * that box so they stay on the lines at any width.
  */
-const MERGE_MS = 3200;
+/** Clean holding time: the three founder logos stay still so they can be read. */
+const HOLD_MS = 780;
+/** Melt duration: the clean artwork eases into liquid; the pull starts after. */
+const MELT_MS = 300;
+/** Total merge time: hold, then the original 3200ms pull and landing. */
+const MERGE_MS = HOLD_MS + 3200;
 /** Dots start after the connector lines have finished drawing. */
 const DOT_BASE_MS = 1500;
 
@@ -61,9 +66,10 @@ type Phase = "pending" | "merge" | "done";
 
 /**
  * Merge stage: a single SVG scene driven by one rAF clock.
- * The three founder marks pull toward the centre with trailing droplets,
- * fuse through the gooey filter, then the Mantra mark emerges from the blob
- * and settles to the exact size and position of the real logo.
+ * First the three founder logos show as clean artwork and hold still. Then the
+ * gooey filter eases in (shapes melt while staying pure black), they pull
+ * toward the centre with trailing droplets, fuse, then the Mantra mark emerges
+ * from the blob and settles to the exact size and position of the real logo.
  */
 function MergeScene({
   rootRef,
@@ -74,6 +80,8 @@ function MergeScene({
 }) {
   const founderRefs = useRef<(SVGGElement | null)[]>([]);
   const tailRefs = useRef<(SVGCircleElement | null)[][]>([[], [], []]);
+  const gooBlurRef = useRef<SVGFEGaussianBlurElement | null>(null);
+  const gooMatrixRef = useRef<SVGFEColorMatrixElement | null>(null);
   const crispMarkRef = useRef<SVGPathElement | null>(null);
   const rippleRefs = useRef<(SVGCircleElement | null)[]>([]);
   const doneRef = useRef(onDone);
@@ -109,13 +117,27 @@ function MergeScene({
     const apply = (t: number) => {
       currentT = t;
       const { cx, cy, markW, k, startX } = geo!;
-      const fadeIn = easeOutCubic(seg(t, 0, 420));
-      const pull = easeInOutCubic(seg(t, 300, 1850));
-      const fadeOut = easeInOutSine(seg(t, 1880, 2350));
-      const founderOp = fadeIn * (1 - fadeOut);
+      // Hold stage: clean logos fade and settle in, then stay still.
+      const cleanIn = easeOutCubic(seg(t, 0, 340));
+      const scaleIn = 0.86 + 0.14 * easeOutCubic(seg(t, 0, 520));
+      // Melt: the gooey filter eases in on the same layer, so the clean
+      // artwork melts into liquid with no crossfade and no grey frame.
+      const melt = easeInOutSine(seg(t, HOLD_MS, HOLD_MS + MELT_MS));
+      gooBlurRef.current?.setAttribute("stdDeviation", (4.5 * melt).toFixed(3));
+      gooMatrixRef.current?.setAttribute(
+        "values",
+        `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${(1 + 29 * melt).toFixed(3)} ${(-13 * melt).toFixed(3)}`,
+      );
+      // Pull and landing timeline (u = 0 at the end of the hold).
+      const u = t - HOLD_MS;
+      const pull = easeInOutCubic(seg(u, 300, 1850));
+      const fadeOut = easeInOutSine(seg(u, 1880, 2350));
+      const founderOp = cleanIn * (1 - fadeOut);
       const stretch = Math.sin(Math.PI * pull);
-      const scaleIn = 0.86 + 0.14 * easeOutCubic(seg(t, 0, 480));
-      const swell = 1 + 0.06 * easeInOutSine(seg(t, 900, 1850));
+      // Logos are shown a bit larger during the hold, then ease to normal size
+      // as they move in.
+      const intro = 1.32 - 0.32 * easeInOutSine(seg(u, 300, 760));
+      const swell = 1 + 0.06 * easeInOutSine(seg(u, 900, 1850));
 
       FOUNDERS.forEach((f, i) => {
         const g = founderRefs.current[i];
@@ -130,7 +152,7 @@ function MergeScene({
           sx = 1 + 0.32 * stretch;
           sy = 1 - 0.14 * stretch;
         }
-        const s = k * scaleIn;
+        const s = k * scaleIn * intro;
         g.setAttribute(
           "transform",
           `translate(${x.toFixed(2)} ${cy.toFixed(2)}) scale(${(sx * s).toFixed(4)} ${(sy * s).toFixed(4)})`,
@@ -141,13 +163,13 @@ function MergeScene({
           [110, 220].forEach((lag, j) => {
             const tail = tailRefs.current[i]?.[j];
             if (!tail) return;
-            const pLag = easeInOutCubic(seg(t - lag, 300, 1850));
+            const pLag = easeInOutCubic(seg(u - lag, 300, 1850));
             const tx = cx + f.side * startX * (1 - pLag);
-            const r = (j === 0 ? 11 : 7) * k * scaleIn;
+            const r = (j === 0 ? 11 : 7) * k * scaleIn * intro;
             tail.setAttribute("cx", tx.toFixed(2));
             tail.setAttribute("cy", cy.toFixed(2));
             tail.setAttribute("r", r.toFixed(2));
-            tail.setAttribute("opacity", founderOp.toFixed(3));
+            tail.setAttribute("opacity", (melt * (1 - fadeOut)).toFixed(3));
           });
         }
       });
@@ -155,9 +177,9 @@ function MergeScene({
       // The crisp Mantra mark grows out of the black blob while the founders
       // fade away beneath it (black on black, so the seam is invisible). No
       // filtered copy of the mark is drawn, so its edges stay sharp and clean.
-      const markScale = 0.55 + 0.45 * easeOutCubic(seg(t, 1900, 3100));
+      const markScale = 0.55 + 0.45 * easeOutCubic(seg(u, 1900, 3100));
       const markTransform = `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${((markW / 1265) * markScale).toFixed(5)}) translate(-632.5 -381)`;
-      const crispIn = easeOutCubic(seg(t, 1900, 2350));
+      const crispIn = easeOutCubic(seg(u, 1900, 2350));
       if (crispMarkRef.current) {
         crispMarkRef.current.setAttribute("opacity", crispIn.toFixed(3));
         crispMarkRef.current.setAttribute("transform", markTransform);
@@ -167,8 +189,8 @@ function MergeScene({
       [1750, 1900].forEach((start, i) => {
         const ring = rippleRefs.current[i];
         if (!ring) return;
-        const q = easeOutCubic(seg(t, start, start + 1100));
-        const active = t >= start && t <= start + 1100;
+        const q = easeOutCubic(seg(u, start, start + 1100));
+        const active = u >= start && u <= start + 1100;
         ring.setAttribute("cx", cx.toFixed(2));
         ring.setAttribute("cy", cy.toFixed(2));
         ring.setAttribute("r", (34 + 112 * q).toFixed(2));
@@ -235,8 +257,11 @@ function MergeScene({
       aria-hidden="true"
     >
       <defs>
-        {/* Gooey filter: blur the alpha, then threshold it back to a crisp
-            pure-black shape. No grey haze, no colour tint. */}
+        {/* Gooey filter. At the start of the scene it passes the founder
+            artwork through unchanged (clean black logos, normal soft edges).
+            As the melt runs, the blur and the alpha slope ease up to a steep
+            threshold, so the shapes turn into crisp pure-black liquid with no
+            grey haze and no colour tint. */}
         <filter
           id="hf-goo"
           filterUnits="userSpaceOnUse"
@@ -246,11 +271,12 @@ function MergeScene({
           height="360"
           colorInterpolationFilters="sRGB"
         >
-          <feGaussianBlur in="SourceGraphic" stdDeviation="4.5" result="blur" />
+          <feGaussianBlur ref={gooBlurRef} in="SourceGraphic" stdDeviation="0" result="blur" />
           <feColorMatrix
+            ref={gooMatrixRef}
             in="blur"
             mode="matrix"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 30 -13"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
           />
         </filter>
       </defs>
