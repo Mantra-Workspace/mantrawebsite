@@ -5525,3 +5525,149 @@ tr.is-suspended {
     justify-content: center;
   }
 }
+
+/* Rank roles editor */
+.rank-roles-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.rank-reuse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.rank-reuse small {
+  display: block;
+  color: var(--m-muted);
+  font-size: 12.5px;
+}
+.rank-roles-actions {
+  display: flex;
+  gap: 8px;
+}
+.rank-list {
+  display: grid;
+  gap: 6px;
+  max-height: 520px;
+  overflow: auto;
+  padding-right: 2px;
+}
+.rank-row {
+  display: grid;
+  grid-template-columns: auto 34px minmax(160px, 1fr) auto auto minmax(120px, 160px);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: #fff;
+  transition: opacity 0.2s;
+}
+.rank-row.is-off {
+  opacity: 0.55;
+}
+.rank-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--m-dim);
+  text-align: center;
+}
+.rank-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rank-name input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+}
+.rank-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+}
+.rank-colors {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+}
+.swatch.is-picked {
+  border-color: #0a0a0a;
+}
+.swatch:disabled {
+  cursor: default;
+}
+.swatch-custom {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--m-line);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.rank-hoist {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--m-muted);
+  white-space: nowrap;
+}
+.rank-state {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-roles .form-actions {
+  align-items: center;
+  margin-top: 14px;
+}
+@media (max-width: 900px) {
+  .rank-row {
+    grid-template-columns: auto 30px 1fr;
+  }
+  .rank-colors,
+  .rank-hoist,
+  .rank-state {
+    grid-column: 2 / -1;
+  }
+  .rank-colors {
+    flex-wrap: wrap;
+  }
+}
+
+/* Nickname template */
+.nick-edit {
+  display: grid;
+  gap: 8px;
+}
+.nick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nick-tags .chip {
+  border: 0;
+  cursor: pointer;
+}

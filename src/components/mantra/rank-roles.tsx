@@ -1,0 +1,192 @@
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Check, RefreshCw, Wand2 } from "lucide-react";
+import { toast } from "sonner";
+import { ErrorNote, Spinner, Toggle } from "@/components/mantra/ui";
+import { getRankRoles, saveRankRoles, type RankRoleRow } from "@/lib/mantra/workspace.functions";
+import type { WorkspaceSummary } from "@/lib/mantra/types";
+
+const SWATCHES = [
+  0x000000, 0xe74c3c, 0xe67e22, 0xf1c40f, 0x2ecc71, 0x1abc9c, 0x3498db, 0x5865f2, 0x9b59b6,
+  0xe91e63, 0x95a5a6, 0x607d8b,
+];
+
+const toHex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+const fromHex = (h: string) => parseInt(h.replace("#", ""), 16) || 0;
+
+/**
+ * One Discord role per Roblox rank. Names and colours are edited here; the bot creates the roles,
+ * rewrites ones that already exist with the same name, binds them to their rank and orders them.
+ */
+export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
+  const load = useServerFn(getRankRoles);
+  const save = useServerFn(saveRankRoles);
+  const client = useQueryClient();
+  const q = useQuery({
+    queryKey: ["rank-roles", ws.id, ws.roblox_group_id],
+    queryFn: () => load({ data: { id: ws.id } }),
+    staleTime: 60000,
+  });
+  const [rows, setRows] = useState<RankRoleRow[]>([]);
+  const [reuse, setReuse] = useState(true);
+  useEffect(() => {
+    if (q.data) setRows(q.data.ranks);
+  }, [q.data]);
+
+  const roleNames = useMemo(
+    () => new Map(ws.discord_roles.map((r) => [r.id, r.name] as const)),
+    [ws.discord_roles],
+  );
+  const dirty = JSON.stringify(rows) !== JSON.stringify(q.data?.ranks ?? []);
+  const enabled = rows.filter((r) => r.enabled).length;
+
+  const run = useMutation({
+    mutationFn: () =>
+      save({
+        data: {
+          id: ws.id,
+          reuse,
+          rows: rows.map((r) => ({
+            roblox_rank: r.roblox_rank,
+            roblox_role_name: r.roblox_role_name,
+            name: r.name.trim() || r.roblox_role_name || `Rank ${r.roblox_rank}`,
+            color: r.color,
+            hoist: r.hoist,
+            enabled: r.enabled,
+          })),
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Saved. The bot is building your rank roles now.");
+      client.invalidateQueries({ queryKey: ["rank-roles", ws.id] });
+      client.invalidateQueries({ queryKey: ["records", "bot_jobs", ws.id] });
+      client.invalidateQueries({ queryKey: ["records", "role_binds", ws.id] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const patch = (rank: number, p: Partial<RankRoleRow>) =>
+    setRows((rs) => rs.map((r) => (r.roblox_rank === rank ? { ...r, ...p } : r)));
+
+  if (q.error) return <ErrorNote error={q.error} />;
+  if (q.isPending) return <Spinner />;
+  if (!q.data.linked) return <p className="muted">Link a Roblox group in settings first.</p>;
+
+  return (
+    <div className="rank-roles">
+      <div className="rank-roles-bar">
+        <label className="rank-reuse">
+          <Toggle label="Reuse existing roles" checked={reuse} onChange={setReuse} />
+          <span>
+            <strong>Rewrite roles that already exist</strong>
+            <small>
+              A role with the same name gets renamed and recoloured instead of a copy being made.
+            </small>
+          </span>
+        </label>
+        <div className="rank-roles-actions">
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => setRows((rs) => rs.map((r) => ({ ...r, enabled: true })))}
+          >
+            All ranks
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() =>
+              setRows((rs) =>
+                rs.map((r) => ({ ...r, enabled: r.roblox_rank >= ws.min_staff_rank })),
+              )
+            }
+          >
+            Staff ranks only
+          </button>
+        </div>
+      </div>
+
+      <div className="rank-list">
+        {rows.map((r) => {
+          const linked = r.discord_role_id ? roleNames.get(r.discord_role_id) : null;
+          return (
+            <div key={r.roblox_rank} className={`rank-row ${r.enabled ? "" : "is-off"}`}>
+              <Toggle
+                label={`Role for ${r.roblox_role_name ?? r.roblox_rank}`}
+                checked={r.enabled}
+                onChange={(v) => patch(r.roblox_rank, { enabled: v })}
+              />
+              <span className="rank-num">{r.roblox_rank}</span>
+              <div className="rank-name">
+                <span
+                  className="rank-dot"
+                  style={{ background: r.color ? toHex(r.color) : "#99aab5" }}
+                />
+                <input
+                  value={r.name}
+                  maxLength={100}
+                  disabled={!r.enabled}
+                  aria-label={`Discord role name for rank ${r.roblox_rank}`}
+                  onChange={(e) => patch(r.roblox_rank, { name: e.target.value })}
+                />
+              </div>
+              <div className="rank-colors">
+                {SWATCHES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    disabled={!r.enabled}
+                    className={`swatch ${r.color === c ? "is-picked" : ""}`}
+                    style={{ background: c ? toHex(c) : "#99aab5" }}
+                    title={c ? toHex(c) : "Default colour"}
+                    aria-label={c ? `Colour ${toHex(c)}` : "Default colour"}
+                    onClick={() => patch(r.roblox_rank, { color: c })}
+                  >
+                    {r.color === c && <Check size={11} />}
+                  </button>
+                ))}
+                <input
+                  type="color"
+                  className="swatch-custom"
+                  disabled={!r.enabled}
+                  value={toHex(r.color)}
+                  aria-label="Custom colour"
+                  onChange={(e) => patch(r.roblox_rank, { color: fromHex(e.target.value) })}
+                />
+              </div>
+              <label className="rank-hoist" title="Show members with this role separately">
+                <input
+                  type="checkbox"
+                  checked={r.hoist}
+                  disabled={!r.enabled}
+                  onChange={(e) => patch(r.roblox_rank, { hoist: e.target.checked })}
+                />
+                Separate
+              </label>
+              <small className="rank-state muted">
+                {r.enabled ? (linked ? `In Discord as @${linked}` : "Not created yet") : "No role"}
+              </small>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="form-actions">
+        {dirty && <span className="muted">Unsaved changes</span>}
+        <button
+          type="button"
+          className="btn btn-light"
+          disabled={run.isPending || !ws.bot_connected_at || !enabled}
+          title={ws.bot_connected_at ? undefined : "Connect the bot first"}
+          onClick={() => run.mutate()}
+        >
+          {run.isPending ? <RefreshCw size={15} className="spin" /> : <Wand2 size={15} />}{" "}
+          {rows.some((r) => r.discord_role_id)
+            ? "Save and update roles"
+            : "Create roles in Discord"}
+        </button>
+      </div>
+    </div>
+  );
+}

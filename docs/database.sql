@@ -633,6 +633,7 @@ begin
   );
 end $$;
 
+drop function if exists public.mantra_admin_users(text);
 create or replace function public.mantra_admin_users(p_search text default '')
 returns table (id uuid, display_name text, avatar_url text, providers text[], created_at timestamptz, last_sign_in_at timestamptz, is_admin boolean)
 language plpgsql stable security definer set search_path = public, auth as $$
@@ -648,6 +649,7 @@ begin
     order by u.created_at desc limit 200;
 end $$;
 
+drop function if exists public.mantra_admin_workspaces(text);
 create or replace function public.mantra_admin_workspaces(p_search text default '')
 returns table (id uuid, name text, plan text, roblox_group_name text, owner_name text, members bigint, bot_connected_at timestamptz, created_at timestamptz)
 language plpgsql stable security definer set search_path = public as $$
@@ -1382,5 +1384,38 @@ begin
 end $$;
 revoke all on function public.mantra_add_messages(jsonb) from public, anon, authenticated;
 grant execute on function public.mantra_add_messages(jsonb) to service_role;
+
+
+-- ---------------------------------------------------------------------
+-- Rank roles: one Discord role per Roblox group rank, named and coloured from the dashboard.
+-- The bot creates them (or rewrites roles that already have the name), binds each one to its
+-- rank and keeps them in rank order.
+-- ---------------------------------------------------------------------
+create table if not exists public.rank_roles (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  roblox_rank int not null check (roblox_rank between 0 and 255),
+  roblox_role_name text,
+  name text not null check (char_length(name) between 1 and 100),
+  color int not null default 0 check (color between 0 and 16777215),
+  hoist boolean not null default false,
+  enabled boolean not null default true,
+  discord_role_id text,
+  created_by_mantra boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (workspace_id, roblox_rank)
+);
+alter table public.rank_roles enable row level security;
+grant select, insert, update, delete on public.rank_roles to authenticated;
+grant all on public.rank_roles to service_role;
+drop policy if exists rank_roles_read on public.rank_roles;
+create policy rank_roles_read on public.rank_roles for select to authenticated
+  using (public.mantra_can_view(workspace_id));
+drop policy if exists rank_roles_write on public.rank_roles;
+create policy rank_roles_write on public.rank_roles for all to authenticated
+  using (public.mantra_has_role(workspace_id, 'admin')) with check (public.mantra_has_role(workspace_id, 'admin'));
+
+alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
+alter table public.bot_jobs add constraint bot_jobs_kind_check
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post', 'rank_roles'));
 
 commit;

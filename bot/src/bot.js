@@ -1,11 +1,12 @@
 import { ActivityType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
-import { checkDatabase, db, workspaceForGuild } from './db.js';
+import { checkDatabase, db, missingTables, workspaceForGuild } from './db.js';
 import { definitions, handleInteraction } from './commands.js';
 import { logTo, refreshGuildCache, sessionCard, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
 import { applyCase, checkAltLock, notifyMember } from './moderation.js';
 import { decryptToken } from './crypto.js';
 import { countMessage, startMessageFlush } from './messages.js';
+import { buildRankRoles } from './rankroles.js';
 
 // One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
 // A workspace's own bot only handles that workspace's server; the main bot stays out of it.
@@ -145,6 +146,19 @@ async function runJobs() {
   }
 }
 
+/** Applies roles and nicknames to every member, gently enough to stay under Discord's limits. */
+async function syncAll(guild, ws) {
+  const members = await guild.members.fetch();
+  let n = 0;
+  for (const m of members.values()) {
+    if (m.user.bot) continue;
+    await syncMember(m, ws).catch(() => {});
+    if (++n % 10 === 0) await new Promise((r) => setTimeout(r, 1000));
+    if (n >= 2000) break;
+  }
+  return n;
+}
+
 async function runJob(job, ws, guild, client) {
   switch (job.kind) {
     case 'refresh_guild':
@@ -180,16 +194,14 @@ async function runJob(job, ws, guild, client) {
       await logTo(guild, ws, `Case #${modCase.number} · ${modCase.kind} <@${modCase.target_discord_id}> from the dashboard`, [['Reason', modCase.reason], ['Moderator', modCase.moderator_name ?? 'Staff']]);
       return result;
     }
-    case 'sync_all': {
-      const members = await guild.members.fetch();
-      let n = 0;
-      for (const m of members.values()) {
-        if (m.user.bot) continue;
-        await syncMember(m, ws).catch(() => {});
-        if (++n % 10 === 0) await new Promise((r) => setTimeout(r, 1000));
-        if (n >= 2000) break;
-      }
-      return `Synced ${n} members.`;
+    case 'sync_all':
+      return `Synced ${await syncAll(guild, ws)} members.`;
+    case 'rank_roles': {
+      const summary = await buildRankRoles(guild, ws, { reuse: job.payload?.reuse !== false });
+      // Re-read the workspace (role sync may have just been switched on), then give everyone their roles.
+      const { data: fresh } = await db.from('workspaces').select('*').eq('id', ws.id).single();
+      const n = await syncAll(guild, fresh ?? ws);
+      return `${summary} Synced ${n} members.`;
     }
     default:
       throw new Error(`Unknown job ${job.kind}`);
@@ -240,6 +252,8 @@ main.once(Events.ClientReady, async () => {
   startMessageFlush();
   const dbProblem = await checkDatabase().catch((e) => String(e));
   console.log(dbProblem ? `Database: NOT CONNECTED. ${dbProblem}` : 'Database: connected');
+  const missing = dbProblem ? [] : await missingTables().catch(() => []);
+  if (missing.length) console.log(`Database: missing ${missing.join(', ')}. Run docs/database.sql in the Supabase SQL editor.`);
   setInterval(runJobs, 5000);
   // Heartbeat so the website's admin Configure tab can show the bot is running.
   const beat = () => db.from('site_settings').update({ bot_last_seen: new Date().toISOString() }).eq('id', 1).then(() => {}, () => {});
