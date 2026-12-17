@@ -1697,4 +1697,53 @@ create policy push_subscriptions_own on public.push_subscriptions for all to aut
 
 alter table public.site_settings add column if not exists push_public_key text;
 
+
+-- ---------------------------------------------------------------------
+-- Workspace connections to other apps (Trello for now). The secret part (API key and
+-- token) is encrypted by the website with MANTRA_TOKEN_KEY; only the server can read it.
+-- ---------------------------------------------------------------------
+create table if not exists public.workspace_integrations (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  provider text not null check (provider in ('trello')),
+  secret_cipher text not null,
+  config jsonb not null default '{}'::jsonb,
+  created_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  primary key (workspace_id, provider)
+);
+alter table public.workspace_integrations enable row level security;
+revoke all on public.workspace_integrations from anon, authenticated;
+grant all on public.workspace_integrations to service_role;
+
+
+-- ---------------------------------------------------------------------
+-- Account plans. Admins set a plan per person; every workspace they own follows it, and new
+-- workspaces they create start on it. Workspace limits come from the account plan.
+-- ---------------------------------------------------------------------
+alter table public.profiles add column if not exists plan text not null default 'free';
+alter table public.profiles drop constraint if exists profiles_plan_check;
+alter table public.profiles add constraint profiles_plan_check check (plan in ('free', 'pro', 'ultra'));
+
+create or replace function public.mantra_workspace_limit(u uuid) returns int
+language plpgsql stable security definer set search_path = public as $$
+declare o int; p text;
+begin
+  select workspace_limit_override, plan into o, p from public.profiles where id = u;
+  if o is not null then return o; end if;
+  return (select max_workspaces from public.plan_limits where plan = coalesce(p, 'free'));
+end $$;
+
+create or replace function public.mantra_workspace_plan_from_owner() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare p text;
+begin
+  select plan into p from public.profiles where id = new.owner_id;
+  if p is not null and new.plan = 'free' then new.plan := p; end if;
+  return new;
+end $$;
+drop trigger if exists mantra_workspace_plan on public.workspaces;
+create trigger mantra_workspace_plan before insert on public.workspaces
+  for each row execute function public.mantra_workspace_plan_from_owner();
+revoke execute on function public.mantra_workspace_plan_from_owner() from public, anon, authenticated;
+
 commit;

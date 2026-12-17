@@ -31,6 +31,7 @@ export interface SiteConfig {
     name: string;
     roblox_group_name: string | null;
     roblox_group_icon: string | null;
+    icon_url?: string | null;
     discord_guild_name: string | null;
     member_count: number;
   } | null;
@@ -68,7 +69,7 @@ export const getSiteConfig = createServerFn({ method: "GET" }).handler(
       const [{ data: ws }, { count }] = await Promise.all([
         db
           .from("workspaces")
-          .select("id, name, roblox_group_name, roblox_group_icon, discord_guild_name")
+          .select("id, name, icon_url, roblox_group_name, roblox_group_icon, discord_guild_name")
           .eq("id", cfg.official_workspace_id)
           .maybeSingle(),
         db

@@ -9,6 +9,7 @@ import {
   fetchUserGroups,
 } from "./roblox.server";
 import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from "./points";
+import { trelloCard } from "./trello.server";
 import type {
   ActivityLog,
   MemberRole,
@@ -91,7 +92,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
       .eq("workspace_id", data.id)
       .eq("user_id", context.userId)
       .maybeSingle();
-    let role: MemberRole | null =
+    const role: MemberRole | null =
       workspace.owner_id === context.userId
         ? "owner"
         : member.data
@@ -762,8 +763,42 @@ export const saveRecord = createServerFn({ method: "POST" })
           .select()
           .single();
     if (error) fail(error, "That could not be saved.");
+    if (!data.recordId)
+      await cardForNewRecord(data.workspaceId, data.table, row as Record<string, unknown>);
     return row as Row;
   });
+
+/** New sessions, leave requests and staff record entries can show up as Trello cards. */
+async function cardForNewRecord(workspaceId: string, table: string, r: Record<string, unknown>) {
+  const s = (k: string) => (r[k] === null || r[k] === undefined ? "" : String(r[k]));
+  const cap = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
+  if (table === "sessions") {
+    await trelloCard(workspaceId, "sessions", {
+      name: `${cap(s("kind"))}: ${s("title")}`,
+      desc: [
+        s("description"),
+        `Host: ${s("host_name") || "to be announced"}`,
+        `Length: ${s("duration_minutes")} minutes`,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      due: s("starts_at") || null,
+    });
+  } else if (table === "notices") {
+    await trelloCard(workspaceId, "leave", {
+      name: `Leave: ${s("member_name")} (${s("starts_on")} to ${s("ends_on")})`,
+      desc: s("reason"),
+    });
+  } else if (table === "staff_actions") {
+    const rank = s("to_rank") ? ` to ${s("to_rank")}` : "";
+    await trelloCard(workspaceId, "actions", {
+      name: `${cap(s("kind"))}: ${s("target_name")}${rank}`,
+      desc: [s("reason"), s("created_by_name") && `Logged by ${s("created_by_name")}`]
+        .filter(Boolean)
+        .join("\n\n"),
+    });
+  }
+}
 
 export const deleteRecord = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])

@@ -116,7 +116,7 @@ export function sessionCard(s, ws, ping = null) {
     size: 'lg',
     footer: ws.name,
     body: [ping ? `<@&${ping}>` : null, s.description || null].filter(Boolean).join('\n') || null,
-    thumbnail: ws.roblox_group_icon,
+    thumbnail: ws.icon_url ?? ws.roblox_group_icon,
     details: [
       ['Starts', `<t:${start}:F>`],
       ['In', `<t:${start}:R>`],

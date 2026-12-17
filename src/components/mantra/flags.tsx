@@ -7,6 +7,7 @@ import { Empty, ErrorNote, Spinner, Toggle, timeAgo } from "./ui";
 import { listFlags, reviewFlag, type Flag } from "@/lib/mantra/site.functions";
 import { useUpdateWorkspace } from "@/lib/mantra/hooks";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
+import { asked } from "./blocks";
 
 const kindLabel: Record<string, string> = {
   wall_post: "Wall post",
@@ -117,10 +118,16 @@ export function FlagQueue({
                   <button
                     className="btn btn-light btn-sm"
                     disabled={act.isPending}
-                    onClick={() => {
-                      const note = prompt("What did you do? (optional)") ?? undefined;
-                      act.mutate({ id: f.id, status: "resolved", ...(note ? { note } : {}) });
-                    }}
+                    onClick={() =>
+                      void asked("What did you do?", {
+                        body: "Optional. A short note for the record.",
+                        confirmLabel: "Mark handled",
+                        input: { placeholder: "For example: removed the post", multiline: true },
+                      }).then((note) => {
+                        if (note === null) return;
+                        act.mutate({ id: f.id, status: "resolved", ...(note ? { note } : {}) });
+                      })
+                    }
                   >
                     <Check size={14} /> Handled
                   </button>

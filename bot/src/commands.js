@@ -191,7 +191,7 @@ const handlers = {
           body: asDepartment
             ? `This server is now a department of **${ws.name}**. Members can verify here, and role binds you add with \`/bind\` in this server work here.`
             : `This server is now part of **${ws.name}**${ws.roblox_group_name ? ` (${ws.roblox_group_name})` : ''}.`,
-          thumbnail: ws.roblox_group_icon,
+          thumbnail: ws.icon_url ?? ws.roblox_group_icon,
           note: 'Next, set up verification and role binds on the dashboard Bot page.',
           buttons: SITE ? [new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(`${SITE}/w/${ws.id}/bot`).setLabel('Open the Bot page')] : [],
         }),
@@ -329,7 +329,7 @@ const handlers = {
     const body = data
       .map((s) => `**${s.title}** · ${s.kind}\n${ts(s.starts_at)} (${ts(s.starts_at, 'R')}) · hosted by ${s.host_name ?? 'TBA'}`)
       .join('\n\n');
-    return i.reply(msg(card({ eyebrow: 'Sessions', title: `Coming up at ${ws.name}`, size: 'lg', body, thumbnail: ws.roblox_group_icon, footer: ws.name })));
+    return i.reply(msg(card({ eyebrow: 'Sessions', title: `Coming up at ${ws.name}`, size: 'lg', body, thumbnail: ws.icon_url ?? ws.roblox_group_icon, footer: ws.name })));
   },
 
   async loa(i) {
@@ -395,7 +395,7 @@ const handlers = {
       .insert({ workspace_id: ws.id, title, body, author_name: name, author_avatar_url: i.user.displayAvatarURL({ size: 128 }), posted_to_discord: true, author_id: null })
       .select('id')
       .single();
-    await channel.send(msg(card({ eyebrow: 'Announcement', title, size: 'lg', body, thumbnail: ws.roblox_group_icon, footer: `Posted by ${name}`, time: true })));
+    await channel.send(msg(card({ eyebrow: 'Announcement', title, size: 'lg', body, thumbnail: ws.icon_url ?? ws.roblox_group_icon, footer: `Posted by ${name}`, time: true })));
     return i.editReply(msg(card({ eyebrow: 'Announcement', title: 'Posted', color: Color.good, body: `In <#${channel.id}>${a ? ' and on the dashboard' : ''}.` })));
   },
 

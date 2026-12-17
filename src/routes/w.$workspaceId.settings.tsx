@@ -23,9 +23,10 @@ import { can, useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { QuotaMode, WorkspaceSummary } from "@/lib/mantra/types";
 import { Select } from "@/components/mantra/controls";
 import { formatPoints, POINTS_PER_MINUTE, QUOTA_MODES } from "@/lib/mantra/points";
-import { confirmed } from "@/components/mantra/blocks";
+import { confirmed, asked } from "@/components/mantra/blocks";
 import { SaveBar } from "@/components/mantra/blocks";
 import { WorkspacePicture } from "@/components/mantra/workspace-picture";
+import { TrelloSection } from "@/components/mantra/trello-section";
 
 export const Route = createFileRoute("/w/$workspaceId/settings")({ component: SettingsPage });
 
@@ -53,6 +54,7 @@ function SettingsPage() {
         <Team ws={ws} />
         <GameTracking ws={ws} />
         <PlanSection ws={ws} />
+        <TrelloSection ws={ws} />
         <ApiSection ws={ws} />
         <CustomBotSection ws={ws} />
         <FeatureRequestsSection ws={ws} />
@@ -403,7 +405,14 @@ function Danger({ ws }: { ws: WorkspaceSummary }) {
           type="button"
           className="btn btn-danger btn-sm"
           disabled={run.isPending}
-          onClick={() => prompt(`Type "${ws.name}" to confirm`) === ws.name && run.mutate()}
+          onClick={() =>
+            void asked(`Delete ${ws.name}?`, {
+              body: `Everything in it is deleted for everyone, and it can't be undone. Type "${ws.name}" to confirm.`,
+              confirmLabel: "Delete forever",
+              danger: true,
+              input: { match: ws.name },
+            }).then((v) => v !== null && run.mutate())
+          }
         >
           <Trash2 size={14} /> Delete
         </button>
