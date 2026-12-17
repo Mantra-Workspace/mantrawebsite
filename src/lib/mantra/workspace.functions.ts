@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { fetchUserByName, fetchRobloxGroup } from "./roblox.server";
 import { encryptSecret } from "./crypto.server";
+import { loadTrello, trelloCard, trelloFetch } from "./trello.server";
 import { serviceClient } from "./service.server";
 import { requireRole as requireWorkspaceRole } from "./access.server";
 import type { PlanLimits } from "./site.functions";
@@ -288,6 +289,10 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
         ...values,
       });
       if (error) fail(error, "The announcement could not be posted.");
+      await trelloCard(data.id, "announcements", {
+        name: `Announcement: ${String(values["title"] ?? "")}`,
+        desc: String(values["body"] ?? ""),
+      });
     }
     if (data.postToDiscord) {
       const { error } = await context.supabase.from("bot_jobs").insert({
@@ -640,4 +645,134 @@ export const rotateDepartmentCode = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) fail(error, "A new code could not be made.");
     return { code };
+  });
+
+// ------------------------------------------------------------------------------ Trello
+const TRELLO_EVENTS = ["sessions", "leave", "actions", "announcements"] as const;
+
+/** What the Bot/Settings page needs to show: connected or not, and where cards go. */
+export const getTrello = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const t = await loadTrello(data.id).catch(() => null);
+    if (!t) return { connected: false as const };
+    const boards = await trelloFetch<
+      {
+        id: string;
+        name: string;
+        closed: boolean;
+        lists: { id: string; name: string; closed: boolean }[];
+      }[]
+    >("/members/me/boards", t.auth, {
+      params: { filter: "open", lists: "open", fields: "name,closed" },
+    }).catch(() => null);
+    return {
+      connected: true as const,
+      member: t.config.member ?? null,
+      config: t.config,
+      boards: (boards ?? []).map((b) => ({
+        id: b.id,
+        name: b.name,
+        lists: (b.lists ?? []).filter((l) => !l.closed).map((l) => ({ id: l.id, name: l.name })),
+      })),
+      reachable: boards !== null,
+    };
+  });
+
+export const connectTrello = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      key: z
+        .string()
+        .trim()
+        .regex(/^[a-f0-9]{32}$/i, "That doesn't look like a Trello API key."),
+      token: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9]{40,100}$/, "That doesn't look like a Trello token."),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const auth = { key: data.key, token: data.token };
+    const me = await trelloFetch<{ username: string; fullName: string }>("/members/me", auth, {
+      params: { fields: "username,fullName" },
+    });
+    const { error } = await serviceClient()
+      .from("workspace_integrations")
+      .upsert(
+        {
+          workspace_id: data.id,
+          provider: "trello",
+          secret_cipher: await encryptSecret(JSON.stringify(auth)),
+          config: { member: me.fullName || me.username, events: ["sessions", "leave", "actions"] },
+          created_by: context.userId,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "workspace_id,provider" },
+      );
+    if (error) fail(error, "Trello could not be connected.");
+    return { member: me.fullName || me.username };
+  });
+
+export const setTrelloTarget = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      boardId: z.string().regex(/^[a-f0-9]{24}$/i),
+      boardName: z.string().max(200),
+      listId: z.string().regex(/^[a-f0-9]{24}$/i),
+      listName: z.string().max(200),
+      events: z.array(z.enum(TRELLO_EVENTS)).max(4),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const t = await loadTrello(data.id);
+    if (!t) throw new Error("Connect Trello first.");
+    const { id: wsId, ...target } = data;
+    const { error } = await serviceClient()
+      .from("workspace_integrations")
+      .update({ config: { ...t.config, ...target }, updated_at: new Date().toISOString() })
+      .eq("workspace_id", wsId)
+      .eq("provider", "trello");
+    if (error) fail(error, "Your Trello settings could not be saved.");
+    return { ok: true };
+  });
+
+export const testTrello = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const t = await loadTrello(data.id);
+    if (!t?.config.listId) throw new Error("Pick a board and list first.");
+    await trelloFetch("/cards", t.auth, {
+      method: "POST",
+      params: {
+        idList: t.config.listId,
+        name: "Mantra is connected",
+        desc: "Cards for the things you picked in Mantra will show up in this list.",
+        pos: "top",
+      },
+    });
+    return { ok: true };
+  });
+
+export const disconnectTrello = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    await serviceClient()
+      .from("workspace_integrations")
+      .delete()
+      .eq("workspace_id", data.id)
+      .eq("provider", "trello");
+    return { ok: true };
   });

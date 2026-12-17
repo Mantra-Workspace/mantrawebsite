@@ -17,7 +17,7 @@ import {
 } from "@/lib/mantra/workspace.functions";
 import { listFeatureRequests, submitFeatureRequest } from "@/lib/mantra/site.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
-import { confirmed } from "./blocks";
+import { confirmed, asked } from "./blocks";
 
 const planName = { free: "Free", pro: "Pro", ultra: "Ultra" } as const;
 
@@ -205,10 +205,13 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
         <button
           className="btn btn-light btn-sm"
           disabled={make.isPending}
-          onClick={() => {
-            const name = prompt("Name this key (for example: Roblox game)");
-            if (name?.trim()) make.mutate(name.trim());
-          }}
+          onClick={() =>
+            void asked("Name this key", {
+              body: "So you know where it's used later.",
+              confirmLabel: "Create key",
+              input: { placeholder: "For example: Roblox game", maxLength: 60, required: true },
+            }).then((name) => name && make.mutate(name))
+          }
         >
           <Plus size={14} /> New key
         </button>

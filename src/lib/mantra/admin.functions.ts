@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { isPlatformAdmin } from "./access.server";
+import { serviceClient } from "./service.server";
 
 // Every function here checks platform admin status itself. For Supabase-token sessions the
 // database functions re-check it; for first-party cookie sessions (service-role client) the
@@ -67,6 +68,7 @@ export type AdminOverview = {
 };
 export type AdminUser = {
   id: string;
+  plan?: "free" | "pro" | "ultra";
   display_name: string | null;
   avatar_url: string | null;
   roblox_username: string | null;
@@ -171,7 +173,7 @@ export const adminUsers = createServerFn({ method: "GET" })
       const searchText = data.search.toLowerCase();
       const [usersRes, profilesRes, adminsRes, staffRes] = await Promise.all([
         db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-        db.from("profiles").select("id, display_name, avatar_url, roblox_username"),
+        db.from("profiles").select("*"),
         db.from("platform_admins").select("user_id"),
         db.from("site_staff").select("user_id, role"),
       ]);
@@ -213,6 +215,7 @@ export const adminUsers = createServerFn({ method: "GET" })
             display_name: p?.display_name ?? (m["full_name"] as string | undefined) ?? null,
             avatar_url: p?.avatar_url ?? (m["avatar_url"] as string | undefined) ?? null,
             roblox_username: p?.roblox_username ?? null,
+            plan: (p as { plan?: AdminUser["plan"] } | undefined)?.plan ?? "free",
             providers,
             created_at: u.created_at,
             last_sign_in_at: u.last_sign_in_at ?? null,
@@ -424,5 +427,18 @@ export const adminSetSiteRole = createServerFn({ method: "POST" })
       p_role: data.role,
     });
     if (error) fail(error);
+    return { ok: true };
+  });
+
+/** Sets a person's plan. Every workspace they own follows it; new ones start on it. */
+export const adminSetAccountPlan = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ userId: z.string().uuid(), plan: z.enum(["free", "pro", "ultra"]) }))
+  .handler(async ({ context, data }) => {
+    if (!(await isPlatformAdmin(context.supabase, context.userId))) notAdmin();
+    const db = serviceClient();
+    const { error } = await db.from("profiles").update({ plan: data.plan }).eq("id", data.userId);
+    if (error) fail(error);
+    await db.from("workspaces").update({ plan: data.plan }).eq("owner_id", data.userId);
     return { ok: true };
   });

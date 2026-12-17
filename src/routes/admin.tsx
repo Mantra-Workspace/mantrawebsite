@@ -55,6 +55,7 @@ import {
   adminDeleteWorkspace,
   adminOverview,
   adminSetPlan,
+  adminSetAccountPlan,
   adminSetSiteRole,
   adminUsers,
   adminWorkspaces,
@@ -76,7 +77,7 @@ import {
   type FeatureRequest,
   type PlanLimits,
 } from "@/lib/mantra/site.functions";
-import { confirmed } from "@/components/mantra/blocks";
+import { confirmed, asked } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Mantra Portal" }, { name: "robots", content: "noindex" }] }),
@@ -140,6 +141,7 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   configure: "admin",
 };
 const level = { staff: 1, moderator: 2, admin: 3 } as const;
+const planName = { free: "Free", pro: "Pro", ultra: "Ultra" } as const;
 const tabIcon: Record<Tab, typeof LayoutGrid> = {
   overview: Gauge,
   site: SlidersHorizontal,
@@ -458,6 +460,16 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
     },
     onError: (e) => toast.error(e.message),
   });
+  const setAccountPlan = useServerFn(adminSetAccountPlan);
+  const accountPlan = useMutation({
+    mutationFn: (v: { userId: string; plan: "free" | "pro" | "ultra" }) =>
+      setAccountPlan({ data: v }),
+    onSuccess: () => {
+      toast.success("Plan updated.");
+      client.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const limit = useMutation({
     mutationFn: (v: { userId: string; limit: number | null }) => setLimit({ data: v }),
     onSuccess: () => toast.success("Workspace limit updated."),
@@ -485,7 +497,7 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
                 <th>Signed in with</th>
                 <th>Joined</th>
                 <th>Site role</th>
-                {isAdmin && <th>Workspace limit</th>}
+                {isAdmin && <th>Plan</th>}
               </tr>
             </thead>
             <tbody>
@@ -537,17 +549,28 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
                   </td>
                   {isAdmin && (
                     <td>
-                      <input
-                        className="cell-input"
-                        type="number"
-                        min={0}
-                        max={1000}
-                        placeholder="Plan default"
-                        aria-label="Workspace limit"
-                        onBlur={(e) => {
-                          if (e.target.value === "") return;
-                          limit.mutate({ userId: u.id, limit: Number(e.target.value) });
-                        }}
+                      <Select
+                        size="sm"
+                        label="Plan"
+                        value={u.plan ?? "free"}
+                        onChange={(v) =>
+                          void (
+                            v === (u.plan ?? "free")
+                              ? Promise.resolve(false)
+                              : confirmed(
+                                  `Move ${u.display_name ?? "this account"} to ${planName[v]}?`,
+                                  {
+                                    body: "Every workspace they own switches to this plan, and new ones start on it.",
+                                    confirmLabel: `Set ${planName[v]}`,
+                                  },
+                                )
+                          ).then((ok) => ok && accountPlan.mutate({ userId: u.id, plan: v }))
+                        }
+                        options={[
+                          { value: "free", label: "Free" },
+                          { value: "pro", label: "Pro" },
+                          { value: "ultra", label: "Ultra" },
+                        ]}
                       />
                     </td>
                   )}
@@ -560,7 +583,7 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
       )}
       <p className="field-hint">
         People need to sign up first. Search by their display name or verified Roblox username, then
-        pick a role. Workspace limit lets one person go past their plan's limit.
+        pick a role. Their plan applies to every workspace they own.
       </p>
     </div>
   );
@@ -700,13 +723,17 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
                       ) : (
                         <button
                           className="btn btn-ghost btn-sm"
-                          onClick={() => {
-                            const reason = prompt(
-                              `Why are you suspending ${w.name}? Members will see this.`,
-                            );
-                            if (reason?.trim())
-                              sus.mutate({ workspaceId: w.id, suspend: true, reason });
-                          }}
+                          onClick={() =>
+                            void asked(`Suspend ${w.name}?`, {
+                              body: "Members will see the reason you give.",
+                              confirmLabel: "Suspend",
+                              danger: true,
+                              input: { placeholder: "Why?", required: true, multiline: true },
+                            }).then(
+                              (reason) =>
+                                reason && sus.mutate({ workspaceId: w.id, suspend: true, reason }),
+                            )
+                          }
                         >
                           <Ban size={14} /> Suspend
                         </button>
@@ -716,8 +743,12 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
                           className="icon-btn bad"
                           aria-label="Delete workspace"
                           onClick={() =>
-                            prompt(`Type "${w.name}" to delete this workspace for everyone`) ===
-                              w.name && del.mutate(w.id)
+                            void asked(`Delete ${w.name}?`, {
+                              body: `This deletes it for everyone and can't be undone. Type "${w.name}" to confirm.`,
+                              confirmLabel: "Delete forever",
+                              danger: true,
+                              input: { match: w.name },
+                            }).then((v) => v !== null && del.mutate(w.id))
                           }
                         >
                           <Trash2 size={15} />
@@ -881,11 +912,19 @@ function RequestsTab() {
               value={r.status}
               options={[...statusOptions]}
               onChange={(v) => {
-                const note =
-                  v === "declined" || v === "approved"
-                    ? (prompt("Add a note for the workspace (optional)") ?? undefined)
-                    : undefined;
-                act.mutate({ id: r.id, status: v, ...(note ? { note } : {}) });
+                if (v !== "declined" && v !== "approved") {
+                  act.mutate({ id: r.id, status: v });
+                  return;
+                }
+                void asked(v === "approved" ? "Approve this request?" : "Decline this request?", {
+                  body: "Optional: a note the workspace will see.",
+                  confirmLabel: v === "approved" ? "Approve" : "Decline",
+                  danger: v === "declined",
+                  input: { multiline: true, placeholder: "Note for the workspace" },
+                }).then((note) => {
+                  if (note === null) return;
+                  act.mutate({ id: r.id, status: v, ...(note ? { note } : {}) });
+                });
               }}
             />
           </div>

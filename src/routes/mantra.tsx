@@ -47,8 +47,12 @@ function MantraPage() {
       {official && (
         <section className="section">
           <div className="official-card reveal">
-            {official.roblox_group_icon ? (
-              <img src={official.roblox_group_icon} alt="" className="official-icon" />
+            {(official.icon_url ?? official.roblox_group_icon) ? (
+              <img
+                src={official.icon_url ?? official.roblox_group_icon ?? ""}
+                alt=""
+                className="official-icon"
+              />
             ) : (
               <span className="official-icon" />
             )}

@@ -214,7 +214,7 @@ async function runJob(job, ws, guild, client) {
       if (!a) throw new Error('Announcement not found.');
       if (!channel?.isTextBased()) throw new Error('Pick an announcement channel on the Bot page first.');
       await channel.send(
-        msg(card({ eyebrow: 'Announcement', title: a.title, size: 'lg', body: a.body, thumbnail: ws.roblox_group_icon, footer: `Posted by ${a.author_name ?? ws.name}`, time: true })),
+        msg(card({ eyebrow: 'Announcement', title: a.title, size: 'lg', body: a.body, thumbnail: ws.icon_url ?? ws.roblox_group_icon, footer: `Posted by ${a.author_name ?? ws.name}`, time: true })),
       );
       await db.from('announcements').update({ posted_to_discord: true }).eq('id', a.id);
       return `Posted in #${channel.name}.`;

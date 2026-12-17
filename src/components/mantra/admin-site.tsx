@@ -207,8 +207,8 @@ export function MantraWorkspaceTab() {
         </Field>
         {c.official ? (
           <div className="official-admin">
-            {c.official.roblox_group_icon ? (
-              <img src={c.official.roblox_group_icon} alt="" />
+            {(c.official.icon_url ?? c.official.roblox_group_icon) ? (
+              <img src={c.official.icon_url ?? c.official.roblox_group_icon ?? ""} alt="" />
             ) : (
               <span />
             )}

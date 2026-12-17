@@ -1,26 +1,47 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, CircleHelp, Trash2 } from "lucide-react";
+import { Check, CircleHelp, PenLine, Trash2 } from "lucide-react";
 
 // Mantra's own versions of the browser's built-in bits: the "are you sure" dialog,
 // checkboxes and the "save changes" bar. Big rounded blocks, black buttons, one easing curve.
 
-// ------------------------------------------------------------------------- confirm
-type ConfirmOptions = {
+// ------------------------------------------------------------------- confirm & ask
+type DialogOptions = {
   title: string;
   body?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** Ask for text: shows an input and resolves with what they typed. */
+  input?: {
+    placeholder?: string;
+    initial?: string;
+    maxLength?: number;
+    /** Must be typed exactly before the button works (for "type the name to delete"). */
+    match?: string;
+    required?: boolean;
+    multiline?: boolean;
+  };
 };
-type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
+type Pending = DialogOptions & { resolve: (value: string | null) => void };
 let push: ((p: Pending) => void) | null = null;
 
 /** Ask before doing something. Resolves true when they confirm. */
-export function confirmed(title: string, options: Omit<ConfirmOptions, "title"> = {}) {
+export function confirmed(title: string, options: Omit<DialogOptions, "title" | "input"> = {}) {
   return new Promise<boolean>((resolve) => {
     if (!push) return resolve(window.confirm(title));
-    push({ title, ...options, resolve });
+    push({ title, ...options, resolve: (v) => resolve(v !== null) });
+  });
+}
+
+/** Ask for a bit of text. Resolves with the text, or null if they cancel. */
+export function asked(
+  title: string,
+  options: Omit<DialogOptions, "title" | "input"> & { input?: DialogOptions["input"] } = {},
+) {
+  return new Promise<string | null>((resolve) => {
+    if (!push) return resolve(window.prompt(title));
+    push({ title, ...options, input: options.input ?? {}, resolve });
   });
 }
 
@@ -28,18 +49,26 @@ export function confirmed(title: string, options: Omit<ConfirmOptions, "title"> 
 export function ConfirmHost() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [text, setText] = useState("");
   useEffect(() => {
     push = (p) => {
       setLeaving(false);
+      setText(p.input?.initial ?? "");
       setPending(p);
     };
     return () => {
       push = null;
     };
   }, []);
+  const input = pending?.input;
+  const blocked =
+    !!input &&
+    ((input.match !== undefined && text.trim() !== input.match) ||
+      (!!input.required && !text.trim()));
   const done = (ok: boolean) => {
     if (!pending) return;
-    pending.resolve(ok);
+    if (ok && blocked) return;
+    pending.resolve(ok ? (input ? text.trim() : "") : null);
     setLeaving(true);
     window.setTimeout(() => setPending(null), 220);
   };
@@ -47,7 +76,7 @@ export function ConfirmHost() {
     if (!pending) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") done(false);
-      if (e.key === "Enter") done(true);
+      if (e.key === "Enter" && !input?.multiline) done(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -63,10 +92,37 @@ export function ConfirmHost() {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <span className={`blk-confirm-icon ${pending.danger ? "is-danger" : ""}`} aria-hidden="true">
-          {pending.danger ? <Trash2 size={22} /> : <CircleHelp size={22} />}
+          {pending.danger ? (
+            <Trash2 size={22} />
+          ) : input ? (
+            <PenLine size={22} />
+          ) : (
+            <CircleHelp size={22} />
+          )}
         </span>
         <h2>{pending.title}</h2>
         {pending.body && <p>{pending.body}</p>}
+        {input &&
+          (input.multiline ? (
+            <textarea
+              className="blk-input"
+              rows={3}
+              autoFocus
+              value={text}
+              maxLength={input.maxLength ?? 500}
+              placeholder={input.placeholder}
+              onChange={(e) => setText(e.target.value)}
+            />
+          ) : (
+            <input
+              className="blk-input"
+              autoFocus
+              value={text}
+              maxLength={input.maxLength ?? 200}
+              placeholder={input.placeholder ?? input.match}
+              onChange={(e) => setText(e.target.value)}
+            />
+          ))}
         <div className="blk-actions">
           <button className="blk-btn blk-btn-soft" onClick={() => done(false)}>
             {pending.cancelLabel ?? "Cancel"}
@@ -74,9 +130,10 @@ export function ConfirmHost() {
           <button
             className={`blk-btn ${pending.danger ? "blk-btn-danger" : ""}`}
             onClick={() => done(true)}
-            autoFocus
+            disabled={blocked}
+            autoFocus={!input}
           >
-            {pending.confirmLabel ?? "Yes, continue"}
+            {pending.confirmLabel ?? (input ? "Save" : "Yes, continue")}
           </button>
         </div>
       </div>

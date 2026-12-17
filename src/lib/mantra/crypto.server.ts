@@ -26,3 +26,16 @@ export async function encryptSecret(plain: string) {
   );
   return `${b64(iv)}.${b64(data)}`;
 }
+
+export async function decryptSecret(cipher: string) {
+  const [ivText, dataText] = cipher.split(".");
+  if (!ivText || !dataText) throw new Error("That saved secret is damaged. Connect it again.");
+  const bytes = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", keyBytes(), "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes(ivText) },
+    key,
+    bytes(dataText),
+  );
+  return new TextDecoder().decode(plain);
+}

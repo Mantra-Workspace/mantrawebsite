@@ -250,7 +250,15 @@ function WorkspaceSwitcher({ current }: { current: string }) {
               className="menu-item"
               onClick={() => setOpen(false)}
             >
-              <span className="switcher-fallback sm">{w.name.slice(0, 1)}</span>
+              {(w.icon_url ?? w.roblox_group_icon) ? (
+                <img
+                  className="switcher-thumb"
+                  src={w.icon_url ?? w.roblox_group_icon ?? ""}
+                  alt=""
+                />
+              ) : (
+                <span className="switcher-fallback sm">{w.name.slice(0, 1)}</span>
+              )}
               <span className="menu-grow">{w.name}</span>
               {w.id === current && <Check size={14} />}
             </Link>
