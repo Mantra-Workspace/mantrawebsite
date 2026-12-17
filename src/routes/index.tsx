@@ -7,20 +7,21 @@ import {
   Check,
   FileText,
   Gauge,
-  IdCard,
+  Gavel,
   KeyRound,
+  LifeBuoy,
+  Lock,
   LogIn,
   MessagesSquare,
   Plane,
-  RefreshCw,
   TrendingUp,
-  UserPlus,
   UsersRound,
 } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { FlowAnimation } from "@/components/mantra/flow";
 import { DiscordIcon, MantraMark, RobloxIcon } from "@/components/mantra/brand";
 import { useReveal } from "@/components/mantra/ui";
+import { OriginStory } from "@/components/mantra/origin";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -124,22 +125,22 @@ const botFeatures = [
   {
     icon: BadgeCheck,
     title: "Verification",
-    text: "Members link their Roblox account once, either by logging in on our site or by pasting a code into their Roblox bio. After that it works in any server using Mantra.",
+    text: "Members link their Roblox account once. Your group ranks turn into Discord roles and nicknames, and /update keeps them current after a promotion.",
   },
   {
-    icon: RefreshCw,
-    title: "Role binds",
-    text: "Pick which group ranks get which Discord role. When someone gets promoted in game, /update swaps their roles over.",
+    icon: Lock,
+    title: "Alt locks",
+    text: "Stop throwaway accounts at the door. Set a minimum Discord and Roblox account age, require verification, then kick or hold anyone who doesn't pass.",
   },
   {
-    icon: IdCard,
-    title: "Nicknames",
-    text: "Nicknames can follow a pattern like {rank} | {roblox-name}, so you can tell who is who at a glance.",
+    icon: Gavel,
+    title: "Moderation",
+    text: "Warn, time out, kick and ban from Discord or the dashboard. Every action gets a case number, so you can pull up someone's history in seconds.",
   },
   {
-    icon: UserPlus,
-    title: "Join roles",
-    text: "People who haven't verified get an unverified role. If someone leaves and rejoins, their roles come straight back.",
+    icon: LifeBuoy,
+    title: "Support tickets",
+    text: "Members open a ticket with /ticket and get a private thread. Your staff can answer from Discord or from the dashboard, whichever is easier.",
   },
 ];
 
@@ -217,20 +218,19 @@ function Landing() {
         <div className="bot-grid">
           <div className="bot-copy reveal">
             <span className="eyebrow">The bot</span>
-            <h2>Verification and roles, like Bloxlink</h2>
+            <h2>One bot for your whole server</h2>
             <p>
-              If you've used Bloxlink you already know how this works. The difference is it's hooked
-              up to your Mantra workspace, so it can also post your sessions and take leave
-              requests.
+              Verification, alt protection, moderation and support tickets, all tied to your Mantra
+              workspace. Fewer bots to set up, and everything your staff do ends up in one log.
             </p>
             <ul className="command-list">
               {[
                 ["/verify", "Link your Roblox account"],
                 ["/update", "Refresh your roles and nickname"],
-                ["/getinfo", "See someone's Roblox account and rank"],
-                ["/bind", "Give a Discord role to a range of ranks"],
-                ["/sessions", "List upcoming sessions"],
-                ["/loa", "Request a leave of absence"],
+                ["/warn", "Give someone a warning"],
+                ["/ban", "Ban someone and log the case"],
+                ["/history", "See everything on someone's record"],
+                ["/ticket", "Open a support ticket"],
               ].map(([c, d]) => (
                 <li key={c}>
                   <code>{c}</code>
@@ -288,6 +288,8 @@ function Landing() {
           ))}
         </ol>
       </section>
+
+      <OriginStory />
 
       <section id="pricing" className="section">
         <div className="section-head reveal">
@@ -358,8 +360,8 @@ function Landing() {
               "No. You log in on Roblox's or Discord's own page and they just tell us who you are.",
             ],
             [
-              "Can I use it instead of Bloxlink?",
-              "Yes, it handles verification, rank roles and nicknames. You can also keep Bloxlink running alongside it if you want.",
+              "Do I still need other bots?",
+              "For most groups, no. Mantra covers verification, rank roles, alt protection, moderation and tickets. If you like another bot for something, it's fine to keep it.",
             ],
             [
               "I run more than one group. Is that ok?",

@@ -48,6 +48,14 @@ export interface Workspace {
   discord_channels: DiscordChannelRef[];
   bot_connected_at: string | null;
   game_key_hash: string | null;
+  alt_lock_enabled: boolean;
+  alt_min_discord_days: number;
+  alt_min_roblox_days: number;
+  alt_require_verified: boolean;
+  alt_action: "kick" | "quarantine";
+  alt_quarantine_role_id: string | null;
+  support_channel_id: string | null;
+  support_role_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -158,7 +166,7 @@ export interface RoleBind {
   discord_role_name: string | null;
 }
 
-export type BotJobKind = "sync_all" | "announce_session" | "refresh_guild";
+export type BotJobKind = "sync_all" | "announce_session" | "refresh_guild" | "mod_action";
 export interface BotJob {
   id: string;
   workspace_id: string;
@@ -179,4 +187,45 @@ export interface RobloxGroupInfo {
   ownerId: number | null;
   iconUrl: string | null;
   roles: { id: number; name: string; rank: number; memberCount: number }[];
+}
+
+export type ModKind = "warn" | "timeout" | "kick" | "ban" | "unban" | "note" | "alt_lock";
+export interface ModCase {
+  id: string;
+  number: number;
+  workspace_id: string;
+  kind: ModKind;
+  target_name: string;
+  target_discord_id: string | null;
+  target_roblox_id: number | null;
+  reason: string;
+  duration_minutes: number | null;
+  moderator_name: string | null;
+  source: "discord" | "dashboard" | "auto";
+  created_at: string;
+}
+
+export interface Ticket {
+  id: string;
+  number: number;
+  workspace_id: string;
+  subject: string;
+  category: string;
+  status: "open" | "answered" | "closed";
+  opener_name: string;
+  opener_discord_id: string | null;
+  discord_thread_id: string | null;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+}
+
+export interface TicketMessage {
+  id: string;
+  ticket_id: string;
+  author_name: string;
+  from_staff: boolean;
+  source: "discord" | "dashboard";
+  content: string;
+  created_at: string;
 }

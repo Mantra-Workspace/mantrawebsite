@@ -28,6 +28,8 @@ export type AdminOverview = {
   bots: number;
   activity_minutes_7d: number;
   admins: number;
+  open_tickets: number;
+  mod_cases_7d: number;
 };
 export type AdminUser = {
   id: string;

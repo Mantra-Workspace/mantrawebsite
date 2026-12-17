@@ -2,11 +2,21 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Check, Circle, Search, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Check,
+  Circle,
+  Gavel,
+  LayoutGrid,
+  LifeBuoy,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UsersRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Brand } from "@/components/mantra/brand";
 import { useMantraAuth } from "@/components/mantra/auth-context";
-import { UserMenu } from "@/components/mantra/user-menu";
+import { UserMenu, useDisplayName } from "@/components/mantra/user-menu";
 import { Avatar, ErrorNote, Field, Spinner, timeAgo } from "@/components/mantra/ui";
 import {
   adminDeleteWorkspace,
@@ -72,12 +82,9 @@ function AdminPage() {
           </div>
         ) : (
           <>
-            <div className="dash-head">
-              <div>
-                <span className="eyebrow">Site admin</span>
-                <h1>Mantra admin</h1>
-                <p>Accounts and workspaces on this site.</p>
-              </div>
+            <AdminHero />
+            <div className="section-row admin-tabs">
+              <h2>Manage</h2>
               <div className="segmented" role="tablist">
                 {tabs.map((t) => (
                   <button
@@ -87,7 +94,7 @@ function AdminPage() {
                     className={current === t ? "is-active" : ""}
                     onClick={() => setTab(t)}
                   >
-                    {t[0]?.toUpperCase() + t.slice(1)}
+                    {tabLabel[t]}
                   </button>
                 ))}
               </div>
@@ -196,6 +203,49 @@ function SetupTab() {
         </form>
       </section>
     </div>
+  );
+}
+
+const tabLabel: Record<Tab, string> = {
+  setup: "Setup",
+  overview: "Activity",
+  users: "Accounts",
+  workspaces: "Workspaces",
+};
+
+function AdminHero() {
+  const { name, avatar } = useDisplayName();
+  const load = useServerFn(adminOverview);
+  const q = useQuery({ queryKey: ["admin", "overview"], queryFn: () => load() });
+  const d = q.data;
+  const stats = [
+    { label: "Accounts", value: d?.users, icon: UsersRound },
+    { label: "Workspaces", value: d?.workspaces, icon: LayoutGrid },
+    { label: "Open tickets", value: d?.open_tickets, icon: LifeBuoy },
+    { label: "Mod cases this week", value: d?.mod_cases_7d, icon: Gavel },
+  ];
+  return (
+    <section className="portal-hero">
+      <div className="portal-hero-top">
+        <Avatar name={name} src={avatar} size={64} />
+        <div>
+          <span className="eyebrow">Admin portal</span>
+          <h1>
+            Hey, <span className="grad-name">{name.split(" ")[0]}</span>
+          </h1>
+          <p>Everything happening across Mantra, in one place.</p>
+        </div>
+      </div>
+      <div className="portal-stats">
+        {stats.map((s) => (
+          <div key={s.label} className="portal-stat">
+            <s.icon size={17} />
+            <strong>{s.value === undefined ? "–" : s.value.toLocaleString()}</strong>
+            <span>{s.label}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

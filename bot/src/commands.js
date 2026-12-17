@@ -13,6 +13,8 @@ import {
 import { db, forgetGuild, roleBinds, verifiedAccount, workspaceForGuild } from './db.js';
 import { groupRank, headshot, userById, userByName, verificationPhrase } from './roblox.js';
 import { logTo, refreshGuildCache, syncMember } from './sync.js';
+import { applyCase, logCase, notifyMember } from './moderation.js';
+import { closeFromButton, openTicket } from './tickets.js';
 
 const SITE = (process.env.MANTRA_URL ?? '').replace(/\/$/, '');
 const ephemeral = MessageFlags.Ephemeral;
@@ -59,7 +61,51 @@ export const definitions = [
     .addStringOption((o) => o.setName('from').setDescription('Start date, YYYY-MM-DD').setRequired(true))
     .addStringOption((o) => o.setName('until').setDescription('End date, YYYY-MM-DD').setRequired(true))
     .addStringOption((o) => o.setName('reason').setDescription('Why you will be away').setRequired(true).setMaxLength(500)),
+  ...modCommands(),
+  new SlashCommandBuilder()
+    .setName('history')
+    .setDescription("See someone's moderation record")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+    .addUserOption((o) => o.setName('member').setDescription('Who to look up').setRequired(true)),
+  new SlashCommandBuilder()
+    .setName('ticket')
+    .setDescription('Open a support ticket')
+    .addStringOption((o) => o.setName('subject').setDescription("What's it about?").setRequired(true).setMaxLength(120))
+    .addStringOption((o) =>
+      o
+        .setName('category')
+        .setDescription('Pick the closest one')
+        .addChoices(
+          { name: 'General question', value: 'general' },
+          { name: 'Report a user', value: 'report' },
+          { name: 'Account or verification', value: 'account' },
+          { name: 'Appeal', value: 'appeal' },
+        ),
+    ),
 ].map((c) => c.setDMPermission(false).toJSON());
+
+function modCommands() {
+  const reason = (o) => o.setName('reason').setDescription('Why').setRequired(true).setMaxLength(500);
+  const member = (o) => o.setName('member').setDescription('Who').setRequired(true);
+  return [
+    new SlashCommandBuilder().setName('warn').setDescription('Warn someone').setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers).addUserOption(member).addStringOption(reason),
+    new SlashCommandBuilder()
+      .setName('timeout')
+      .setDescription('Time someone out')
+      .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
+      .addUserOption(member)
+      .addIntegerOption((o) => o.setName('minutes').setDescription('How long (max 40320 = 28 days)').setMinValue(1).setMaxValue(40320).setRequired(true))
+      .addStringOption(reason),
+    new SlashCommandBuilder().setName('kick').setDescription('Kick someone').setDefaultMemberPermissions(PermissionFlagsBits.KickMembers).addUserOption(member).addStringOption(reason),
+    new SlashCommandBuilder().setName('ban').setDescription('Ban someone').setDefaultMemberPermissions(PermissionFlagsBits.BanMembers).addUserOption(member).addStringOption(reason),
+    new SlashCommandBuilder()
+      .setName('unban')
+      .setDescription('Unban someone by their Discord ID')
+      .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
+      .addStringOption((o) => o.setName('user_id').setDescription('Their Discord user ID').setRequired(true))
+      .addStringOption(reason),
+  ];
+}
 
 async function requireWorkspace(interaction) {
   const ws = await workspaceForGuild(interaction.guildId);
@@ -196,7 +242,72 @@ const handlers = {
     await logTo(i.guild, ws, `<@${i.user.id}> (${acc.roblox_username}) requested leave ${from} → ${until}.`);
     return i.reply({ embeds: [embed('Notice submitted', `Your leave from **${from}** to **${until}** is waiting for a manager.`, 0x4ade80)], flags: ephemeral });
   },
+
+  warn: (i) => moderate(i, 'warn'),
+  timeout: (i) => moderate(i, 'timeout'),
+  kick: (i) => moderate(i, 'kick'),
+  ban: (i) => moderate(i, 'ban'),
+  unban: (i) => moderate(i, 'unban'),
+
+  async history(i) {
+    const ws = await requireWorkspace(i);
+    if (!ws) return;
+    const user = i.options.getUser('member', true);
+    const { data } = await db
+      .from('mod_cases')
+      .select('number, kind, reason, created_at, moderator_name')
+      .eq('workspace_id', ws.id)
+      .eq('target_discord_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(10);
+    const lines = (data ?? []).map((c) => `\`#${c.number}\` **${c.kind.replace('_', ' ')}** · <t:${Math.floor(Date.parse(c.created_at) / 1000)}:R> · ${c.reason.slice(0, 80)}`);
+    return i.reply({ embeds: [embed(`Record for ${user.username}`, lines.join('\n') || 'Clean record. Nothing logged.')], flags: ephemeral });
+  },
+
+  async ticket(i) {
+    const ws = await requireWorkspace(i);
+    if (!ws) return;
+    await i.deferReply({ flags: ephemeral });
+    const thread = await openTicket(i, ws, i.options.getString('subject', true), i.options.getString('category') ?? 'general');
+    return i.editReply({ embeds: [embed('Ticket opened', `Head over to <#${thread.id}>. The team will reply there.`, 0x2f6b45)] });
+  },
 };
+
+/** Shared logic for /warn, /timeout, /kick, /ban and /unban. */
+async function moderate(i, kind) {
+  const ws = await requireWorkspace(i);
+  if (!ws) return;
+  const reason = i.options.getString('reason', true);
+  let target;
+  if (kind === 'unban') {
+    const id = i.options.getString('user_id', true).trim();
+    if (!/^\d{17,20}$/.test(id)) return i.reply(fail('That doesn\'t look like a Discord user ID.'));
+    target = { id, username: id };
+  } else {
+    target = i.options.getUser('member', true);
+    if (target.id === i.user.id) return i.reply(fail("You can't do that to yourself."));
+    const m = await i.guild.members.fetch(target.id).catch(() => null);
+    const me = await memberOf(i);
+    if (m && m.roles.highest.position >= me.roles.highest.position && i.guild.ownerId !== i.user.id) {
+      return i.reply(fail('They have the same or a higher role than you.'));
+    }
+  }
+  await i.deferReply();
+  const account = await verifiedAccount(target.id);
+  const c = await logCase(ws, {
+    kind,
+    target_name: target.globalName ?? target.username,
+    target_discord_id: target.id,
+    target_roblox_id: account?.roblox_user_id ?? null,
+    reason,
+    duration_minutes: kind === 'timeout' ? i.options.getInteger('minutes', true) : null,
+    moderator_name: i.member?.displayName ?? i.user.username,
+  });
+  if (kind !== 'unban' && target.send) await notifyMember(target, ws, c);
+  const result = await applyCase(i.guild, c);
+  await logTo(i.guild, ws, `Case #${c.number} · **${kind}** <@${target.id}> by <@${i.user.id}> · ${reason}`);
+  return i.editReply({ embeds: [embed(`Case #${c.number} · ${kind}`, `<@${target.id}>: ${reason}\n${result}`, 0x141712)] });
+}
 
 function describeSync(r) {
   const parts = [];
@@ -212,6 +323,7 @@ function describeSync(r) {
 const pending = new Map(); // discordId -> { userId, name, phrase, expires }
 
 async function handleComponent(i) {
+  if (i.customId === 'ticket:close') return closeFromButton(i);
   if (i.customId === 'verify:code') {
     const modal = new ModalBuilder()
       .setCustomId('verify:username')

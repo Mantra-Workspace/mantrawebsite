@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeCheck, LayoutGrid, LogOut, ShieldCheck } from "lucide-react";
+import { BadgeCheck, ChevronDown, LayoutGrid, LifeBuoy, LogOut, ShieldCheck } from "lucide-react";
 import { useMantraAuth } from "./auth-context";
 import { Avatar } from "./ui";
 import { signOut } from "@/lib/mantra/oauth";
@@ -17,7 +17,7 @@ export function useDisplayName() {
   };
 }
 
-export function UserMenu() {
+export function UserMenu({ compact = false }: { compact?: boolean }) {
   const { name, avatar } = useDisplayName();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -33,30 +33,59 @@ export function UserMenu() {
   useEffect(() => {
     const close = (e: MouseEvent) =>
       ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
   }, []);
+  const handle = String(
+    user?.user_metadata?.["preferred_username"] ?? user?.user_metadata?.["user_name"] ?? name,
+  );
+  const item = (
+    to: "/dashboard" | "/verify" | "/admin" | "/help",
+    label: string,
+    Icon: typeof LayoutGrid,
+  ) => (
+    <Link to={to} className="am-item" role="menuitem" onClick={() => setOpen(false)}>
+      <Icon size={17} strokeWidth={1.75} />
+      {label}
+    </Link>
+  );
   return (
     <div className="user-menu" ref={ref}>
-      <button className="user-menu-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <Avatar name={name} src={avatar} size={28} />
-        <span className="user-menu-name">{name}</span>
+      <button
+        className={`am-trigger ${compact ? "is-compact" : ""} ${open ? "is-open" : ""}`}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="Account menu"
+      >
+        <Avatar name={name} src={avatar} size={34} />
+        {!compact && (
+          <>
+            <span className="user-menu-name">{name}</span>
+            <ChevronDown size={15} className="am-chevron" />
+          </>
+        )}
       </button>
       {open && (
-        <div className="menu">
-          <Link to="/dashboard" className="menu-item" onClick={() => setOpen(false)}>
-            <LayoutGrid size={15} /> Workspaces
-          </Link>
-          <Link to="/verify" className="menu-item" onClick={() => setOpen(false)}>
-            <BadgeCheck size={15} /> Verification
-          </Link>
-          {me.data?.isAdmin && (
-            <Link to="/admin" className="menu-item" onClick={() => setOpen(false)}>
-              <ShieldCheck size={15} /> Site admin
-            </Link>
-          )}
+        <div className="am" role="menu">
+          <div className="am-head">
+            <strong>{name}</strong>
+            <small>@{handle}</small>
+          </div>
+          <div className="am-list">
+            {item("/dashboard", "Dashboard", LayoutGrid)}
+            {item("/verify", "Verification", BadgeCheck)}
+            {me.data?.isAdmin && item("/admin", "Admin portal", ShieldCheck)}
+            {item("/help", "Help & docs", LifeBuoy)}
+          </div>
           <button
-            className="menu-item menu-danger"
+            className="am-item am-signout"
+            role="menuitem"
             onClick={async () => {
               await client.cancelQueries();
               client.clear();
@@ -64,7 +93,8 @@ export function UserMenu() {
               window.location.assign("/");
             }}
           >
-            <LogOut size={15} /> Log out
+            <LogOut size={17} strokeWidth={1.75} />
+            Sign out
           </button>
         </div>
       )}

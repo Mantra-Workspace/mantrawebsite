@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, KeyRound, Plus, UsersRound } from "lucide-react";
+import { ArrowUpRight, KeyRound, Plus, RefreshCw } from "lucide-react";
 import { Brand, DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { CreateWorkspaceModal, JoinWorkspaceModal } from "@/components/mantra/create-workspace";
@@ -35,6 +35,8 @@ function Dashboard() {
     queryKey: ["workspaces", user?.id],
     queryFn: () => load(),
     enabled: !!user,
+    placeholderData: keepPreviousData,
+    retry: 1,
   });
 
   useEffect(() => {
@@ -69,10 +71,17 @@ function Dashboard() {
           </div>
         </div>
 
-        {list.error && <ErrorNote error={list.error} />}
+        {list.error && (
+          <div className="dash-error">
+            <ErrorNote error={list.error} />
+            <button className="btn btn-outline btn-sm" onClick={() => list.refetch()}>
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
+        )}
 
-        <div className="ws-grid intro-2">
-          {(list.isPending || !ready) &&
+        <div className="ws-grid">
+          {(!ready || (list.isPending && !list.data)) &&
             [0, 1, 2].map((i) => <div key={i} className="ws-card ws-skeleton" />)}
           {list.data?.map((w, i) => (
             <Link
@@ -103,23 +112,25 @@ function Dashboard() {
               </div>
             </Link>
           ))}
-          {user && !list.isPending && (
-            <button className="ws-card ws-new" onClick={() => setCreate(true)}>
-              <span className="ws-new-icon">
-                <Plus size={20} />
-              </span>
-              <h3>New workspace</h3>
-              <p>Set one up for another Roblox group.</p>
-            </button>
+          {user && (
+            <>
+              <button className="ws-card ws-new" onClick={() => setCreate(true)}>
+                <span className="ws-new-icon">
+                  <Plus size={20} />
+                </span>
+                <h3>New workspace</h3>
+                <p>Set one up for another Roblox group.</p>
+              </button>
+              <button className="ws-card ws-new" onClick={() => setJoin(true)}>
+                <span className="ws-new-icon ws-new-icon-light">
+                  <KeyRound size={18} />
+                </span>
+                <h3>Join with a code</h3>
+                <p>Got an invite from an admin? Enter it here.</p>
+              </button>
+            </>
           )}
         </div>
-
-        {list.data && list.data.length === 0 && (
-          <div className="dash-hint intro-3">
-            <UsersRound size={16} /> Joining a team instead? Ask an admin for an invite code and use{" "}
-            <strong>Join with code</strong>.
-          </div>
-        )}
       </main>
       <CreateWorkspaceModal open={create} onClose={() => setCreate(false)} />
       <JoinWorkspaceModal open={join} onClose={() => setJoin(false)} />
