@@ -88,7 +88,7 @@ function SupportCentral() {
                   <h1>
                     {user ? (
                       <>
-                        Hey, <span className="grad-name">{name.split(" ")[0]}</span>
+                        Hey, {name.split(" ")[0]}
                       </>
                     ) : (
                       "How can we help?"

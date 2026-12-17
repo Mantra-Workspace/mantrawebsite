@@ -61,6 +61,13 @@ export const definitions = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption((o) => o.setName('title').setDescription('Title').setRequired(true).setMaxLength(120))
     .addStringOption((o) => o.setName('message').setDescription('What you want to say').setRequired(true).setMaxLength(2000)),
+].map((c) => c.setDMPermission(false).toJSON());
+
+/**
+ * Moderation commands are opt-in: workspace managers switch them on from the dashboard Bot page,
+ * and they are registered only in that server.
+ */
+export const moderationDefinitions = [
   ...modCommands(),
   new SlashCommandBuilder()
     .setName('history')
@@ -68,6 +75,13 @@ export const definitions = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
     .addUserOption((o) => o.setName('member').setDescription('Who to look up').setRequired(true)),
 ].map((c) => c.setDMPermission(false).toJSON());
+const MOD_NAMES = new Set(moderationDefinitions.map((d) => d.name));
+
+/** Adds or removes the moderation commands in one server, following the workspace setting. */
+export async function syncGuildCommands(guild, ws) {
+  const want = !!ws?.moderation_commands_enabled;
+  await guild.commands.set(want ? moderationDefinitions : []).catch(() => {});
+}
 
 function modCommands() {
   const reason = (o) => o.setName('reason').setDescription('Why').setRequired(true).setMaxLength(500);
@@ -133,10 +147,14 @@ const handlers = {
     await db.from('workspaces').update({ discord_server_id: i.guildId, bot_connected_at: new Date().toISOString() }).eq('id', ws.id);
     forgetGuild(i.guildId);
     await refreshGuildCache(i.guild, ws.id);
+    await syncGuildCommands(i.guild, ws);
     return i.reply(
       msg(
         card({
+          eyebrow: 'Setup',
           title: 'Server linked',
+          size: 'lg',
+          color: Color.good,
           body: `This server is now part of **${ws.name}**${ws.roblox_group_name ? ` (${ws.roblox_group_name})` : ''}.`,
           thumbnail: ws.roblox_group_icon,
           note: 'Next, set up verification and role binds on the dashboard Bot page.',
@@ -161,7 +179,9 @@ const handlers = {
         return i.editReply(
           msg(
             card({
+              eyebrow: 'Verification',
               title: `Welcome back, ${existing.roblox_username}`,
+              color: Color.good,
               body: 'Your roles are up to date.',
               thumbnail: pic,
               details: describeSync(r),
@@ -170,13 +190,15 @@ const handlers = {
           ),
         );
       }
-      return i.reply(msg(card({ title: 'Already verified', body: `You're linked to **${existing.roblox_username}**.`, buttons: website ? [website] : [] }), { ephemeral: true }));
+      return i.reply(msg(card({ eyebrow: 'Verification', title: 'Already verified', color: Color.good, body: `You're linked to **${existing.roblox_username}**.`, buttons: website ? [website] : [] }), { ephemeral: true }));
     }
     if (!website) return i.reply(problem('Verification isn\'t set up on this bot yet. Ask a server admin.'));
     return i.reply(
       msg(
         card({
+          eyebrow: 'Verification',
           title: 'Verify your Roblox account',
+          size: 'lg',
           body: 'Log in with Roblox and Discord on the Mantra website. It takes a few seconds and works in every server that uses Mantra. When you\'re done, run `/update` here to get your roles.',
           buttons: [website],
         }),
@@ -195,15 +217,15 @@ const handlers = {
     const r = await syncMember(target, ws);
     if (r.verified && (r.added.length || r.removed.length)) await logTo(i.guild, ws, `Updated <@${target.id}>`, describeSync(r));
     if (!r.verified) {
-      return i.editReply(msg(card({ title: 'Not verified yet', body: `<@${target.id}> needs to run \`/verify\` first.`, color: Color.warn })));
+      return i.editReply(msg(card({ eyebrow: 'Verification', title: 'Not verified yet', body: `<@${target.id}> needs to run \`/verify\` first.`, color: Color.warn })));
     }
-    return i.editReply(msg(card({ title: 'Roles updated', body: `<@${target.id}>`, details: describeSync(r) })));
+    return i.editReply(msg(card({ eyebrow: 'Verification', title: 'Roles updated', body: `<@${target.id}>`, details: describeSync(r), color: Color.good })));
   },
 
   async getinfo(i) {
     const user = i.options.getUser('member') ?? i.user;
     const acc = await verifiedAccount(user.id);
-    if (!acc) return i.reply(msg(card({ title: 'Not verified', body: `<@${user.id}> hasn't linked a Roblox account.`, color: Color.warn }), { ephemeral: true }));
+    if (!acc) return i.reply(msg(card({ eyebrow: 'Roblox profile', title: 'Not verified', body: `<@${user.id}> hasn't linked a Roblox account.`, color: Color.warn }), { ephemeral: true }));
     await i.deferReply();
     const ws = await workspaceForGuild(i.guildId);
     const [profile, rank, image] = await Promise.all([
@@ -220,7 +242,10 @@ const handlers = {
     return i.editReply(
       msg(
         card({
+          eyebrow: 'Roblox profile',
           title: profile?.displayName ?? acc.roblox_username,
+          size: 'lg',
+          footer: ws?.name,
           body: profile?.description?.slice(0, 200) || null,
           thumbnail: image,
           details,
@@ -239,19 +264,19 @@ const handlers = {
       const lines = binds
         .sort((a, b) => a.min_rank - b.min_rank)
         .map((b) => `\`${b.min_rank === b.max_rank ? b.min_rank : `${b.min_rank}-${b.max_rank}`}\` gets <@&${b.discord_role_id}>`);
-      return i.reply(msg(card({ title: 'Role binds', body: lines.join('\n') || 'No binds yet. Add one with `/bind add`.' }), { ephemeral: true }));
+      return i.reply(msg(card({ eyebrow: 'Rank roles', title: 'Role binds', body: lines.join('\n') || 'No binds yet. Add one with `/bind add`.' }), { ephemeral: true }));
     }
     const role = i.options.getRole('role', true);
     if (sub === 'remove') {
       await db.from('role_binds').delete().eq('workspace_id', ws.id).eq('discord_role_id', role.id);
-      return i.reply(msg(card({ title: 'Bind removed', body: `<@&${role.id}> is no longer tied to a rank.` }), { ephemeral: true }));
+      return i.reply(msg(card({ eyebrow: 'Rank roles', title: 'Bind removed', body: `<@&${role.id}> is no longer tied to a rank.` }), { ephemeral: true }));
     }
     const min = i.options.getInteger('min_rank', true);
     const max = i.options.getInteger('max_rank') ?? min;
     const lo = Math.min(min, max);
     const hi = Math.max(min, max);
     await db.from('role_binds').insert({ workspace_id: ws.id, min_rank: lo, max_rank: hi, discord_role_id: role.id, discord_role_name: role.name });
-    return i.reply(msg(card({ title: 'Bind added', body: `Ranks \`${lo === hi ? lo : `${lo}-${hi}`}\` now get <@&${role.id}>.` }), { ephemeral: true }));
+    return i.reply(msg(card({ eyebrow: 'Rank roles', title: 'Bind added', color: Color.good, body: `Ranks \`${lo === hi ? lo : `${lo}-${hi}`}\` now get <@&${role.id}>.` }), { ephemeral: true }));
   },
 
   async sessions(i) {
@@ -265,11 +290,11 @@ const handlers = {
       .gte('starts_at', new Date(Date.now() - 3600_000).toISOString())
       .order('starts_at')
       .limit(5);
-    if (!data?.length) return i.reply(msg(card({ title: 'Nothing scheduled', body: 'There are no upcoming sessions right now.' }), { ephemeral: true }));
+    if (!data?.length) return i.reply(msg(card({ eyebrow: 'Sessions', title: 'Nothing scheduled', body: 'There are no upcoming sessions right now.' }), { ephemeral: true }));
     const body = data
       .map((s) => `**${s.title}** · ${s.kind}\n${ts(s.starts_at)} (${ts(s.starts_at, 'R')}) · hosted by ${s.host_name ?? 'TBA'}`)
       .join('\n\n');
-    return i.reply(msg(card({ title: `Coming up at ${ws.name}`, body, thumbnail: ws.roblox_group_icon })));
+    return i.reply(msg(card({ eyebrow: 'Sessions', title: `Coming up at ${ws.name}`, size: 'lg', body, thumbnail: ws.roblox_group_icon, footer: ws.name })));
   },
 
   async loa(i) {
@@ -284,7 +309,7 @@ const handlers = {
     await db.from('notices').insert({ workspace_id: ws.id, member_name: acc.roblox_username, reason: i.options.getString('reason', true), starts_on: from, ends_on: until, status: 'pending', created_by: acc.user_id ?? null });
     await logTo(i.guild, ws, `<@${i.user.id}> asked for time off`, [['Dates', `${from} to ${until}`], ['Roblox', acc.roblox_username]]);
     return i.reply(
-      msg(card({ title: 'Leave requested', body: 'A manager will look at it on the dashboard.', details: [['Dates', `${from} to ${until}`]] }), { ephemeral: true }),
+      msg(card({ eyebrow: 'Leave of absence', title: 'Leave requested', color: Color.warn, body: 'A manager will look at it on the dashboard.', details: [['Dates', `${from} to ${until}`]] }), { ephemeral: true }),
     );
   },
 
@@ -302,7 +327,10 @@ const handlers = {
     return i.reply(
       msg(
         card({
+          eyebrow: 'Activity',
           title: acc.roblox_username,
+          size: 'lg',
+          footer: ws.name,
           body: `${counts} over the last 7 days. A minute in game and a message are worth 3 points each, and messages count once a minute at most.`,
           color: met ? Color.good : Color.warn,
           thumbnail: pic,
@@ -332,8 +360,8 @@ const handlers = {
       .insert({ workspace_id: ws.id, title, body, author_name: name, author_avatar_url: i.user.displayAvatarURL({ size: 128 }), posted_to_discord: true, author_id: null })
       .select('id')
       .single();
-    await channel.send(msg(card({ title, body, note: `-# Posted by ${name}` })));
-    return i.editReply(msg(card({ title: 'Posted', body: `In <#${channel.id}>${a ? ' and on the dashboard' : ''}.` })));
+    await channel.send(msg(card({ eyebrow: 'Announcement', title, size: 'lg', body, thumbnail: ws.roblox_group_icon, footer: `Posted by ${name}`, time: true })));
+    return i.editReply(msg(card({ eyebrow: 'Announcement', title: 'Posted', color: Color.good, body: `In <#${channel.id}>${a ? ' and on the dashboard' : ''}.` })));
   },
 
   warn: (i) => moderate(i, 'warn'),
@@ -422,6 +450,11 @@ async function moderate(i, kind) {
 }
 
 export async function handleInteraction(i) {
+  if (i.isChatInputCommand() && MOD_NAMES.has(i.commandName)) {
+    const ws = await workspaceForGuild(i.guildId).catch(() => null);
+    if (!ws?.moderation_commands_enabled)
+      return i.reply(problem('Moderation commands are off in this server. A workspace manager can turn them on from the dashboard Bot page.'));
+  }
   try {
     if (i.isChatInputCommand()) return await handlers[i.commandName]?.(i);
   } catch (err) {

@@ -4,6 +4,81 @@ import { Menu, X } from "lucide-react";
 import { Brand } from "./brand";
 import { useMantraAuth } from "./auth-context";
 import { UserMenu } from "./user-menu";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ChevronDown, LifeBuoy, ShieldCheck, Flag } from "lucide-react";
+import { getMe, type SiteRole } from "@/lib/mantra/admin.functions";
+
+type Portal = { label: string; text: string; tab?: "moderation" | "site"; icon: typeof LifeBuoy };
+/** The Mantra team portals this person can open: staff, then moderation, then admin. */
+function portalsFor(role: SiteRole): Portal[] {
+  if (!role) return [];
+  const all: (Portal & { min: number })[] = [
+    { label: "Staff portal", text: "Support tickets", icon: LifeBuoy, min: 1 },
+    {
+      label: "Moderation portal",
+      text: "Flags, accounts and workspaces",
+      tab: "moderation",
+      icon: Flag,
+      min: 2,
+    },
+    {
+      label: "Admin portal",
+      text: "Site controls, team and plans",
+      tab: "site",
+      icon: ShieldCheck,
+      min: 3,
+    },
+  ];
+  const level = { staff: 1, moderator: 2, admin: 3 }[role];
+  return all.filter((p) => level >= p.min);
+}
+
+function PortalsMenu({ portals, active }: { portals: Portal[]; active: boolean }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [open]);
+  return (
+    <div className="nav-portals">
+      <button
+        type="button"
+        className={`nav-portals-btn ${active || open ? "is-active" : ""}`}
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+      >
+        Portals <ChevronDown size={14} className="nav-portals-chev" />
+      </button>
+      {open && (
+        <div className="nav-portals-menu" role="menu">
+          {portals.map((p) => (
+            <Link
+              key={p.label}
+              to="/admin"
+              search={p.tab ? { tab: p.tab } : {}}
+              className="nav-portal"
+              role="menuitem"
+            >
+              <span className="nav-portal-icon">
+                <p.icon size={16} />
+              </span>
+              <span>
+                <strong>{p.label}</strong>
+                <small>{p.text}</small>
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const links = [
   { to: "/features", label: "Features" },
@@ -17,6 +92,14 @@ export function SiteNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const hash = useRouterState({ select: (s) => s.location.hash });
   const inApp = path === "/dashboard" || path.startsWith("/w/");
+  const loadMe = useServerFn(getMe);
+  const me = useQuery({
+    queryKey: ["me", user?.id],
+    queryFn: () => loadMe(),
+    enabled: !!user,
+    staleTime: 300000,
+  });
+  const portals = portalsFor(me.data?.siteRole ?? null);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -91,6 +174,7 @@ export function SiteNav() {
               Workspaces
             </Link>
           )}
+          {portals.length > 0 && <PortalsMenu portals={portals} active={path === "/admin"} />}
         </nav>
         <div className="mk-nav__right">
           {user ? (
@@ -138,6 +222,16 @@ export function SiteNav() {
               Workspaces
             </Link>
           )}
+          {portals.map((p) => (
+            <Link
+              key={p.label}
+              to="/admin"
+              search={p.tab ? { tab: p.tab } : {}}
+              onClick={() => setOpen(false)}
+            >
+              {p.label}
+            </Link>
+          ))}
         </nav>
       )}
     </header>

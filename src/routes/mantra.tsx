@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, ArrowUpRight, Crown } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
-import { FlowAnimation } from "@/components/mantra/flow";
 import { CompanyCables } from "@/components/mantra/cables";
 import { CtaSection, PageIntro, useSiteConfig } from "@/components/mantra/marketing";
 import { RobloxIcon, DiscordIcon } from "@/components/mantra/brand";
@@ -42,23 +41,7 @@ function MantraPage() {
       />
 
       <section className="section mantra-merge">
-        <div className="hero-flow">
-          <FlowAnimation />
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="section-head section-head-left reveal">
-          <span className="eyebrow">Where it comes from</span>
-          <h2>Everything runs through one workspace</h2>
-          <p>
-            Each founding group brought the part they knew best. It all meets in Mantra, and from
-            there it reaches your staff, your Discord server and your Roblox group.
-          </p>
-        </div>
-        <div className="reveal">
-          <CompanyCables />
-        </div>
+        <CompanyCables />
       </section>
 
       {official && (

@@ -25,6 +25,7 @@ import {
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { ActionKind, StaffAction, StaffMember } from "@/lib/mantra/types";
+import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/actions")({ component: ActionsPage });
 
@@ -120,7 +121,12 @@ function ActionsPage() {
                       <button
                         className="icon-btn"
                         aria-label="Delete"
-                        onClick={() => confirm("Delete this record?") && remove.mutate(a.id)}
+                        onClick={() =>
+                          void confirmed("Delete this record?", {
+                            confirmLabel: "Delete",
+                            danger: true,
+                          }).then((ok) => ok && remove.mutate(a.id))
+                        }
                       >
                         <Trash2 size={14} />
                       </button>

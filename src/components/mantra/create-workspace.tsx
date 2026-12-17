@@ -11,7 +11,7 @@ import {
   myRobloxGroups,
 } from "@/lib/mantra/api.functions";
 import { ErrorNote, Field, Modal, Spinner } from "./ui";
-import { RobloxIcon } from "./brand";
+import { DiscordIcon, RobloxIcon } from "./brand";
 
 type Picked = { id: number; name: string; iconUrl: string | null; memberCount: number };
 
@@ -20,7 +20,27 @@ type Picked = { id: number; name: string; iconUrl: string | null; memberCount: n
  * user's Roblox account, or by ID), then name it. The Discord server is linked later
  * by running /setup with the bot, so there's no ID to copy here.
  */
+type Kind = "roblox" | "discord" | "both";
+const KINDS: { value: Kind; title: string; text: string }[] = [
+  {
+    value: "both",
+    title: "Roblox and Discord",
+    text: "Your group's ranks and your server, kept in sync.",
+  },
+  {
+    value: "roblox",
+    title: "Roblox group",
+    text: "Staff, ranks, sessions and activity from your group.",
+  },
+  {
+    value: "discord",
+    title: "Discord server",
+    text: "Verification, roles and staff tools for a server.",
+  },
+];
+
 export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [kind, setKind] = useState<Kind | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [manual, setManual] = useState(false);
   const [groupId, setGroupId] = useState("");
@@ -35,7 +55,7 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
   const groups = useQuery({
     queryKey: ["my-roblox-groups"],
     queryFn: () => loadGroups(),
-    enabled: open,
+    enabled: open && !!kind && kind !== "discord",
     staleTime: 300000,
   });
   const find = useMutation({
@@ -48,7 +68,8 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
       create({
         data: {
           name,
-          roblox_group_id: String(picked?.id ?? ""),
+          kind: kind ?? "both",
+          ...(picked ? { roblox_group_id: String(picked.id) } : {}),
           ...(description ? { description } : {}),
         },
       }),
@@ -65,6 +86,7 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
     setName(g.name);
   }
   function close() {
+    setKind(null);
     setPicked(null);
     setManual(false);
     setGroupId("");
@@ -75,6 +97,7 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
     onClose();
   }
 
+  const needsGroup = !!kind && kind !== "discord" && !picked;
   const list = groups.data?.groups ?? [];
   const showList = !manual && groups.data?.linked && list.length > 0;
 
@@ -82,14 +105,38 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
     <Modal
       open={open}
       onClose={close}
-      title={picked ? "Name your workspace" : "Pick your group"}
+      title={!kind ? "New workspace" : needsGroup ? "Pick your group" : "Name your workspace"}
       description={
-        picked
-          ? "You can change this later in settings."
-          : "Each workspace is for one Roblox group."
+        !kind
+          ? "What do you want to run with Mantra? You can connect the other one later."
+          : needsGroup
+            ? "A workspace has one Roblox group."
+            : "You can change this later in settings."
       }
     >
-      {!picked ? (
+      {!kind ? (
+        <div className="kind-list">
+          {KINDS.map((k, i) => (
+            <button
+              key={k.value}
+              type="button"
+              className="kind-option"
+              style={{ animationDelay: `${i * 60}ms` }}
+              onClick={() => setKind(k.value)}
+            >
+              <span className="kind-icons">
+                {k.value !== "discord" && <RobloxIcon size={18} />}
+                {k.value !== "roblox" && <DiscordIcon size={18} />}
+              </span>
+              <span className="kind-text">
+                <strong>{k.title}</strong>
+                <small>{k.text}</small>
+              </span>
+              <ArrowRight size={16} />
+            </button>
+          ))}
+        </div>
+      ) : needsGroup ? (
         <div className="form">
           {groups.isPending ? (
             <Spinner label="Finding your groups" />
@@ -165,6 +212,9 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
             </form>
           )}
           {groups.error && <ErrorNote error={groups.error} />}
+          <button type="button" className="text-link" onClick={() => setKind(null)}>
+            <ArrowLeft size={13} /> Change type
+          </button>
         </div>
       ) : (
         <form
@@ -174,22 +224,24 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
             save.mutate();
           }}
         >
-          <div className="group-preview">
-            {picked.iconUrl ? (
-              <img src={picked.iconUrl} alt="" />
-            ) : (
-              <span className="group-fallback">
-                <RobloxIcon />
-              </span>
-            )}
-            <div>
-              <strong>{picked.name}</strong>
-              <span>
-                <UsersRound size={12} /> {picked.memberCount.toLocaleString()} members
-              </span>
+          {picked && (
+            <div className="group-preview">
+              {picked.iconUrl ? (
+                <img src={picked.iconUrl} alt="" />
+              ) : (
+                <span className="group-fallback">
+                  <RobloxIcon />
+                </span>
+              )}
+              <div>
+                <strong>{picked.name}</strong>
+                <span>
+                  <UsersRound size={12} /> {picked.memberCount.toLocaleString()} members
+                </span>
+              </div>
+              <Check size={18} className="ok" />
             </div>
-            <Check size={18} className="ok" />
-          </div>
+          )}
           <Field label="Workspace name">
             <input
               value={name}
@@ -208,11 +260,17 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
             />
           </Field>
           <p className="field-hint">
-            You'll connect your Discord server next, by inviting the bot and running /setup.
+            {kind === "roblox"
+              ? "You can add a Discord server any time from the Bot page."
+              : "You'll connect your Discord server next, by inviting the bot and running /setup."}
           </p>
           {save.error && <ErrorNote error={save.error} />}
           <div className="form-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setPicked(null)}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => (picked ? setPicked(null) : setKind(null))}
+            >
               <ArrowLeft size={15} /> Back
             </button>
             <button className="btn btn-light" disabled={save.isPending}>

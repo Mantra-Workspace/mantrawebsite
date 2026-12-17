@@ -23,6 +23,8 @@ import { can, useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { QuotaMode, WorkspaceSummary } from "@/lib/mantra/types";
 import { Select } from "@/components/mantra/controls";
 import { formatPoints, POINTS_PER_MINUTE, QUOTA_MODES } from "@/lib/mantra/points";
+import { confirmed } from "@/components/mantra/blocks";
+import { SaveBar } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/settings")({ component: SettingsPage });
 
@@ -57,6 +59,8 @@ function SettingsPage() {
 function General({ ws }: { ws: WorkspaceSummary }) {
   const update = useUpdateWorkspace(ws.id);
   const [quotaMode, setQuotaMode] = useState<QuotaMode>(ws.quota_mode ?? "game");
+  const [dirty, setDirty] = useState(false);
+  const [formKey, setFormKey] = useState(0);
   return (
     <section className="card section-card">
       <div className="card-head">
@@ -66,32 +70,44 @@ function General({ ws }: { ws: WorkspaceSummary }) {
         </div>
       </div>
       <form
+        id="ws-general"
+        key={formKey}
         className="form"
+        onInput={() => setDirty(true)}
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           const groupId = String(f.get("roblox_group_id"));
-          update.mutate({
-            name: String(f.get("name")),
-            description: String(f.get("description") || "") || null,
-            min_staff_rank: Number(f.get("min_staff_rank")),
-            quota_mode: quotaMode,
-            quota_points: Math.round(Number(f.get("quota_points"))),
-            ...(groupId !== ws.roblox_group_id ? { roblox_group_id: groupId } : {}),
-          });
+          update.mutate(
+            {
+              name: String(f.get("name")),
+              description: String(f.get("description") || "") || null,
+              min_staff_rank: Number(f.get("min_staff_rank")),
+              quota_mode: quotaMode,
+              quota_points: Math.round(Number(f.get("quota_points"))),
+              ...(groupId && groupId !== ws.roblox_group_id ? { roblox_group_id: groupId } : {}),
+            },
+            { onSuccess: () => setDirty(false) },
+          );
         }}
       >
         <div className="form-row">
           <Field label="Name">
             <input name="name" defaultValue={ws.name} required minLength={2} maxLength={60} />
           </Field>
-          <Field label="Roblox group ID" hint={ws.roblox_group_name ?? undefined}>
+          <Field
+            label="Roblox group ID"
+            hint={
+              ws.roblox_group_name ??
+              (ws.roblox_group_id ? undefined : "Not linked yet. One group per workspace.")
+            }
+          >
             <input
               name="roblox_group_id"
               defaultValue={ws.roblox_group_id ?? ""}
               inputMode="numeric"
               pattern="\d+"
-              required
+              placeholder="12345678"
             />
           </Field>
         </div>
@@ -136,12 +152,17 @@ function General({ ws }: { ws: WorkspaceSummary }) {
           />
         </Field>
         {update.error && <ErrorNote error={update.error} />}
-        <div className="form-actions">
-          <button className="btn btn-light" disabled={update.isPending}>
-            Save changes
-          </button>
-        </div>
       </form>
+      <SaveBar
+        dirty={dirty || quotaMode !== (ws.quota_mode ?? "game")}
+        saving={update.isPending}
+        form="ws-general"
+        onDiscard={() => {
+          setQuotaMode(ws.quota_mode ?? "game");
+          setDirty(false);
+          setFormKey((k) => k + 1);
+        }}
+      />
     </section>
   );
 }
@@ -243,8 +264,11 @@ function Team({ ws }: { ws: WorkspaceSummary }) {
                     className="icon-btn"
                     aria-label="Remove"
                     onClick={() =>
-                      confirm("Remove this member?") &&
-                      change.mutate({ userId: m.user_id, role: null })
+                      void confirmed("Remove this member?", {
+                        body: "They lose access to the workspace.",
+                        confirmLabel: "Remove",
+                        danger: true,
+                      }).then((ok) => ok && change.mutate({ userId: m.user_id, role: null }))
                     }
                   >
                     <Trash2 size={14} />
@@ -306,7 +330,14 @@ function GameTracking({ ws }: { ws: WorkspaceSummary }) {
             type="button"
             className="btn btn-light btn-sm"
             onClick={() =>
-              (!ws.game_key_hash || confirm("Replace the current key?")) && gen.mutate()
+              void (
+                ws.game_key_hash
+                  ? confirmed("Replace the game key?", {
+                      body: "Your game stops logging activity until you paste in the new key.",
+                      confirmLabel: "Replace",
+                    })
+                  : Promise.resolve(true)
+              ).then((ok) => ok && gen.mutate())
             }
             disabled={gen.isPending}
           >

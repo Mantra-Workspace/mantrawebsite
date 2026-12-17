@@ -81,81 +81,82 @@ function Verify() {
       <SiteNav />
       <div className="verify-page">
         <div className="verify-card intro-1">
-        <Link to="/" className="verify-brand">
-          <Brand />
-        </Link>
+          <Link to="/" className="verify-brand">
+            <Brand />
+          </Link>
 
-        {!ready || (user && status.isPending) ? (
-          <Spinner />
-        ) : s?.verified ? (
-          <>
-            <h1>You're verified</h1>
-            <p>Head back to Discord and run /update to get your roles.</p>
-            <LinkPair left={nameOf("discord")} right={s.verified.roblox_username} done />
-          </>
-        ) : both ? (
-          <>
-            <h1>Linking your accounts</h1>
-            <p>One moment…</p>
-            <LinkPair left={nameOf("discord")} right={nameOf("roblox")} />
-            {run.isPending && <Spinner label="Verifying" />}
-            {run.error && (
-              <button className="btn btn-light btn-block" onClick={() => run.mutate()}>
-                Try again
-              </button>
-            )}
-          </>
-        ) : !user || !have || !missing ? (
-          <>
-            <h1>Verify your account</h1>
-            <p>Log in with either one. We'll ask for the other next.</p>
-            <div className="verify-steps">
-              {(["discord", "roblox"] as const).map((p) => (
-                <button
-                  key={p}
-                  className={`oauth-btn ${p === "discord" ? "oauth-discord" : "oauth-roblox"}`}
-                  disabled={!!busy}
-                  onClick={() => connect(p)}
-                >
-                  <Icon p={p} size={18} />
-                  <span>{busy === p ? "Redirecting…" : `Continue with ${label(p)}`}</span>
-                  <ArrowRight size={16} />
+          {!ready || (user && status.isPending) ? (
+            <Spinner />
+          ) : s?.verified ? (
+            <>
+              <h1>You're verified</h1>
+              <p>Head back to Discord and run /update to get your roles.</p>
+              <LinkPair left={nameOf("discord")} right={s.verified.roblox_username} done />
+            </>
+          ) : both ? (
+            <>
+              <h1>Linking your accounts</h1>
+              <p>One moment…</p>
+              <LinkPair left={nameOf("discord")} right={nameOf("roblox")} />
+              {run.isPending && <Spinner label="Verifying" />}
+              {run.error && (
+                <button className="btn btn-light btn-block" onClick={() => run.mutate()}>
+                  Try again
                 </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            <h1>One more step</h1>
-            <p>
-              You're logged in with {label(have)}. Connect your {label(missing)} account to finish.
-            </p>
-            <div className="verify-found">
-              <Icon p={have} size={20} />
-              <span>
-                <strong>{nameOf(have)}</strong>
-                <small>{label(have)} · found automatically</small>
-              </span>
-              <Check size={17} className="ok" />
-            </div>
-            <button
-              className={`oauth-btn ${missing === "discord" ? "oauth-discord" : "oauth-roblox"}`}
-              disabled={!!busy}
-              onClick={() => connect(missing)}
-            >
-              <Icon p={missing} size={18} />
-              <span>{busy ? "Redirecting…" : `Connect ${label(missing)}`}</span>
-              <ArrowRight size={16} />
-            </button>
-          </>
-        )}
+              )}
+            </>
+          ) : !user || !have || !missing ? (
+            <>
+              <h1>Verify your account</h1>
+              <p>Log in with either one. We'll ask for the other next.</p>
+              <div className="verify-steps">
+                {(["discord", "roblox"] as const).map((p) => (
+                  <button
+                    key={p}
+                    className={`oauth-btn ${p === "discord" ? "oauth-discord" : "oauth-roblox"}`}
+                    disabled={!!busy}
+                    onClick={() => connect(p)}
+                  >
+                    <Icon p={p} size={18} />
+                    <span>{busy === p ? "Redirecting…" : `Continue with ${label(p)}`}</span>
+                    <ArrowRight size={16} />
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <h1>One more step</h1>
+              <p>
+                You're logged in with {label(have)}. Connect your {label(missing)} account to
+                finish.
+              </p>
+              <div className="verify-found">
+                <Icon p={have} size={20} />
+                <span>
+                  <strong>{nameOf(have)}</strong>
+                  <small>{label(have)} · found automatically</small>
+                </span>
+                <Check size={17} className="ok" />
+              </div>
+              <button
+                className={`oauth-btn ${missing === "discord" ? "oauth-discord" : "oauth-roblox"}`}
+                disabled={!!busy}
+                onClick={() => connect(missing)}
+              >
+                <Icon p={missing} size={18} />
+                <span>{busy ? "Redirecting…" : `Connect ${label(missing)}`}</span>
+                <ArrowRight size={16} />
+              </button>
+            </>
+          )}
 
-        {error ? <ErrorNote error={error} /> : null}
-        {!s?.verified && (
-          <p className="fine">
-            We only use Roblox and Discord's official login. We never see your password.
-          </p>
-        )}
+          {error ? <ErrorNote error={error} /> : null}
+          {!s?.verified && (
+            <p className="fine">
+              We only use Roblox and Discord's official login. We never see your password.
+            </p>
+          )}
         </div>
       </div>
     </>

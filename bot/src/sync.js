@@ -31,7 +31,7 @@ export async function logTo(guild, ws, text, details = [], color = Color.dark) {
   const channel = guild.channels.cache.get(ws.log_channel_id);
   if (!channel?.isTextBased()) return;
   const when = `<t:${Math.floor(Date.now() / 1000)}:f>`;
-  await channel.send(msg(card({ body: `${text}\n-# ${when}`, details, color }))).catch(() => {});
+  await channel.send(msg(card({ eyebrow: 'Mantra log', body: `${text}\n-# ${when}`, details, color }))).catch(() => {});
 }
 
 function nickname(template, { roblox, rank, member }) {
@@ -101,15 +101,17 @@ export function sessionCard(s, ws, ping = null) {
   const start = Math.floor(new Date(s.starts_at).getTime() / 1000);
   const kind = s.kind[0].toUpperCase() + s.kind.slice(1);
   return card({
+    eyebrow: `Session · ${kind}`,
     title: s.title,
+    size: 'lg',
+    footer: ws.name,
     body: [ping ? `<@&${ping}>` : null, s.description || null].filter(Boolean).join('\n') || null,
     thumbnail: ws.roblox_group_icon,
     details: [
-      ['When', `<t:${start}:F> (<t:${start}:R>)`],
-      ['Type', kind],
+      ['Starts', `<t:${start}:F>`],
+      ['In', `<t:${start}:R>`],
       ['Length', `${s.duration_minutes} minutes`],
-      ['Host', s.host_name || 'TBA'],
+      ['Host', s.host_name || 'To be announced'],
     ],
-    note: `-# ${ws.name}`,
   });
 }

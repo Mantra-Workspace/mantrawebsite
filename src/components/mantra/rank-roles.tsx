@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, RefreshCw, Wand2 } from "lucide-react";
+import { Check, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorNote, Spinner, Toggle } from "@/components/mantra/ui";
 import { getRankRoles, saveRankRoles, type RankRoleRow } from "@/lib/mantra/workspace.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
+import { Checkbox, SaveBar } from "./blocks";
 
 const SWATCHES = [
   0x000000, 0xe74c3c, 0xe67e22, 0xf1c40f, 0x2ecc71, 0x1abc9c, 0x3498db, 0x5865f2, 0x9b59b6,
@@ -155,15 +156,14 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
                   onChange={(e) => patch(r.roblox_rank, { color: fromHex(e.target.value) })}
                 />
               </div>
-              <label className="rank-hoist" title="Show members with this role separately">
-                <input
-                  type="checkbox"
+              <span className="rank-hoist" title="Show members with this role separately">
+                <Checkbox
                   checked={r.hoist}
                   disabled={!r.enabled}
-                  onChange={(e) => patch(r.roblox_rank, { hoist: e.target.checked })}
+                  onChange={(v) => patch(r.roblox_rank, { hoist: v })}
+                  label="Separate"
                 />
-                Separate
-              </label>
+              </span>
               <small className="rank-state muted">
                 {r.enabled ? (linked ? `In Discord as @${linked}` : "Not created yet") : "No role"}
               </small>
@@ -172,8 +172,14 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
         })}
       </div>
 
+      <SaveBar
+        dirty={dirty && !run.isPending}
+        saving={run.isPending}
+        label="Rank roles changed"
+        onSave={() => run.mutate()}
+        onDiscard={() => setRows(q.data.ranks)}
+      />
       <div className="form-actions">
-        {dirty && <span className="muted">Unsaved changes</span>}
         <button
           type="button"
           className="btn btn-light"
@@ -181,7 +187,7 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
           title={ws.bot_connected_at ? undefined : "Connect the bot first"}
           onClick={() => run.mutate()}
         >
-          {run.isPending ? <RefreshCw size={15} className="spin" /> : <Wand2 size={15} />}{" "}
+          {run.isPending ? <RefreshCw size={15} className="spin" /> : <ShieldCheck size={15} />}{" "}
           {rows.some((r) => r.discord_role_id)
             ? "Save and update roles"
             : "Create roles in Discord"}

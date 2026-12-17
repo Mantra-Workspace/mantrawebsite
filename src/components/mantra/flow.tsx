@@ -67,8 +67,7 @@ const pct = (x: number, y: number) => ({ left: `${x / 10}%`, top: `${(y / 360) *
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
-const easeInOutCubic = (t: number) =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
 
 type Phase = "pending" | "merge" | "done";
@@ -424,20 +423,14 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
             <RobloxIcon size={34} />
             <span>Roblox</span>
           </div>
-          <div
-            className="hf-node hf-source hf-discord"
-            style={{ ...pct(100, 260), ...delay(260) }}
-          >
+          <div className="hf-node hf-source hf-discord" style={{ ...pct(100, 260), ...delay(260) }}>
             <DiscordIcon size={38} />
             <span>Discord</span>
           </div>
 
           {merging && <MergeScene rootRef={rootRef} onDone={() => setMerging(false)} />}
 
-          <div
-            className={`hf-node hf-core ${merging ? "is-merging" : ""}`}
-            style={pct(500, 180)}
-          >
+          <div className={`hf-node hf-core ${merging ? "is-merging" : ""}`} style={pct(500, 180)}>
             <MantraMark size={compact ? 52 : 104} />
             <strong>Mantra</strong>
           </div>

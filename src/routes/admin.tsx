@@ -67,6 +67,7 @@ import {
   type FeatureRequest,
   type PlanLimits,
 } from "@/lib/mantra/site.functions";
+import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Mantra Portal" }, { name: "robots", content: "noindex" }] }),
@@ -265,7 +266,7 @@ function PortalHero({ role }: { role: Exclude<SiteRole, null> }) {
         <div>
           <span className="eyebrow">{roleTitle[role]}</span>
           <h1>
-            Hey, <span className="grad-name">{name.split(" ")[0]}</span>
+            Hey, {name.split(" ")[0]}
           </h1>
           <p>You're signed in as Mantra {role}.</p>
         </div>
@@ -490,11 +491,14 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
                           value={u.site_role ?? "none"}
                           options={[...roleOptions]}
                           onChange={(v) =>
-                            (v !== "admin" ||
-                              confirm(
-                                `Give ${u.display_name ?? "this account"} full admin access?`,
-                              )) &&
-                            role.mutate({ userId: u.id, role: v })
+                            void (
+                              v !== "admin"
+                                ? Promise.resolve(true)
+                                : confirmed(`Make ${u.display_name ?? "this account"} an admin?`, {
+                                    body: "Admins can change every setting on Mantra, including other people's roles.",
+                                    confirmLabel: "Make admin",
+                                  })
+                            ).then((ok) => ok && role.mutate({ userId: u.id, role: v }))
                           }
                         />
                       </div>

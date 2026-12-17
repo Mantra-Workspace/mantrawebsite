@@ -61,8 +61,7 @@ const REDIRECT_TIMEOUT_MS = 9000;
 
 function reduceMotion() {
   return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
 
@@ -341,273 +340,273 @@ function Auth() {
     <>
       <SiteNav />
       <main className={`auth ${isSignup ? "is-signup" : ""}`} id="auth">
-      <section className="auth__visual" aria-hidden="true">
-        <div className="auth__visual-card">
-          <img
-            className="auth__visual-img"
-            src="/auth-image.webp"
-            alt=""
-            width={1260}
-            height={2235}
-            fetchPriority="high"
-            decoding="async"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
-          />
-        </div>
-      </section>
-
-      <section className="auth__panel">
-        <div className="auth__form-wrap" id="auth-form">
-          <div className="auth__tabs" role="group" aria-label="Account mode" ref={tabsRef}>
-            <span className="auth__tabs-thumb" ref={thumbRef} aria-hidden="true" />
-            <button
-              type="button"
-              ref={(el) => {
-                tabRefs.current.login = el;
+        <section className="auth__visual" aria-hidden="true">
+          <div className="auth__visual-card">
+            <img
+              className="auth__visual-img"
+              src="/auth-image.webp"
+              alt=""
+              width={1260}
+              height={2235}
+              fetchPriority="high"
+              decoding="async"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
               }}
-              aria-pressed={!isSignup}
-              onClick={() => switchMode("login")}
-            >
-              <LogIn size={15} strokeWidth={2} aria-hidden="true" />
-              Log In
-            </button>
-            <button
-              type="button"
-              ref={(el) => {
-                tabRefs.current.signup = el;
-              }}
-              aria-pressed={isSignup}
-              onClick={() => switchMode("signup")}
-            >
-              <UserPlus size={15} strokeWidth={2} aria-hidden="true" />
-              Sign Up
-            </button>
+            />
           </div>
+        </section>
 
-          <h1 className="auth__title auth__fade" key={`title-${mode}`}>
-            {copy.title}
-          </h1>
-          <p className="auth__sub auth__fade" key={`sub-${mode}`}>
-            {copy.sub}
-          </p>
-
-          <div className="auth__social">
-            <button
-              className="auth__social-btn"
-              type="button"
-              disabled={!!busy}
-              onClick={() => go("discord")}
-            >
-              {busy === "discord" ? (
-                <Loader2 size={16} className="spin" aria-hidden="true" />
-              ) : (
-                <DiscordIcon size={16} />
-              )}
-              {busy === "discord" ? "Redirecting…" : "Continue with Discord"}
-            </button>
-            <button
-              className="auth__social-btn"
-              type="button"
-              disabled={!!busy}
-              onClick={() => go("roblox")}
-            >
-              {busy === "roblox" ? (
-                <Loader2 size={16} className="spin" aria-hidden="true" />
-              ) : (
-                <RobloxIcon size={16} />
-              )}
-              {busy === "roblox" ? "Redirecting…" : "Continue with Roblox"}
-            </button>
-          </div>
-
-          <div className="auth__divider" aria-hidden="true">
-            <span>or</span>
-          </div>
-
-          <div className="auth__forms" id="auth-forms" ref={formsRef}>
-            {isSignup ? (
-              <form
-                className="auth__form"
-                id="signup-form"
-                noValidate
-                onSubmit={onSignup}
-                key="signup"
+        <section className="auth__panel">
+          <div className="auth__form-wrap" id="auth-form">
+            <div className="auth__tabs" role="group" aria-label="Account mode" ref={tabsRef}>
+              <span className="auth__tabs-thumb" ref={thumbRef} aria-hidden="true" />
+              <button
+                type="button"
+                ref={(el) => {
+                  tabRefs.current.login = el;
+                }}
+                aria-pressed={!isSignup}
+                onClick={() => switchMode("login")}
               >
-                <div className="auth__field">
-                  <label htmlFor="signup-name">Name</label>
-                  <input
-                    className="auth__input"
-                    id="signup-name"
-                    name="name"
-                    type="text"
-                    autoComplete="name"
-                    maxLength={60}
-                    required
-                    value={signupName}
-                    aria-invalid={invalid === "signup-name" ? "true" : undefined}
-                    onChange={(e) => {
-                      setSignupName(e.target.value);
-                      clearOnInput("signup-name");
-                    }}
-                  />
-                </div>
-                <div className="auth__field">
-                  <label htmlFor="signup-email">Email</label>
-                  <input
-                    className="auth__input"
-                    id="signup-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    spellCheck={false}
-                    autoCapitalize="none"
-                    required
-                    value={signupEmail}
-                    aria-invalid={invalid === "signup-email" ? "true" : undefined}
-                    onChange={(e) => {
-                      setSignupEmail(e.target.value);
-                      clearOnInput("signup-email");
-                    }}
-                  />
-                </div>
-                <div className="auth__field">
-                  <label htmlFor="signup-password">Password</label>
-                  <input
-                    className="auth__input"
-                    id="signup-password"
-                    name="password"
-                    type="password"
-                    autoComplete="new-password"
-                    minLength={8}
-                    aria-describedby="signup-hint"
-                    required
-                    value={signupPassword}
-                    aria-invalid={invalid === "signup-password" ? "true" : undefined}
-                    onChange={(e) => {
-                      setSignupPassword(e.target.value);
-                      clearOnInput("signup-password");
-                    }}
-                  />
-                  <p className="auth__hint" id="signup-hint">
-                    Use at least 8 characters.
-                  </p>
-                </div>
-                {error && (
-                  <p className="auth__error" role="alert" aria-live="polite">
-                    {error}
-                  </p>
-                )}
-                {notice && (
-                  <p className="auth__notice" role="status" aria-live="polite">
-                    {notice}
-                  </p>
-                )}
-                <button className="auth__submit" type="submit" disabled={!!busy}>
-                  {busy === "signup" ? (
-                    <>
-                      <Loader2 size={16} className="spin" aria-hidden="true" />
-                      Creating Account…
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus size={16} aria-hidden="true" />
-                      Create Account
-                    </>
-                  )}
-                </button>
-              </form>
-            ) : (
-              <form
-                className="auth__form"
-                id="login-form"
-                noValidate
-                onSubmit={onLogin}
-                key="login"
+                <LogIn size={15} strokeWidth={2} aria-hidden="true" />
+                Log In
+              </button>
+              <button
+                type="button"
+                ref={(el) => {
+                  tabRefs.current.signup = el;
+                }}
+                aria-pressed={isSignup}
+                onClick={() => switchMode("signup")}
               >
-                <div className="auth__field">
-                  <label htmlFor="login-email">Email</label>
-                  <input
-                    className="auth__input"
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    spellCheck={false}
-                    autoCapitalize="none"
-                    required
-                    value={loginEmail}
-                    aria-invalid={invalid === "login-email" ? "true" : undefined}
-                    onChange={(e) => {
-                      setLoginEmail(e.target.value);
-                      clearOnInput("login-email");
-                    }}
-                  />
-                </div>
-                <div className="auth__field">
-                  <label htmlFor="login-password">Password</label>
-                  <input
-                    className="auth__input"
-                    id="login-password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={loginPassword}
-                    aria-invalid={invalid === "login-password" ? "true" : undefined}
-                    onChange={(e) => {
-                      setLoginPassword(e.target.value);
-                      clearOnInput("login-password");
-                    }}
-                  />
-                </div>
-                {error && (
-                  <p className="auth__error" role="alert" aria-live="polite">
-                    {error}
-                  </p>
+                <UserPlus size={15} strokeWidth={2} aria-hidden="true" />
+                Sign Up
+              </button>
+            </div>
+
+            <h1 className="auth__title auth__fade" key={`title-${mode}`}>
+              {copy.title}
+            </h1>
+            <p className="auth__sub auth__fade" key={`sub-${mode}`}>
+              {copy.sub}
+            </p>
+
+            <div className="auth__social">
+              <button
+                className="auth__social-btn"
+                type="button"
+                disabled={!!busy}
+                onClick={() => go("discord")}
+              >
+                {busy === "discord" ? (
+                  <Loader2 size={16} className="spin" aria-hidden="true" />
+                ) : (
+                  <DiscordIcon size={16} />
                 )}
-                <button className="auth__submit" type="submit" disabled={!!busy}>
-                  {busy === "login" ? (
-                    <>
-                      <Loader2 size={16} className="spin" aria-hidden="true" />
-                      Logging In…
-                    </>
-                  ) : (
-                    <>
-                      <LogIn size={16} aria-hidden="true" />
-                      Log In
-                    </>
+                {busy === "discord" ? "Redirecting…" : "Continue with Discord"}
+              </button>
+              <button
+                className="auth__social-btn"
+                type="button"
+                disabled={!!busy}
+                onClick={() => go("roblox")}
+              >
+                {busy === "roblox" ? (
+                  <Loader2 size={16} className="spin" aria-hidden="true" />
+                ) : (
+                  <RobloxIcon size={16} />
+                )}
+                {busy === "roblox" ? "Redirecting…" : "Continue with Roblox"}
+              </button>
+            </div>
+
+            <div className="auth__divider" aria-hidden="true">
+              <span>or</span>
+            </div>
+
+            <div className="auth__forms" id="auth-forms" ref={formsRef}>
+              {isSignup ? (
+                <form
+                  className="auth__form"
+                  id="signup-form"
+                  noValidate
+                  onSubmit={onSignup}
+                  key="signup"
+                >
+                  <div className="auth__field">
+                    <label htmlFor="signup-name">Name</label>
+                    <input
+                      className="auth__input"
+                      id="signup-name"
+                      name="name"
+                      type="text"
+                      autoComplete="name"
+                      maxLength={60}
+                      required
+                      value={signupName}
+                      aria-invalid={invalid === "signup-name" ? "true" : undefined}
+                      onChange={(e) => {
+                        setSignupName(e.target.value);
+                        clearOnInput("signup-name");
+                      }}
+                    />
+                  </div>
+                  <div className="auth__field">
+                    <label htmlFor="signup-email">Email</label>
+                    <input
+                      className="auth__input"
+                      id="signup-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      required
+                      value={signupEmail}
+                      aria-invalid={invalid === "signup-email" ? "true" : undefined}
+                      onChange={(e) => {
+                        setSignupEmail(e.target.value);
+                        clearOnInput("signup-email");
+                      }}
+                    />
+                  </div>
+                  <div className="auth__field">
+                    <label htmlFor="signup-password">Password</label>
+                    <input
+                      className="auth__input"
+                      id="signup-password"
+                      name="password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      aria-describedby="signup-hint"
+                      required
+                      value={signupPassword}
+                      aria-invalid={invalid === "signup-password" ? "true" : undefined}
+                      onChange={(e) => {
+                        setSignupPassword(e.target.value);
+                        clearOnInput("signup-password");
+                      }}
+                    />
+                    <p className="auth__hint" id="signup-hint">
+                      Use at least 8 characters.
+                    </p>
+                  </div>
+                  {error && (
+                    <p className="auth__error" role="alert" aria-live="polite">
+                      {error}
+                    </p>
                   )}
-                </button>
-              </form>
-            )}
-          </div>
+                  {notice && (
+                    <p className="auth__notice" role="status" aria-live="polite">
+                      {notice}
+                    </p>
+                  )}
+                  <button className="auth__submit" type="submit" disabled={!!busy}>
+                    {busy === "signup" ? (
+                      <>
+                        <Loader2 size={16} className="spin" aria-hidden="true" />
+                        Creating Account…
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus size={16} aria-hidden="true" />
+                        Create Account
+                      </>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <form
+                  className="auth__form"
+                  id="login-form"
+                  noValidate
+                  onSubmit={onLogin}
+                  key="login"
+                >
+                  <div className="auth__field">
+                    <label htmlFor="login-email">Email</label>
+                    <input
+                      className="auth__input"
+                      id="login-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      required
+                      value={loginEmail}
+                      aria-invalid={invalid === "login-email" ? "true" : undefined}
+                      onChange={(e) => {
+                        setLoginEmail(e.target.value);
+                        clearOnInput("login-email");
+                      }}
+                    />
+                  </div>
+                  <div className="auth__field">
+                    <label htmlFor="login-password">Password</label>
+                    <input
+                      className="auth__input"
+                      id="login-password"
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={loginPassword}
+                      aria-invalid={invalid === "login-password" ? "true" : undefined}
+                      onChange={(e) => {
+                        setLoginPassword(e.target.value);
+                        clearOnInput("login-password");
+                      }}
+                    />
+                  </div>
+                  {error && (
+                    <p className="auth__error" role="alert" aria-live="polite">
+                      {error}
+                    </p>
+                  )}
+                  <button className="auth__submit" type="submit" disabled={!!busy}>
+                    {busy === "login" ? (
+                      <>
+                        <Loader2 size={16} className="spin" aria-hidden="true" />
+                        Logging In…
+                      </>
+                    ) : (
+                      <>
+                        <LogIn size={16} aria-hidden="true" />
+                        Log In
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+            </div>
 
-          {(setup.data?.open || setup.data?.databaseReady === false) && (
-            <Link to="/setup" className="setup-link">
-              <ShieldCheck size={16} />
-              <span>
-                <strong>Create admin account</strong>
-                <small>Nobody has set up this site yet.</small>
-              </span>
-            </Link>
-          )}
-
-          <p className="auth__fine">
-            <Lock size={12} />
-            <span>
-              We never see your password. By logging in you agree to the{" "}
-              <Link to="/terms" onMouseDown={keepFocus}>
-                terms
+            {(setup.data?.open || setup.data?.databaseReady === false) && (
+              <Link to="/setup" className="setup-link">
+                <ShieldCheck size={16} />
+                <span>
+                  <strong>Create admin account</strong>
+                  <small>Nobody has set up this site yet.</small>
+                </span>
               </Link>
-              .
-            </span>
-          </p>
-        </div>
-      </section>
+            )}
+
+            <p className="auth__fine">
+              <Lock size={12} />
+              <span>
+                We never see your password. By logging in you agree to the{" "}
+                <Link to="/terms" onMouseDown={keepFocus}>
+                  terms
+                </Link>
+                .
+              </span>
+            </p>
+          </div>
+        </section>
       </main>
     </>
   );

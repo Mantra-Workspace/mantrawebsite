@@ -1,6 +1,6 @@
 import { ActivityType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { checkDatabase, db, missingTables, workspaceForGuild } from './db.js';
-import { definitions, handleInteraction } from './commands.js';
+import { definitions, handleInteraction, syncGuildCommands } from './commands.js';
 import { logTo, refreshGuildCache, sessionCard, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
 import { applyCase, checkAltLock, notifyMember } from './moderation.js';
@@ -37,6 +37,12 @@ function createBot({ token, workspaceId = null }) {
 
   client.once(Events.ClientReady, async (c) => {
     await c.application.commands.set(definitions);
+    // Moderation commands only where the workspace switched them on.
+    for (const guild of c.guilds.cache.values()) {
+      if (!handles(guild.id)) continue;
+      const ws = await workspaceForGuild(guild.id).catch(() => null);
+      await syncGuildCommands(guild, ws);
+    }
     c.user.setActivity({ name: 'your community', type: ActivityType.Watching });
     console.log(`${isMain ? 'Mantra bot' : `Custom bot for ${workspaceId}`} online as ${c.user.tag}`);
     if (!isMain) {
@@ -63,7 +69,9 @@ function createBot({ token, workspaceId = null }) {
       ?.send(
         msg(
           card({
+            eyebrow: 'Mantra',
             title: 'Thanks for adding Mantra',
+            size: 'lg',
             body: 'An admin can link this server by running `/setup` with the code from the workspace Bot page.',
           }),
         ),
@@ -77,7 +85,24 @@ function createBot({ token, workspaceId = null }) {
     if (!ws || ws.suspended_at) return;
     if (ws.welcome_enabled && ws.welcome_channel_id) {
       const channel = member.guild.channels.cache.get(ws.welcome_channel_id);
-      if (channel?.isTextBased()) await channel.send(ws.welcome_message.replaceAll('{user}', `<@${member.id}>`).replaceAll('{server}', member.guild.name)).catch(() => {});
+      if (channel?.isTextBased()) {
+        const text = ws.welcome_message.replaceAll('{user}', `<@${member.id}>`).replaceAll('{server}', member.guild.name);
+        await channel
+          .send(
+            msg(
+              card({
+                eyebrow: `Member #${member.guild.memberCount.toLocaleString('en-US')}`,
+                title: `Welcome to ${member.guild.name}`,
+                size: 'lg',
+                body: text,
+                thumbnail: member.displayAvatarURL({ size: 256 }),
+                footer: ws.name,
+              }),
+              { mentions: { users: [member.id] } },
+            ),
+          )
+          .catch(() => {});
+      }
     }
     const stopped = await checkAltLock(member, ws).catch((e) => {
       console.error('alt lock', e);
@@ -163,6 +188,7 @@ async function runJob(job, ws, guild, client) {
   switch (job.kind) {
     case 'refresh_guild':
       await refreshGuildCache(guild, ws.id);
+      await syncGuildCommands(guild, ws);
       return 'Refreshed roles and channels.';
     case 'announce_session': {
       const { data: s } = await db.from('sessions').select('*').eq('id', job.payload.session_id).eq('workspace_id', ws.id).single();
@@ -180,7 +206,7 @@ async function runJob(job, ws, guild, client) {
       if (!a) throw new Error('Announcement not found.');
       if (!channel?.isTextBased()) throw new Error('Pick an announcement channel on the Bot page first.');
       await channel.send(
-        msg(card({ title: a.title, body: a.body, note: `-# Posted by ${a.author_name ?? ws.name}` })),
+        msg(card({ eyebrow: 'Announcement', title: a.title, size: 'lg', body: a.body, thumbnail: ws.roblox_group_icon, footer: `Posted by ${a.author_name ?? ws.name}`, time: true })),
       );
       await db.from('announcements').update({ posted_to_discord: true }).eq('id', a.id);
       return `Posted in #${channel.name}.`;

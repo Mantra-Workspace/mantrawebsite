@@ -12,6 +12,8 @@ import { useEffect, type ReactNode } from "react";
 
 import { AuthProvider } from "@/components/mantra/auth-context";
 import { MaintenanceGate } from "@/components/mantra/maintenance";
+import { ConfirmHost } from "@/components/mantra/blocks";
+import { TermsGate } from "@/components/mantra/terms-sheet";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -157,6 +159,8 @@ function RootComponent() {
         <MaintenanceGate>
           <Outlet />
         </MaintenanceGate>
+        <ConfirmHost />
+        <TermsGate />
         <Toaster theme="light" position="bottom-right" />
       </AuthProvider>
     </QueryClientProvider>

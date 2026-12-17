@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, LayoutGrid, Sparkle, Tag } from "lucide-react";
+import { ArrowRight, ArrowUpRight, LayoutGrid, Tag, UsersRound } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { FlowAnimation } from "@/components/mantra/flow";
 import { CtaSection, useCases, useSiteConfig } from "@/components/mantra/marketing";
@@ -36,7 +36,7 @@ function Landing() {
     },
     {
       to: "/mantra" as const,
-      icon: Sparkle,
+      icon: UsersRound,
       title: "Made by three Roblox groups",
       text: "byDeer, Milo and Freshway built the tool they wanted for their own staff. Meet the team.",
       cta: "About Mantra",
