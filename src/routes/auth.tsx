@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type MouseEvent,
 } from "react";
-import { Lock, ShieldCheck } from "lucide-react";
+import { Loader2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -25,7 +25,10 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Log In | Mantra" },
-      { name: "description", content: "Log in or create your Mantra account to open your Roblox studio workspace." },
+      {
+        name: "description",
+        content: "Log in or create your Mantra account to open your Roblox studio workspace.",
+      },
       { property: "og:title", content: "Log In | Mantra" },
       { property: "og:description", content: "Log in or create your Mantra account." },
       { property: "og:type", content: "website" },
@@ -53,9 +56,14 @@ const COPY: Record<Mode, { title: string; sub: string; doc: string }> = {
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** If the OAuth redirect has not left the page after this long, unlock the buttons. */
+const REDIRECT_TIMEOUT_MS = 9000;
 
 function reduceMotion() {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 function friendly(message: string) {
@@ -109,6 +117,14 @@ function Auth() {
   const formsRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<Mode, HTMLButtonElement | null>>({ login: null, signup: null });
   const prevHeight = useRef<number | null>(null);
+  const redirectTimer = useRef<number | null>(null);
+
+  function clearRedirectTimer() {
+    if (redirectTimer.current != null) {
+      window.clearTimeout(redirectTimer.current);
+      redirectTimer.current = null;
+    }
+  }
 
   useEffect(() => {
     if (ready && user) navigate({ to: next ?? "/dashboard" });
@@ -117,6 +133,25 @@ function Auth() {
   useEffect(() => {
     document.title = COPY[mode].doc;
   }, [mode]);
+
+  // Returning from an OAuth redirect (back button, bfcache) must never leave the
+  // buttons stuck in the "Redirecting…" state.
+  useEffect(() => {
+    const unlock = () => {
+      clearRedirectTimer();
+      setBusy((b) => (b === "discord" || b === "roblox" ? null : b));
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) unlock();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("popstate", unlock);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("popstate", unlock);
+      if (redirectTimer.current != null) window.clearTimeout(redirectTimer.current);
+    };
+  }, []);
 
   function placeThumb(animate: boolean) {
     const tabsEl = tabsRef.current;
@@ -157,7 +192,7 @@ function Auth() {
     const after = el.getBoundingClientRect().height;
     if (Math.abs(after - before) > 1) {
       el.animate([{ height: `${before}px` }, { height: `${after}px` }], {
-        duration: 480,
+        duration: 700,
         easing: EASE,
       });
     }
@@ -171,6 +206,10 @@ function Auth() {
 
   function switchMode(target: Mode) {
     if (target === mode) return;
+    if (busy) {
+      clearRedirectTimer();
+      setBusy(null);
+    }
     const el = formsRef.current;
     prevHeight.current = el ? el.getBoundingClientRect().height : null;
     resetMessages();
@@ -188,9 +227,17 @@ function Auth() {
     if (busy) return;
     resetMessages();
     setBusy(p);
+    clearRedirectTimer();
+    // Safety net: if the browser never leaves the page, let the user press again.
+    redirectTimer.current = window.setTimeout(() => {
+      redirectTimer.current = null;
+      setBusy((b) => (b === p ? null : b));
+      setNotice("The redirect is taking too long. Try again.");
+    }, REDIRECT_TIMEOUT_MS);
     try {
       await signInWith(p, next ?? "/dashboard");
     } catch (e) {
+      clearRedirectTimer();
       setError(e instanceof Error ? e.message : "Sign-in failed.");
       setBusy(null);
     }
@@ -252,7 +299,9 @@ function Auth() {
       return;
     }
     setBusy(null);
-    setNotice(`Check your inbox. We sent a confirmation link to ${email}. Open it to finish, then log in.`);
+    setNotice(
+      `Check your inbox. We sent a confirmation link to ${email}. Open it to finish, then log in.`,
+    );
   }
 
   function clearOnInput(id: string) {
@@ -276,20 +325,14 @@ function Auth() {
             className="auth__visual-img"
             src="/auth-image.webp"
             alt=""
-            width={840}
-            height={1490}
+            width={1260}
+            height={2235}
             fetchPriority="high"
             decoding="async"
             onError={(e) => {
               e.currentTarget.style.display = "none";
             }}
           />
-          <div className="auth__quote">
-            <p className="auth__quote-title">A calmer studio starts here.</p>
-            <p className="auth__quote-text">
-              Shifts, tasks, ranks and presence, together in one place.
-            </p>
-          </div>
         </div>
       </section>
 
@@ -321,6 +364,7 @@ function Auth() {
               aria-pressed={!isSignup}
               onClick={() => switchMode("login")}
             >
+              <LogIn size={15} strokeWidth={2} aria-hidden="true" />
               Log In
             </button>
             <button
@@ -331,6 +375,7 @@ function Auth() {
               aria-pressed={isSignup}
               onClick={() => switchMode("signup")}
             >
+              <UserPlus size={15} strokeWidth={2} aria-hidden="true" />
               Sign Up
             </button>
           </div>
@@ -349,7 +394,11 @@ function Auth() {
               disabled={!!busy}
               onClick={() => go("discord")}
             >
-              <DiscordIcon size={16} />
+              {busy === "discord" ? (
+                <Loader2 size={16} className="spin" aria-hidden="true" />
+              ) : (
+                <DiscordIcon size={16} />
+              )}
               {busy === "discord" ? "Redirecting…" : "Continue with Discord"}
             </button>
             <button
@@ -358,7 +407,11 @@ function Auth() {
               disabled={!!busy}
               onClick={() => go("roblox")}
             >
-              <RobloxIcon size={16} />
+              {busy === "roblox" ? (
+                <Loader2 size={16} className="spin" aria-hidden="true" />
+              ) : (
+                <RobloxIcon size={16} />
+              )}
               {busy === "roblox" ? "Redirecting…" : "Continue with Roblox"}
             </button>
           </div>
@@ -447,7 +500,17 @@ function Auth() {
                   </p>
                 )}
                 <button className="auth__submit" type="submit" disabled={!!busy}>
-                  {busy === "signup" ? "Creating Account…" : "Create Account"}
+                  {busy === "signup" ? (
+                    <>
+                      <Loader2 size={16} className="spin" aria-hidden="true" />
+                      Creating Account…
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus size={16} aria-hidden="true" />
+                      Create Account
+                    </>
+                  )}
                 </button>
               </form>
             ) : (
@@ -501,7 +564,17 @@ function Auth() {
                   </p>
                 )}
                 <button className="auth__submit" type="submit" disabled={!!busy}>
-                  {busy === "login" ? "Logging In…" : "Log In"}
+                  {busy === "login" ? (
+                    <>
+                      <Loader2 size={16} className="spin" aria-hidden="true" />
+                      Logging In…
+                    </>
+                  ) : (
+                    <>
+                      <LogIn size={16} aria-hidden="true" />
+                      Log In
+                    </>
+                  )}
                 </button>
               </form>
             )}
