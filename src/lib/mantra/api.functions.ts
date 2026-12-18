@@ -124,6 +124,11 @@ export const getWorkspace = createServerFn({ method: "GET" })
       session_reminder_minutes: workspace.session_reminder_minutes ?? 15,
       command_rules: workspace.command_rules ?? {},
       command_log_enabled: workspace.command_log_enabled ?? true,
+      adonis_enabled: workspace.adonis_enabled ?? false,
+      adonis_min_rank: workspace.adonis_min_rank ?? 0,
+      adonis_commands: workspace.adonis_commands ?? [],
+      music_enabled: workspace.music_enabled ?? true,
+      music_tracks: workspace.music_tracks ?? [],
       my_role: role,
       my_rank: m?.roblox_rank ?? null,
       my_perms: permsFor(role, m?.roblox_rank ?? null, (workspace.rank_access ?? {}) as RankAccess),
@@ -251,6 +256,30 @@ const workspacePatch = z
     command_log_channel_id: snowflake.nullable(),
     quota_report_enabled: z.boolean(),
     quota_report_channel_id: snowflake.nullable(),
+    adonis_enabled: z.boolean(),
+    adonis_channel_id: snowflake.nullable(),
+    adonis_min_rank: z.number().int().min(0).max(255),
+    adonis_commands: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toLowerCase()
+          .regex(/^[a-z0-9_:!-]{1,40}$/),
+      )
+      .max(100),
+    music_enabled: z.boolean(),
+    music_tracks: z
+      .array(
+        z.object({
+          title: z.string().trim().min(1).max(100),
+          artist: z.string().trim().min(1).max(100),
+          url: z.string().trim().url().max(500).nullable(),
+          line: z.string().trim().max(200).nullable(),
+          cover: z.string().trim().url().max(500).nullable(),
+        }),
+      )
+      .max(60),
   })
   .partial();
 

@@ -7,6 +7,7 @@ import { loadTrello, trelloCard, trelloFetch } from "./trello.server";
 import { serviceClient } from "./service.server";
 import { memberPerms } from "./access.server";
 import type { Perm } from "./perms";
+import type { AdonisLog } from "./types";
 import type { PlanLimits } from "./site.functions";
 
 // Workspace features that need more than the generic record functions:
@@ -958,4 +959,25 @@ export const deleteCustomCommand = createServerFn({ method: "POST" })
     if (error) fail(error, "The command could not be removed.");
     await queueCommandSync(context, data.id);
     return { ok: true };
+  });
+
+// ------------------------------------------------------------------- Adonis command logs
+/** Adonis admin commands from the game, newest first. */
+export const listAdonisLogs = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, search: z.string().trim().max(60).optional() }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "moderation");
+    let q = context.supabase
+      .from("adonis_logs")
+      .select("*")
+      .eq("workspace_id", data.id)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const term = data.search?.replace(/[%,()]/g, "");
+    if (term)
+      q = q.or(`roblox_username.ilike.%${term}%,command.ilike.%${term}%,args.ilike.%${term}%`);
+    const { data: rows, error } = await q;
+    if (error) fail(error, "The in-game command log could not be loaded.");
+    return rows as AdonisLog[];
   });

@@ -12,6 +12,10 @@ import {
   UsersRound,
 } from "lucide-react";
 import { DateTile, PageHeader, timeAgo } from "@/components/mantra/ui";
+import { MusicCornerCard } from "@/components/mantra/music-corner";
+import { useMantraAuth } from "@/components/mantra/auth-context";
+import { useDisplayName } from "@/components/mantra/user-menu";
+import { PERMS, type Perm } from "@/lib/mantra/perms";
 import { activitySummary } from "@/lib/mantra/api.functions";
 import { formatPoints } from "@/lib/mantra/points";
 import { useRecords, useWorkspace } from "@/lib/mantra/hooks";
@@ -28,9 +32,32 @@ export const Route = createFileRoute("/w/$workspaceId/")({
   component: Overview,
 });
 
+/** Where each permission is used, so "what you can do" links straight to it. */
+const PERM_PAGE: Partial<Record<Perm, string>> = {
+  sessions: "sessions",
+  attend: "sessions",
+  leave_request: "notices",
+  leave_review: "notices",
+  records: "actions",
+  moderation: "moderation",
+  announce: "announcements",
+  documents: "documents",
+  wall: "wall",
+  activity: "activity",
+  admin: "settings",
+};
+const ROLE_TEXT = {
+  owner: "the owner",
+  admin: "an admin",
+  manager: "a manager",
+  staff: "staff",
+} as const;
+
 function Overview() {
   const { workspaceId } = Route.useParams();
   const ws = useWorkspace(workspaceId).data;
+  const { user } = useMantraAuth();
+  const { name } = useDisplayName();
   const load = useServerFn(activitySummary);
   const activity = useQuery({
     queryKey: ["activity", workspaceId, 7],
@@ -52,16 +79,36 @@ function Overview() {
   const quota = ws?.quota_points ?? 0;
 
   const checklist = [
-    { done: !!ws?.roblox_group_id, label: "Link a Roblox group", to: "settings" },
-    { done: activeStaff.length > 0, label: "Sync your staff roster", to: "staff" },
-    { done: !!ws?.bot_connected_at, label: "Invite the bot and run /setup", to: "bot" },
+    { done: !!ws?.roblox_group_id, label: "Link your Roblox group", to: "settings" },
+    { done: activeStaff.length > 0, label: "Load your staff from the group", to: "staff" },
+    {
+      done: Object.keys(ws?.rank_access ?? {}).length > 0 || (ws?.join_min_rank ?? 0) > 0,
+      label: "Decide what each rank can do",
+      to: "settings",
+      search: { tab: "access" },
+    },
+    { done: !!ws?.bot_connected_at, label: "Add the Discord bot", to: "bot" },
     {
       done: !!ws?.game_key_hash || ws?.quota_mode === "discord",
-      label: "Add activity tracking to your game",
+      label: "Track time in your Roblox game",
       to: "settings",
       search: { tab: "connections" },
     },
+    { done: !!ws?.adonis_enabled, label: "Log Adonis commands (optional)", to: "adonis" },
   ];
+  const isAdmin = !!ws?.my_perms.admin;
+  const can = PERMS.filter((p) => ws?.my_perms[p.key] && p.key !== "admin");
+  const myName = String(user?.user_metadata?.["roblox_username"] ?? "").toLowerCase();
+  const mine = activity.data?.people.find((p) => p.roblox_username.toLowerCase() === myName);
+  const myNext = (sessions.data ?? [])
+    .filter(
+      (s) =>
+        new Date(s.starts_at).getTime() > Date.now() &&
+        s.status !== "cancelled" &&
+        (s.host_user_id === user?.id || (s.slots ?? []).some((x) => x.user_id === user?.id)),
+    )
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+  const mySlot = myNext?.slots?.find((x) => x.user_id === user?.id)?.name;
   const progress = checklist.filter((c) => c.done).length;
 
   const stats = [
@@ -94,13 +141,77 @@ function Overview() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow={ws?.roblox_group_name ?? "Overview"}
-        title={ws?.name ?? "Overview"}
+        eyebrow={ws?.name ?? "Overview"}
+        title={`Hi, ${name.split(" ")[0]}`}
         text={
-          ws?.description ??
-          "Everything happening in your workspace this week, and what to set up next."
+          ws
+            ? `You're ${ROLE_TEXT[ws.my_role]} here. ${ws.description ?? "This page shows what's happening this week and where to go next."}`
+            : "Loading…"
         }
       />
+
+      {ws && (
+        <div className="two-col">
+          <section className="card you-card">
+            <div className="card-head">
+              <div>
+                <h2>Your week</h2>
+                <p>How you're doing, and what's next for you.</p>
+              </div>
+            </div>
+            <div className="you-stats">
+              <Link to="/w/$workspaceId/activity" params={{ workspaceId }} className="you-stat">
+                <span>Your points</span>
+                <strong>{mine ? formatPoints(mine.points) : "0"}</strong>
+                <small>
+                  {quota
+                    ? (mine?.points ?? 0) >= quota
+                      ? "Quota met. Nice!"
+                      : `${formatPoints(Math.max(0, quota - (mine?.points ?? 0)))} to go this week`
+                    : "No weekly quota set"}
+                </small>
+              </Link>
+              <Link to="/w/$workspaceId/sessions" params={{ workspaceId }} className="you-stat">
+                <span>Your next session</span>
+                <strong className="you-next">{myNext ? myNext.title : "None yet"}</strong>
+                <small>
+                  {myNext
+                    ? `${new Date(myNext.starts_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })} · ${mySlot ?? "Host"}`
+                    : "Sign up for an open slot on Sessions"}
+                </small>
+              </Link>
+            </div>
+          </section>
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <h2>What you can do here</h2>
+                <p>
+                  {isAdmin
+                    ? "Everything. You can also change what each rank can do in Settings."
+                    : "Based on your Roblox rank. Ask an admin if something's missing."}
+                </p>
+              </div>
+            </div>
+            <div className="can-list">
+              {can.map((p) => (
+                <Link
+                  key={p.key}
+                  to={`/w/$workspaceId/${PERM_PAGE[p.key] ?? ""}` as "/w/$workspaceId"}
+                  params={{ workspaceId }}
+                  className="can-item"
+                  title={p.text}
+                >
+                  <Check size={13} /> {p.label}
+                </Link>
+              ))}
+              {!can.length && <p className="muted">You can look around, but not change things.</p>}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {ws && <MusicCornerCard ws={ws} />}
 
       <div className="stat-grid">
         {stats.map((s, i) => (
@@ -119,13 +230,14 @@ function Overview() {
         ))}
       </div>
 
-      {progress < checklist.length && (
+      {isAdmin && progress < checklist.length && (
         <section className="card setup-card">
           <div className="card-head">
             <div>
               <h2>Finish setting up</h2>
               <p>
-                {progress} of {checklist.length} done
+                {progress} of {checklist.length} done. Only admins see this. Each step opens the
+                right page.
               </p>
             </div>
             <div className="progress">
@@ -173,7 +285,7 @@ function Overview() {
                       · {s.host_name ?? "No host yet"}
                     </small>
                   </div>
-                  <span className={`chip chip-${s.kind}`}>{s.kind}</span>
+                  <span className="chip">{s.kind}</span>
                 </div>
               ))}
             </div>

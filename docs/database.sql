@@ -1942,4 +1942,70 @@ create index if not exists plan_inquiries_created_idx on public.plan_inquiries(c
 alter table public.plan_inquiries enable row level security;
 grant all on public.plan_inquiries to service_role;
 
+-- =====================================================================
+-- v4: Adonis in-game command logs and the Music Corner.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- Adonis (the Roblox admin system). The Mantra Adonis plugin in the game sends every admin
+-- command through mantra_log_adonis with the workspace's game key. The bot posts them to
+-- Discord, filtered by rank and command.
+-- ---------------------------------------------------------------------
+alter table public.workspaces
+  add column if not exists adonis_enabled boolean not null default false,
+  add column if not exists adonis_channel_id text,
+  add column if not exists adonis_min_rank int not null default 0,
+  add column if not exists adonis_commands text[] not null default '{}',
+  add column if not exists music_enabled boolean not null default true,
+  add column if not exists music_tracks jsonb not null default '[]'::jsonb;
+
+create table if not exists public.adonis_logs (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  roblox_user_id bigint not null,
+  roblox_username text not null,
+  roblox_rank int,
+  admin_level int,
+  command text not null,
+  args text,
+  message text,
+  server_id text,
+  place_id bigint,
+  created_at timestamptz not null default now(),
+  posted_at timestamptz
+);
+create index if not exists adonis_logs_ws_idx on public.adonis_logs(workspace_id, created_at desc);
+create index if not exists adonis_logs_unposted_idx on public.adonis_logs(created_at) where posted_at is null;
+alter table public.adonis_logs enable row level security;
+grant select on public.adonis_logs to authenticated;
+grant all on public.adonis_logs to service_role;
+drop policy if exists adonis_logs_read on public.adonis_logs;
+create policy adonis_logs_read on public.adonis_logs for select to authenticated
+  using (public.mantra_has_role(workspace_id, 'manager'));
+
+create or replace function public.mantra_log_adonis(
+  p_key text, p_user_id bigint, p_username text, p_rank int, p_admin_level int,
+  p_command text, p_args text, p_message text, p_server text, p_place bigint
+) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare ws uuid; on_ boolean;
+begin
+  select id, adonis_enabled into ws, on_ from public.workspaces
+    where game_key_hash = encode(extensions.digest(p_key, 'sha256'), 'hex');
+  if ws is null then raise exception 'Invalid game key'; end if;
+  if not on_ then return false; end if;
+  -- A loose flood guard: at most 300 commands a minute per workspace.
+  if (select count(*) from public.adonis_logs
+      where workspace_id = ws and created_at > now() - interval '1 minute') >= 300 then
+    return false;
+  end if;
+  insert into public.adonis_logs
+    (workspace_id, roblox_user_id, roblox_username, roblox_rank, admin_level, command, args, message, server_id, place_id)
+  values (ws, p_user_id, left(coalesce(p_username, '?'), 40), p_rank, p_admin_level,
+    left(lower(coalesce(p_command, '?')), 60), left(p_args, 500), left(p_message, 500), left(p_server, 80), p_place);
+  return true;
+end $$;
+revoke execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint) from public;
+grant execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint) to anon, authenticated, service_role;
+
 commit;
