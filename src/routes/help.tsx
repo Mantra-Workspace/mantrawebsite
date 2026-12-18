@@ -74,6 +74,7 @@ function Help() {
             <code>/setup code:YOURCODE</code> in your server. Only members with Manage Server can
             run it.
           </p>
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -144,6 +145,7 @@ function Help() {
               </tr>
             </tbody>
           </table>
+          </div>
 
           <h2 id="binds">Role binds & nicknames</h2>
           <p>
@@ -206,6 +208,7 @@ function Help() {
             Each response has <code>x-ratelimit-limit</code> and <code>x-ratelimit-used</code>{" "}
             headers for the day.
           </p>
+          <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -307,6 +310,7 @@ function Help() {
               </tr>
             </tbody>
           </table>
+          </div>
           <p>
             From a Roblox game, call it with <code>HttpService</code> from a server script and keep
             the key in a server-only place:

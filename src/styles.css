@@ -18,6 +18,7 @@
 @import "./blocky.css";
 @import "./scroll.css";
 @import "./features.css";
+@import "./polish.css";
 
 @custom-variant dark (&:is(.dark *));
 

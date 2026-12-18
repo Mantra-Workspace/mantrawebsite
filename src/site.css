@@ -1024,8 +1024,8 @@ h1.auth__title {
 }
 
 .auth__eye:hover {
-  color: #000;
-  background: rgba(0, 0, 0, 0.05);
+  color: rgb(var(--tc-000000));
+  background: rgb(var(--tc-000000) / 0.05);
 }
 
 .auth__eye:focus-visible {
@@ -1063,7 +1063,7 @@ h1.auth__title {
 }
 
 .auth__text-link:hover {
-  color: #000;
+  color: rgb(var(--tc-000000));
 }
 
 .auth__back-link {
@@ -1081,7 +1081,7 @@ h1.auth__title {
 }
 
 .auth__back-link:hover {
-  color: #000;
+  color: rgb(var(--tc-000000));
 }
 
 /* Desktop: labels and the privacy note line up left with the fields. */

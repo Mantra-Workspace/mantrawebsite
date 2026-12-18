@@ -1456,14 +1456,14 @@ a.stat:hover,
   padding: 16px;
   border: 1px solid var(--m-line);
   border-radius: 18px;
-  background: #fff;
+  background: rgb(var(--tc-ffffff));
   color: var(--m-text);
   transition:
     border-color 180ms ease,
     transform 180ms ease;
 }
 .notfound-link:hover {
-  border-color: rgba(0, 0, 0, 0.22);
+  border-color: rgb(var(--tc-000000) / 0.22);
   transform: translateY(-1px);
 }
 .notfound-icon {
@@ -1473,8 +1473,8 @@ a.stat:hover,
   height: 38px;
   flex: none;
   border-radius: 12px;
-  background: #0a0a0a;
-  color: #fff;
+  background: rgb(var(--tc-0a0a0a));
+  color: rgb(var(--tc-ffffff));
 }
 .notfound-link strong {
   display: block;
@@ -1503,7 +1503,7 @@ a.stat:hover,
   padding: 8px 10px;
   border: 1px solid var(--m-line);
   border-radius: 12px;
-  background: #fff;
+  background: rgb(var(--tc-ffffff));
   color: var(--m-muted);
   font: 500 13px var(--m-font);
   text-align: left;
@@ -1514,7 +1514,7 @@ a.stat:hover,
 }
 .side-search:hover {
   color: var(--m-text);
-  border-color: rgba(0, 0, 0, 0.22);
+  border-color: rgb(var(--tc-000000) / 0.22);
 }
 .side-search span {
   flex: 1;
@@ -1554,7 +1554,7 @@ a.stat:hover,
   color: var(--m-text);
 }
 .ws-search-hit:hover {
-  background: rgba(0, 0, 0, 0.04);
+  background: rgb(var(--tc-000000) / 0.04);
 }
 .ws-search-hit strong {
   display: block;
@@ -1575,7 +1575,7 @@ a.stat:hover,
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: rgba(0, 0, 0, 0.05);
+  background: rgb(var(--tc-000000) / 0.05);
 }
 
 /* Audit log cards are links */
@@ -1587,7 +1587,7 @@ a.stat:hover,
     transform 140ms ease;
 }
 .audit-card:hover {
-  border-color: rgba(0, 0, 0, 0.22);
+  border-color: rgb(var(--tc-000000) / 0.22);
   transform: translateY(-1px);
 }
 .audit-card p {

@@ -207,7 +207,7 @@ function ActivityPage() {
                 {q.data.recent.length ? (
                   <div className="list">
                     {q.data.recent.map((r, i) => (
-                      <div key={i} className="list-row">
+                      <div key={i} className="list-row game-row">
                         <div className="list-grow">
                           <strong>{r.roblox_username}</strong>
                           <small>

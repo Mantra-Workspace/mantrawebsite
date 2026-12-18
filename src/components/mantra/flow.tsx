@@ -263,13 +263,16 @@ function MergeScene({
           height="360"
           colorInterpolationFilters="sRGB"
         >
-          <feGaussianBlur ref={gooBlurRef} in="SourceGraphic" stdDeviation="0" result="blur" />
+          <feGaussianBlur ref={gooBlurRef} in="SourceAlpha" stdDeviation="0" result="blur" />
           <feColorMatrix
             ref={gooMatrixRef}
             in="blur"
             mode="matrix"
             values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+            result="goo"
           />
+          <feFlood floodColor="currentColor" result="ink" />
+          <feComposite in="ink" in2="goo" operator="in" />
         </filter>
       </defs>
 
@@ -297,7 +300,7 @@ function MergeScene({
                   (tailRefs.current[i] ??= [])[0] = el;
                 }}
                 r="0"
-                fill="#0a0a0a"
+                fill="currentColor"
                 opacity="0"
               />
               <circle
@@ -305,7 +308,7 @@ function MergeScene({
                   (tailRefs.current[i] ??= [])[1] = el;
                 }}
                 r="0"
-                fill="#0a0a0a"
+                fill="currentColor"
                 opacity="0"
               />
             </g>
@@ -325,7 +328,8 @@ function MergeScene({
           cy="180"
           r="0"
           fill="none"
-          stroke="rgba(0, 0, 0, 0.12)"
+          stroke="currentColor"
+          strokeOpacity="0.12"
           strokeWidth="1.5"
           opacity="0"
         />
@@ -355,7 +359,7 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
   const dotBase = wait + DOT_BASE_MS;
   const delay = (ms: number): CSSProperties => ({ animationDelay: `${wait + ms}ms` });
 
-  // A click, tap or the Skip button jumps straight to the finished diagram.
+  // A click or tap jumps straight to the finished diagram.
   function skip() {
     if (phase !== "merge" && !merging) return;
     setMerging(false);
@@ -460,11 +464,6 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
         </>
       )}
     </div>
-    {merging && (
-      <button type="button" className="hf-skip" onClick={skip}>
-        Skip intro
-      </button>
-    )}
     </div>
   );
 }

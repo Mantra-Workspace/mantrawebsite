@@ -84,29 +84,31 @@ function WallPage() {
                   </span>
                 )}
                 <span className="grow" />
-                {manager && (
-                  <button
-                    className="icon-btn"
-                    aria-label={p.pinned ? "Unpin" : "Pin"}
-                    onClick={() => save.mutate({ recordId: p.id, values: { pinned: !p.pinned } })}
-                  >
-                    <Pin size={14} />
-                  </button>
-                )}
-                {(manager || p.author_id === user?.id) && (
-                  <button
-                    className="icon-btn"
-                    aria-label="Delete post"
-                    onClick={() =>
-                      void confirmed("Delete this post?", {
-                        confirmLabel: "Delete",
-                        danger: true,
-                      }).then((ok) => ok && remove.mutate(p.id))
-                    }
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
+                <span className="post-actions">
+                  {manager && (
+                    <button
+                      className="icon-btn"
+                      aria-label={p.pinned ? "Unpin" : "Pin"}
+                      onClick={() => save.mutate({ recordId: p.id, values: { pinned: !p.pinned } })}
+                    >
+                      <Pin size={14} />
+                    </button>
+                  )}
+                  {(manager || p.author_id === user?.id) && (
+                    <button
+                      className="icon-btn"
+                      aria-label="Delete post"
+                      onClick={() =>
+                        void confirmed("Delete this post?", {
+                          confirmLabel: "Delete",
+                          danger: true,
+                        }).then((ok) => ok && remove.mutate(p.id))
+                      }
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </span>
               </div>
               <p className="post-body">{p.content}</p>
             </article>
