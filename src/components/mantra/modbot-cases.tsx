@@ -2,19 +2,26 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  Ban,
+  CircleCheck,
   ClipboardCheck,
+  Clock,
+  Gavel,
   Paperclip,
   Search,
   Send,
-  ShieldCheck,
+  TriangleAlert,
   Upload,
   UserSearch,
+  UserX,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
+import { Select } from "@/components/mantra/controls";
 import {
   listMyModCases,
+  listModCases,
   listReviewQueue,
   reviewModCase,
   searchModHistory,
@@ -24,10 +31,12 @@ import {
   type ReviewStatus,
 } from "@/lib/mantra/modbot.functions";
 
-// Mantra Moderation pages in the site Moderation portal (/admin):
-//   My actions      a moderator's own cases; the bot DMs a link here to add evidence
+// Mantra Moderation pages in the site Moderation portal (/admin), laid out like the
+// matching pages in a workspace's Moderation portal:
+//   My actions      your own cases; the bot DMs a link here to add evidence
 //   Review queue    approve, ask for changes or decline (declining undoes it in Discord)
 //   Player history  every case for one member
+//   Cases           everything the bot did, with this week's numbers
 
 const WORD: Record<string, string> = {
   warn: "Warned",
@@ -60,41 +69,84 @@ function useScrollTo(focus: string | undefined, ready: unknown) {
   }, [focus, ready]);
 }
 
+const needsMe = (c: ModBotCase) =>
+  c.review_status === "changes_requested" ||
+  (c.review_status === "pending" && !(c.evidence ?? []).length);
+
+/** My actions: your own cases, with the same stat tiles as a workspace's My actions. */
 export function MyActionsTab({ focus }: { focus?: string | undefined }) {
   const load = useServerFn(listMyModCases);
   const q = useQuery({ queryKey: ["my-mod-cases"], queryFn: () => load() });
+  const [filter, setFilter] = useState<"all" | "needs" | "pending" | "approved" | "declined">(
+    "all",
+  );
   useScrollTo(focus, q.data);
-  if (q.error) return <ErrorNote error={q.error} />;
-  if (!q.data) return <Spinner />;
-  if (!q.data.linked)
-    return (
-      <Empty
-        icon={<ShieldCheck size={22} />}
-        title="No Discord account on this login"
-        text="Sign in with the Discord account you moderate with to see your actions."
-      />
-    );
-  if (!q.data.cases.length)
-    return (
-      <Empty
-        icon={<Upload size={22} />}
-        title="No actions yet"
-        text="When you punish someone with Mantra Moderation, it shows up here."
-      />
-    );
+  const cases = q.data?.cases ?? [];
+  const tiles = [
+    ["needs", "Needs evidence", cases.filter(needsMe).length],
+    [
+      "pending",
+      "Waiting for review",
+      cases.filter((c) => c.review_status === "pending" && !needsMe(c)).length,
+    ],
+    ["approved", "Approved", cases.filter((c) => c.review_status === "approved").length],
+    ["declined", "Declined", cases.filter((c) => c.review_status === "declined").length],
+  ] as const;
+  const shown = cases.filter((c) =>
+    filter === "all"
+      ? true
+      : filter === "needs"
+        ? needsMe(c)
+        : filter === "pending"
+          ? c.review_status === "pending" && !needsMe(c)
+          : c.review_status === filter,
+  );
   return (
-    <div className="modcase-list">
-      <p className="muted">
-        Punishments you gave with Mantra Moderation. Upload a screenshot or clip so they can be
-        approved.
-      </p>
-      {q.data.cases.map((c) => (
-        <CaseCard key={c.id} c={c} focused={c.id === focus} />
-      ))}
-    </div>
+    <>
+      <div className="stat-grid">
+        {tiles.map(([id, label, n]) => (
+          <button
+            key={id}
+            type="button"
+            className={`stat ${filter === id ? "is-active" : ""}`}
+            onClick={() => setFilter(filter === id ? "all" : id)}
+          >
+            <span className="stat-label">{label}</span>
+            <strong>{q.data ? n : "–"}</strong>
+          </button>
+        ))}
+      </div>
+      {q.error ? (
+        <ErrorNote error={q.error} />
+      ) : !q.data ? (
+        <Spinner />
+      ) : !q.data.linked ? (
+        <div className="note note-info">
+          <strong>Sign in with Discord</strong>
+          <span>Your actions are matched to the Discord account you moderate with.</span>
+        </div>
+      ) : !shown.length ? (
+        <Empty
+          icon={<Upload size={22} />}
+          title={filter === "all" ? "No punishments yet" : "Nothing here"}
+          text={
+            filter === "all"
+              ? "When you warn, time out, kick or ban someone with Mantra Moderation, it shows up here for you to add evidence."
+              : "Pick another tile to see the rest."
+          }
+        />
+      ) : (
+        <div className="modcase-list">
+          {shown.map((c) => (
+            <CaseCard key={c.id} c={c} focused={c.id === focus} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
+/** Review queue: ready, changes requested and decided, like a workspace's review queue. */
 export function ReviewQueueTab({ focus }: { focus?: string | undefined }) {
   const load = useServerFn(listReviewQueue);
   const q = useQuery({
@@ -102,37 +154,79 @@ export function ReviewQueueTab({ focus }: { focus?: string | undefined }) {
     queryFn: () => load(),
     refetchInterval: 30000,
   });
-  const cases = useMemo(() => q.data?.cases ?? [], [q.data]);
+  const all = useMemo(() => q.data?.cases ?? [], [q.data]);
+  const [tab, setTab] = useState<"ready" | "changes" | "decided">("ready");
+  useEffect(() => {
+    const c = focus ? all.find((x) => x.id === focus) : null;
+    if (c?.review_status === "changes_requested") setTab("changes");
+    else if (c?.review_status === "approved" || c?.review_status === "declined") setTab("decided");
+  }, [focus, all]);
   useScrollTo(focus, q.data);
-  if (q.error) return <ErrorNote error={q.error} />;
-  if (!q.data) return <Spinner />;
-  if (!cases.length)
-    return (
-      <Empty
-        icon={<ClipboardCheck size={22} />}
-        title="Nothing to review"
-        text="New cases show up here, and the reviewer roles get pinged in Discord."
-      />
-    );
+  const ready = all.filter((c) => c.review_status === "pending");
+  const changes = all.filter((c) => c.review_status === "changes_requested");
+  const decided = all.filter(
+    (c) => c.review_status === "approved" || c.review_status === "declined",
+  );
+  const shown = tab === "ready" ? ready : tab === "changes" ? changes : decided;
   return (
-    <div className="modcase-list">
-      <p className="muted">
-        Check the evidence on punishments. Approve keeps them, decline undoes them in Discord.
-      </p>
-      {cases.map((c) => (
-        <ReviewCard key={c.id} c={c} focused={c.id === focus} />
-      ))}
-    </div>
+    <>
+      <div className="segmented" role="tablist">
+        {(
+          [
+            ["ready", "Ready for review", ready.filter((c) => !c.mine).length, ClipboardCheck],
+            ["changes", "Changes requested", changes.length, Upload],
+            ["decided", "Decided", 0, CircleCheck],
+          ] as const
+        ).map(([t, label, count, Icon]) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            className={tab === t ? "is-active" : ""}
+            onClick={() => setTab(t)}
+          >
+            <Icon size={14} /> {label}
+            {count ? <span className="tab-count">{count}</span> : null}
+          </button>
+        ))}
+      </div>
+      {q.error ? (
+        <ErrorNote error={q.error} />
+      ) : !q.data ? (
+        <Spinner />
+      ) : !shown.length ? (
+        <Empty
+          icon={<Clock size={22} />}
+          title={
+            tab === "ready"
+              ? "Queue clear"
+              : tab === "changes"
+                ? "Nothing on hold"
+                : "Nothing decided yet"
+          }
+          text={
+            tab === "ready"
+              ? "Nothing is waiting for a decision right now."
+              : tab === "changes"
+                ? "Cases sent back to a moderator wait here until they update them."
+                : "Approved and declined cases show up here."
+          }
+        />
+      ) : (
+        <div className="modcase-list">
+          {shown.map((c) => (
+            <ReviewCard key={c.id} c={c} focused={c.id === focus} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
+/** Player history: one search bar, every case for that member. */
 export function PlayerHistoryTab() {
-  return <History />;
-}
-
-function History() {
   const find = useServerFn(searchModHistory);
-  const [text, setText] = useState("");
+  const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const q = useQuery({
     queryKey: ["mod-history", query],
@@ -140,26 +234,35 @@ function History() {
     enabled: query.length >= 2,
   });
   return (
-    <div className="modcase-list">
+    <>
       <form
-        className="modcase-search"
+        className="player-search"
         onSubmit={(e) => {
           e.preventDefault();
-          setQuery(text.trim());
+          setQuery(input.trim());
         }}
       >
-        <Search size={15} />
-        <input
-          value={text}
-          placeholder="Discord username or user ID"
-          aria-label="Look a member up"
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button className="btn btn-light btn-sm" disabled={text.trim().length < 2}>
-          Look up
+        <label className="ra-search">
+          <Search size={15} />
+          <input
+            value={input}
+            autoFocus
+            placeholder="Discord username or Discord ID"
+            aria-label="Look a member up"
+            onChange={(e) => setInput(e.target.value)}
+          />
+        </label>
+        <button className="btn btn-light" disabled={input.trim().length < 2}>
+          Search
         </button>
       </form>
-      {!query ? null : q.isPending ? (
+      {!query ? (
+        <Empty
+          icon={<UserSearch size={22} />}
+          title="Look someone up"
+          text="Type a Discord username, or paste a Discord ID."
+        />
+      ) : q.isPending ? (
         <Spinner />
       ) : q.error ? (
         <ErrorNote error={q.error} />
@@ -167,12 +270,118 @@ function History() {
         <Empty
           icon={<UserSearch size={22} />}
           title="Nothing found"
-          text="No cases for that member in the servers you review."
+          text="No cases for that member in the servers you look after."
         />
       ) : (
-        q.data.map((c) => <ReviewCard key={c.id} c={c} focused={false} />)
+        <div className="modcase-list">
+          {q.data.map((c) => (
+            <ReviewCard key={c.id} c={c} focused={false} />
+          ))}
+        </div>
       )}
-    </div>
+    </>
+  );
+}
+
+const KIND_LABEL = {
+  warn: "Warnings",
+  timeout: "Timeouts",
+  kick: "Kicks",
+  ban: "Bans",
+  unban: "Unbans",
+  delete: "Removed messages",
+} as const;
+type Kind = keyof typeof KIND_LABEL;
+
+/** Cases: everything Mantra Moderation did, with this week's numbers, search and a type filter. */
+export function CasesTab() {
+  const load = useServerFn(listModCases);
+  const q = useQuery({ queryKey: ["mod-cases"], queryFn: () => load(), refetchInterval: 30000 });
+  const [text, setText] = useState("");
+  const [type, setType] = useState<"all" | Kind>("all");
+  const all = q.data ?? [];
+  const week = Date.now() - 7 * 86400000;
+  const count = (k: Kind) =>
+    all.filter((c) => c.action === k && new Date(c.created_at).getTime() > week).length;
+  const needle = text.trim().toLowerCase();
+  const shown = all.filter(
+    (c) =>
+      (type === "all" || c.action === type) &&
+      (!needle ||
+        (c.user_name ?? "").toLowerCase().includes(needle) ||
+        c.user_id.includes(needle) ||
+        (c.reason ?? "").toLowerCase().includes(needle)),
+  );
+  return (
+    <>
+      <div className="stat-grid">
+        {(
+          [
+            ["Warnings this week", count("warn"), TriangleAlert],
+            ["Timeouts this week", count("timeout"), Clock],
+            ["Kicks this week", count("kick"), UserX],
+            ["Bans this week", count("ban"), Ban],
+          ] as const
+        ).map(([label, n, Icon]) => (
+          <div key={label} className="stat">
+            <span className="stat-label">
+              <span className="ic ic-sm">
+                <Icon size={15} />
+              </span>
+              {label}
+            </span>
+            <strong>{q.data ? n : "–"}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="toolbar">
+        <label className="search">
+          <Search size={15} />
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Search by name, Discord ID or reason…"
+            aria-label="Search cases"
+          />
+        </label>
+        <div className="toolbar-select">
+          <Select
+            size="sm"
+            label="Filter by type"
+            value={type}
+            onChange={setType}
+            options={[
+              { value: "all" as const, label: "All types" },
+              ...(Object.keys(KIND_LABEL) as Kind[]).map((k) => ({
+                value: k,
+                label: KIND_LABEL[k],
+              })),
+            ]}
+          />
+        </div>
+      </div>
+      {q.error ? (
+        <ErrorNote error={q.error} />
+      ) : !q.data ? (
+        <Spinner />
+      ) : !shown.length ? (
+        <Empty
+          icon={<Gavel size={22} />}
+          title={all.length ? "No cases match" : "No cases yet"}
+          text={
+            all.length
+              ? "Try another search or type."
+              : "Warnings, timeouts, kicks and bans from Mantra Moderation show up here."
+          }
+        />
+      ) : (
+        <div className="modcase-list">
+          {shown.map((c) => (
+            <ReviewCard key={c.id} c={c} focused={false} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 

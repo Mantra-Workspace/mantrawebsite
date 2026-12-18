@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import {
+  ArrowLeft,
   Ban,
+  Gavel,
   ClipboardCheck,
   Check,
   Circle,
@@ -47,6 +49,7 @@ import { useDisplayName } from "@/components/mantra/user-menu";
 import {
   Avatar,
   Empty,
+  PageHeader,
   ErrorNote,
   Field,
   Modal,
@@ -57,7 +60,12 @@ import {
 import { Select } from "@/components/mantra/controls";
 import { FlagQueue } from "@/components/mantra/flags";
 import { ModBotTab, UpdatesTab } from "@/components/mantra/modbot-admin";
-import { MyActionsTab, PlayerHistoryTab, ReviewQueueTab } from "@/components/mantra/modbot-cases";
+import {
+  CasesTab,
+  MyActionsTab,
+  PlayerHistoryTab,
+  ReviewQueueTab,
+} from "@/components/mantra/modbot-cases";
 import { TicketList, TicketThread } from "@/components/mantra/support";
 import {
   adminDeleteWorkspace,
@@ -110,120 +118,217 @@ export const Route = createFileRoute("/admin")({
 
 type Tab =
   | "overview"
-  | "site"
-  | "team"
-  | "legal"
-  | "mantra"
-  | "pictures"
-  | "messages"
   | "support"
-  | "moderation"
-  | "modbot"
   | "modactions"
   | "modreview"
   | "modhistory"
+  | "modcases"
+  | "moderation"
   | "updates"
+  | "pictures"
   | "accounts"
   | "workspaces"
+  | "site"
+  | "modbot"
+  | "mantra"
+  | "messages"
+  | "announcements"
+  | "team"
+  | "legal"
   | "plans"
   | "requests"
   | "inquiries"
-  | "announcements"
   | "configure";
 
-const tabLabel: Record<Tab, string> = {
-  overview: "Overview",
-  site: "Site controls",
-  team: "Team page",
-  legal: "Legal pages",
-  mantra: "Server & group",
-  pictures: "Pictures",
-  messages: "Messages",
-  support: "Support",
-  moderation: "Moderation",
-  modbot: "Mantra Moderation",
-  modactions: "My actions",
-  modreview: "Review queue",
-  modhistory: "Player history",
-  updates: "Mantra updates",
-  accounts: "Accounts",
-  workspaces: "Workspaces",
-  plans: "Plans",
-  requests: "Requests",
-  inquiries: "Plan inquiries",
-  announcements: "Announcements",
-  configure: "Configure",
+/** Every page: its name, a short hint for the menu, and one sentence under the title. */
+const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof LayoutGrid }> = {
+  overview: { label: "Overview", hint: "What's happening", text: "", icon: Gauge },
+  support: {
+    label: "Support",
+    hint: "Tickets from people",
+    text: "Questions and problems people sent to Mantra Support. Answer them here.",
+    icon: LifeBuoy,
+  },
+  modactions: {
+    label: "My actions",
+    hint: "Add evidence",
+    text: "Punishments you gave with Mantra Moderation. Add a screenshot or clip to each one so a reviewer can approve it. Declined ones are undone in Discord.",
+    icon: Upload,
+  },
+  modreview: {
+    label: "Review queue",
+    hint: "Approve or decline",
+    text: "Punishments from Mantra Moderation. Check the evidence, then approve to keep it or decline to undo it in Discord.",
+    icon: ClipboardCheck,
+  },
+  modhistory: {
+    label: "Player history",
+    hint: "Look anyone up",
+    text: "Search a Discord username or ID to see every action taken on them in the servers Mantra Moderation looks after.",
+    icon: UserSearch,
+  },
+  modcases: {
+    label: "Cases",
+    hint: "Warns, kicks and bans",
+    text: "Every warning, timeout, kick and ban from Mantra Moderation. Each one has a number, so you can pull up anyone's history in seconds.",
+    icon: Gavel,
+  },
+  moderation: {
+    label: "Flags",
+    hint: "Reported workspaces",
+    text: "Workspaces and posts people reported, or Mantra flagged by itself. Look at each one and decide.",
+    icon: Flag,
+  },
+  updates: {
+    label: "Mantra updates",
+    hint: "Post what's new",
+    text: "Write what changed on Mantra and post it to the updates channel in Discord.",
+    icon: Rocket,
+  },
+  pictures: {
+    label: "Pictures",
+    hint: "Approve uploads",
+    text: "Workspace pictures waiting for a look before anyone else sees them.",
+    icon: ImageIcon,
+  },
+  accounts: {
+    label: "Accounts",
+    hint: "People and site roles",
+    text: "Everyone with a Mantra account. Give people a site role here.",
+    icon: UserRound,
+  },
+  workspaces: {
+    label: "Workspaces",
+    hint: "Every workspace",
+    text: "Every workspace on Mantra: who owns it, its plan and whether the bot is connected.",
+    icon: LayoutGrid,
+  },
+  site: {
+    label: "Site controls",
+    hint: "Maintenance and sign-ups",
+    text: "Turn maintenance mode on, and switch sign-ups and new workspaces on or off.",
+    icon: SlidersHorizontal,
+  },
+  modbot: {
+    label: "Mantra Moderation",
+    hint: "Bot, servers, automations",
+    text: "The Mantra Moderation bot: the servers it's in, where it posts, who reviews, and the automations it runs by itself.",
+    icon: ShieldCheck,
+  },
+  mantra: {
+    label: "Server & group",
+    hint: "The official workspace",
+    text: "The workspace for the Mantra Discord server, and the Mantra Roblox group once it's ready.",
+    icon: Server,
+  },
+  messages: {
+    label: "Messages",
+    hint: "Send to inboxes",
+    text: "Send a message to people's Mantra inbox, and to their phone or computer if they turned notifications on.",
+    icon: Send,
+  },
+  announcements: {
+    label: "Announcements",
+    hint: "Dashboard banners",
+    text: "Banners at the top of everyone's dashboard, for maintenance, new features or anything else.",
+    icon: Megaphone,
+  },
+  team: {
+    label: "Team page",
+    hint: "Who's behind Mantra",
+    text: "The people shown on the Mantra page under the team section. Founders come first.",
+    icon: UsersRound,
+  },
+  legal: {
+    label: "Legal pages",
+    hint: "Terms and privacy",
+    text: "The terms of service and privacy policy everyone agrees to.",
+    icon: Scale,
+  },
+  plans: {
+    label: "Plans",
+    hint: "Prices and limits",
+    text: "Each plan's name, price, limits and features. The pricing page and every workspace read these.",
+    icon: Tag,
+  },
+  requests: {
+    label: "Requests",
+    hint: "Feature requests",
+    text: "Features Ultra workspaces asked for. Approve, build and ship them from here.",
+    icon: Lightbulb,
+  },
+  inquiries: {
+    label: "Plan inquiries",
+    hint: "Ask about Pro or Ultra",
+    text: "People who pressed Ask about Pro or Ask about Ultra on the pricing page.",
+    icon: InboxIcon,
+  },
+  configure: {
+    label: "Configure",
+    hint: "Discord app and setup",
+    text: "The things Mantra needs to run, and what's still left to set up.",
+    icon: Settings2,
+  },
 };
-// Which site role can open each tab. Every action is checked again by the database.
+const tabLabel = Object.fromEntries(Object.entries(TAB).map(([k, v]) => [k, v.label])) as Record<
+  Tab,
+  string
+>;
+// Which site role can open each page. Every action is checked again by the database.
 const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   overview: "staff",
-  site: "admin",
-  team: "admin",
-  legal: "admin",
-  mantra: "moderator",
-  pictures: "moderator",
-  messages: "admin",
   support: "staff",
-  moderation: "moderator",
-  modbot: "moderator",
   modactions: "staff",
   modreview: "moderator",
   modhistory: "moderator",
+  modcases: "moderator",
+  moderation: "moderator",
   updates: "moderator",
+  pictures: "moderator",
   accounts: "moderator",
   workspaces: "moderator",
+  site: "admin",
+  modbot: "admin",
+  mantra: "admin",
+  messages: "admin",
+  announcements: "admin",
+  team: "admin",
+  legal: "admin",
   plans: "admin",
   requests: "admin",
   inquiries: "admin",
-  announcements: "admin",
   configure: "admin",
 };
 const level = { staff: 1, moderator: 2, admin: 3 } as const;
-const tabIcon: Record<Tab, typeof LayoutGrid> = {
-  overview: Gauge,
-  site: SlidersHorizontal,
-  team: UsersRound,
-  legal: Scale,
-  mantra: Server,
-  pictures: ImageIcon,
-  messages: Send,
-  support: LifeBuoy,
-  moderation: Flag,
-  modbot: ShieldCheck,
-  modactions: Upload,
-  modreview: ClipboardCheck,
-  modhistory: UserSearch,
-  updates: Rocket,
-  accounts: UserRound,
-  workspaces: LayoutGrid,
-  plans: Tag,
-  requests: Lightbulb,
-  inquiries: InboxIcon,
-  announcements: Megaphone,
-  configure: Settings2,
-};
-/** The side nav: one group per portal. Each person sees the groups their site role opens. */
-const groups: { title: string; tabs: Tab[] }[] = [
-  { title: "Staff portal", tabs: ["overview", "support"] },
+
+type PortalId = "staff" | "moderation" | "admin";
+/** Three portals, like a workspace: each one only shows its own pages. */
+const PORTALS: { id: PortalId; label: string; icon: typeof LayoutGrid; tabs: Tab[] }[] = [
+  { id: "staff", label: "Staff", icon: UsersRound, tabs: ["support"] },
   {
-    title: "Moderation portal",
+    id: "moderation",
+    label: "Moderation",
+    icon: ShieldCheck,
     tabs: [
       "modactions",
       "modreview",
       "modhistory",
+      "modcases",
       "moderation",
-      "modbot",
       "updates",
-      "mantra",
       "pictures",
       "accounts",
       "workspaces",
     ],
   },
   {
-    title: "Admin portal",
+    id: "admin",
+    label: "Admin",
+    icon: Settings2,
     tabs: [
       "site",
+      "modbot",
+      "mantra",
       "messages",
       "announcements",
       "team",
@@ -240,6 +345,7 @@ const roleTitle = {
   moderator: "Moderation portal",
   admin: "Admin portal",
 } as const;
+const roleName = { staff: "Site staff", moderator: "Site moderator", admin: "Site admin" } as const;
 
 function PortalPage() {
   const { user, ready } = useMantraAuth();
@@ -256,18 +362,28 @@ function PortalPage() {
   }, [ready, user, navigate]);
 
   const role = meQ.data?.siteRole ?? null;
-  const tabs = role
-    ? (Object.keys(tabLabel) as Tab[]).filter((t) => level[role] >= level[minRole[t]])
-    : [];
-  const current = tabs.includes(tab) ? tab : "overview";
+  const open = (t: Tab) => !!role && level[role] >= level[minRole[t]];
+  const current: Tab = open(tab) ? tab : "overview";
+  const portals = PORTALS.map((p) => ({ ...p, tabs: p.tabs.filter(open) })).filter(
+    (p) => p.tabs.length,
+  );
+  const portal = portals.find((p) => p.tabs.includes(current)) ?? null;
+  const info = TAB[current];
 
-  return (
-    <div className="site">
-      <SiteNav />
-      <main className="dash-main">
-        {!ready || meQ.isPending ? (
+  if (!ready || meQ.isPending)
+    return (
+      <div className="site">
+        <SiteNav />
+        <main className="dash-main">
           <Spinner />
-        ) : !role ? (
+        </main>
+      </div>
+    );
+  if (!role)
+    return (
+      <div className="site">
+        <SiteNav />
+        <main className="dash-main">
           <div className="empty">
             <h3>Page not found</h3>
             <p>This page doesn't exist or you don't have access to it.</p>
@@ -275,42 +391,92 @@ function PortalPage() {
               Back to workspaces
             </Link>
           </div>
-        ) : (
-          <div className="portal">
-            <aside className="portal-side" aria-label="Portal">
-              {groups.map((g) => {
-                const visible = g.tabs.filter((t) => tabs.includes(t));
-                if (!visible.length) return null;
-                return (
-                  <div key={g.title} className="portal-group">
-                    <span className="side-label">{g.title}</span>
-                    {visible.map((t) => {
-                      const Icon = tabIcon[t];
-                      return (
-                        <button
-                          key={t}
-                          className={`side-item ${current === t ? "is-active" : ""}`}
-                          onClick={() => setTab(t)}
-                        >
-                          <Icon size={16} strokeWidth={1.8} />
-                          {tabLabel[t]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </aside>
-            <div className="portal-main" key={current}>
+        </main>
+      </div>
+    );
+
+  return (
+    <>
+      <SiteNav />
+      <div className="app">
+        <aside className="side">
+          <Link to="/" className="side-home" title="Back to the Mantra home page">
+            <ArrowLeft size={14} />
+            <span>Mantra home</span>
+          </Link>
+          <div className="modportal-brand">
+            <span className="modportal-icon">
+              <Server size={17} />
+            </span>
+            <span className="switcher-text">
+              <strong>Mantra</strong>
+              <small>{roleName[role]}</small>
+            </span>
+          </div>
+          <nav className="side-nav">
+            <button
+              type="button"
+              className={`side-item ${current === "overview" ? "is-active" : ""}`}
+              onClick={() => setTab("overview")}
+            >
+              <Gauge size={17} />
+              <span className="side-item-text">
+                <span>Overview</span>
+                <small>What's happening</small>
+              </span>
+            </button>
+            {portals.length > 0 && (
+              <div className="portal-list" role="group" aria-label="Portals">
+                <span className="side-label">Portals</span>
+                {portals.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`portal-pick ${portal?.id === p.id ? "is-active" : ""}`}
+                    aria-pressed={portal?.id === p.id}
+                    onClick={() => setTab(p.tabs[0]!)}
+                  >
+                    <p.icon size={16} />
+                    <span>{p.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {portal && (
+              <div className="side-portal-pages" key={portal.id}>
+                <span className="side-label">{portal.label} portal</span>
+                {portal.tabs.map((t) => {
+                  const T = TAB[t];
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`side-item ${current === t ? "is-active" : ""}`}
+                      onClick={() => setTab(t)}
+                    >
+                      <T.icon size={17} />
+                      <span className="side-item-text">
+                        <span>{T.label}</span>
+                        <small>{T.hint}</small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </nav>
+        </aside>
+        <div className="app-main">
+          <main className="app-content" key={current}>
+            <div className="page">
               {current === "overview" ? (
                 <PortalHero role={role} />
               ) : (
-                <div className="portal-title">
-                  <span className="eyebrow">
-                    {groups.find((g) => g.tabs.includes(current))?.title}
-                  </span>
-                  <h1>{tabLabel[current]}</h1>
-                </div>
+                <PageHeader
+                  eyebrow={portal ? `${portal.label} portal` : "Mantra"}
+                  title={info.label}
+                  text={info.text}
+                />
               )}
               {current === "overview" && <Overview />}
               {current === "support" && <SupportTab />}
@@ -319,6 +485,7 @@ function PortalPage() {
               {current === "modactions" && <MyActionsTab focus={focusCase} />}
               {current === "modreview" && <ReviewQueueTab focus={focusCase} />}
               {current === "modhistory" && <PlayerHistoryTab />}
+              {current === "modcases" && <CasesTab />}
               {current === "updates" && <UpdatesTab />}
               {current === "accounts" && (
                 <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
@@ -336,10 +503,10 @@ function PortalPage() {
               {current === "pictures" && <PicturesTab />}
               {current === "messages" && <MessagesTab />}
             </div>
-          </div>
-        )}
-      </main>
-    </div>
+          </main>
+        </div>
+      </div>
+    </>
   );
 }
 

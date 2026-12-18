@@ -254,7 +254,6 @@ export function ModBotTab() {
           key={draft.guild_id}
           s={draft}
           set={(p) => setDraft({ ...draft, ...p })}
-          cases={q.data.cases}
           multi={multi}
           busy={act.isPending}
           onAction={(v) => act.mutate({ guild_id: draft.guild_id, ...v })}
@@ -286,14 +285,12 @@ export function ModBotTab() {
 function ServerSettings({
   s,
   set,
-  cases,
   multi,
   busy,
   onAction,
 }: {
   s: ModBotServer;
   set: (p: Partial<ModBotServer>) => void;
-  cases: ModBotCase[];
   multi: boolean;
   busy: boolean;
   onAction: (v: { enabled?: boolean; leave?: boolean }) => void;
@@ -513,43 +510,7 @@ function ServerSettings({
         </div>
       </Section>
 
-      <Section
-        title="Recent cases"
-        text="The last 50 cases. The numbers match the cards in the log channel."
-      >
-        {cases.length === 0 ? (
-          <Empty
-            icon={<Bot size={22} />}
-            title="No cases yet"
-            text="Nothing has happened here yet."
-          />
-        ) : (
-          <div className="list">
-            {cases.map((c) => (
-              <div key={c.id} className="list-row">
-                <span className={`chip modbot-case-${c.action}`}>{c.action}</span>
-                {c.review_status && (
-                  <span className={`chip modbot-review-${c.review_status}`}>
-                    {REVIEW_LABEL[c.review_status]}
-                  </span>
-                )}
-                <div className="list-grow">
-                  <strong>
-                    Case {c.number}: {c.user_name ?? c.user_id}
-                  </strong>
-                  <small>
-                    {c.reason ?? "No reason"},{" "}
-                    {c.source === "automation"
-                      ? `caught by ${c.automation ?? "an automation"}`
-                      : `by ${c.moderator_name ?? "a moderator"}`}{" "}
-                    {timeAgo(c.created_at)}
-                  </small>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Section>
+      <p className="field-hint">Cases, reviews and player history are in the Moderation portal.</p>
     </>
   );
 }
