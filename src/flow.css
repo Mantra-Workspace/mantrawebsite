@@ -21,28 +21,6 @@
   cursor: pointer;
 }
 
-.hf-skip {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 5;
-  padding: 6px 12px;
-  border: 1px solid var(--m-line-2);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--m-muted);
-  font: 500 12px var(--m-font);
-  cursor: pointer;
-  transition:
-    color 140ms ease,
-    border-color 140ms ease;
-}
-
-.hf-skip:hover {
-  color: var(--m-text);
-  border-color: rgba(0, 0, 0, 0.28);
-}
-
 .hf-phase-pending {
   visibility: hidden;
 }

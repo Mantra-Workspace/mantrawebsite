@@ -109,7 +109,7 @@ function NoticesPage() {
       ) : (
         <div className="card list">
           {list.map((n) => (
-            <div key={n.id} className="list-row">
+            <div key={n.id} className="list-row notice-row">
               <div className="list-grow">
                 <strong>{n.member_name}</strong>{" "}
                 <span className="muted">

@@ -279,7 +279,7 @@ function Overview() {
           {upcoming.length ? (
             <div className="list">
               {upcoming.map((s) => (
-                <div key={s.id} className="list-row">
+                <div key={s.id} className="list-row upcoming-row">
                   <DateTile iso={s.starts_at} />
                   <div className="list-grow">
                     <strong>{s.title}</strong>
@@ -377,7 +377,7 @@ function Overview() {
         {actions.data?.length ? (
           <div className="list">
             {actions.data.slice(0, 5).map((a) => (
-              <div key={a.id} className="list-row">
+              <div key={a.id} className="list-row action-row">
                 <span className={`action-dot action-${a.kind}`}>
                   <Gavel size={13} />
                 </span>

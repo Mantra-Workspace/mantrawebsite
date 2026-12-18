@@ -219,14 +219,14 @@ function AnnouncementCard({
         )}
         {a.posted_to_discord && <span className="chip">In Discord</span>}
         {manager && (
-          <>
+          <span className="post-actions">
             <button className="icon-btn" aria-label={a.pinned ? "Unpin" : "Pin"} onClick={onPin}>
               {a.pinned ? <PinOff size={15} /> : <Pin size={15} />}
             </button>
             <button className="icon-btn bad" aria-label="Delete" onClick={onDelete}>
               <Trash2 size={15} />
             </button>
-          </>
+          </span>
         )}
       </div>
       <h3 className="announcement-title">{a.title}</h3>

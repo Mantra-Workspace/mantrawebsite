@@ -1709,3 +1709,26 @@ label.swatch-custom input {
     grid-template-columns: 1fr;
   }
 }
+
+/* On phones the session type name gets a full row, then colours and actions below. */
+@media (max-width: 640px) {
+  .stype-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 10px;
+    align-items: center;
+  }
+  .stype-top input.stype-name {
+    width: 100%;
+    min-width: 0;
+    flex: none;
+  }
+  .stype-colors {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+  .stype-top .row-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}

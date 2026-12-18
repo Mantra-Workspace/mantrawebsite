@@ -150,6 +150,40 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const theme = useTheme();
 
+  // On phones the segmented tabs scroll sideways. Keep the active tab in view.
+  useEffect(() => {
+    const shown = new WeakMap<Element, Element>();
+    let frame = 0;
+    const center = () => {
+      frame = 0;
+      for (const box of document.querySelectorAll(".segmented")) {
+        if (!box.scrollWidth || box.scrollWidth <= box.clientWidth + 1) continue;
+        const active = box.querySelector(".is-active, [aria-selected='true'], [aria-checked='true']");
+        if (!active || shown.get(box) === active) continue;
+        shown.set(box, active);
+        const left = (active as HTMLElement).offsetLeft;
+        box.scrollLeft = Math.max(0, left - (box.clientWidth - active.clientWidth) / 2);
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(center);
+    };
+    schedule();
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["class", "aria-selected", "aria-checked"],
+    });
+    window.addEventListener("resize", schedule);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

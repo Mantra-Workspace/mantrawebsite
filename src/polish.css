@@ -1,0 +1,483 @@
+/* Phone layout and dark mode polish. Imported last so these rules win. */
+
+/* ============================================================ PHONE POLISH + DARK MODE */
+/* Dark mode: the PNG wordmark is black, so flip it on dark surfaces. */
+html[data-theme="dark"] .mk-brand img {
+  filter: invert(1);
+}
+
+/* Segmented tabs stay on one line and scroll sideways on narrow screens. */
+.segmented {
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.segmented::-webkit-scrollbar {
+  display: none;
+}
+.segmented.wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.segmented button {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .dash-tabs button {
+    padding: 0 8px;
+    font-size: 12.5px;
+  }
+}
+
+/* Phone page headers: action buttons wrap and share the row. */
+@media (max-width: 560px) {
+  .page-actions {
+    width: 100%;
+  }
+  .page-actions .row-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .page-actions .row-actions > .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .row-actions {
+    flex-wrap: wrap;
+  }
+  /* Session cards: the status picker gets its own full-width row. */
+  .session-actions .sel {
+    flex: 1 1 100%;
+    order: 5;
+  }
+}
+
+/* Session types editor: name gets a full row, colours and actions sit below. */
+@media (max-width: 640px) {
+  .stype-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 10px;
+  }
+  .stype-top input.stype-name {
+    width: 100%;
+    min-width: 0;
+  }
+  .stype-colors {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+  .stype-top .row-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+/* Bot setup guide: number and Open on top, the text gets the full width below. */
+@media (max-width: 560px) {
+  .guide-steps button {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 12px;
+    padding: 12px 14px;
+  }
+  .guide-steps .list-grow {
+    order: 3;
+    flex: 1 1 100%;
+  }
+  .guide-go {
+    order: 2;
+    margin-left: auto;
+    flex: none;
+  }
+  .guide-num {
+    order: 1;
+  }
+}
+
+/* Bot connection steps: give the text room beside the step number. */
+.connect-steps li {
+  gap: 10px 12px;
+  padding: 12px;
+}
+.connect-steps li > div {
+  flex: 1 1 120px;
+}
+@media (max-width: 560px) {
+  .connect-steps .btn,
+  .connect-steps .code-copy {
+    flex: 1 1 100%;
+  }
+  .connect-steps .btn {
+    justify-content: center;
+  }
+  .connect-steps .code-copy {
+    justify-content: space-between;
+  }
+}
+
+/* Moderation case rows: name and reason get full width, meta goes below. */
+@media (max-width: 560px) {
+  .case-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 6px;
+  }
+  .case-row .list-grow {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .case-row .case-meta {
+    flex: 1 1 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding-left: 44px;
+    text-align: left;
+  }
+}
+
+/* Team wall: composer and post headers fit on a phone. */
+@media (max-width: 520px) {
+  .composer {
+    flex-wrap: wrap;
+  }
+  .composer textarea {
+    flex: 1 1 calc(100% - 52px);
+    min-width: 0;
+  }
+  .composer .btn {
+    margin-left: auto;
+  }
+  .post-head {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .post-head > strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .post-head > small.muted,
+  .post-head .chip {
+    flex: none;
+    white-space: nowrap;
+  }
+  .post-head .icon-btn {
+    flex: none;
+  }
+}
+
+/* Home: session rows and staff action rows fit without squeezing text. */
+@media (max-width: 560px) {
+  .upcoming-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .upcoming-row .list-grow {
+    flex: 1 1 calc(100% - 62px);
+  }
+  .upcoming-row .chip {
+    margin-left: auto;
+  }
+  .upcoming-row .list-grow small,
+  .action-row .list-grow small {
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .action-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 4px;
+  }
+  .action-row .list-grow {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .action-row > small.muted {
+    flex: 1 1 100%;
+    padding-left: 44px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 480px) {
+  .music-row {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+  }
+  .music-row .list-grow {
+    flex: 1 1 150px;
+  }
+  .music-row .btn {
+    flex: none;
+    margin-left: auto;
+  }
+}
+
+/* Stats: tighter tiles on small phones so labels stay on one line. */
+@media (max-width: 480px) {
+  .stat {
+    padding: 14px;
+    gap: 8px;
+  }
+  .stat strong {
+    font-size: 24px;
+  }
+  .stat-label {
+    gap: 5px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .stat-label .ic.ic-sm {
+    width: 20px;
+    height: 20px;
+    background: transparent;
+  }
+}
+@media (max-width: 360px) {
+  .stat-grid {
+    gap: 8px;
+  }
+  .stat {
+    padding: 12px;
+  }
+  .stat-label {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 11.5px;
+  }
+  .stat-label .ic,
+  .stat-label svg {
+    display: none;
+  }
+}
+
+/* Docs/help page: content must fit inside the phone screen. */
+@media (max-width: 820px) {
+  .docs-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .prose {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .prose h1 {
+    font-size: 36px;
+  }
+  .prose table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .prose pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .prose code {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Follow-up phone fixes */
+.list-row > small.muted {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .connect-steps li {
+    align-items: flex-start;
+  }
+  .step-dot {
+    line-height: 1.2;
+  }
+}
+@media (max-width: 420px) {
+  .post-head {
+    gap: 5px 6px;
+  }
+  .post-head .avatar {
+    width: 28px;
+    height: 28px;
+    flex: none;
+  }
+  .post-head > strong {
+    font-size: 13.5px;
+  }
+  .post-head small.muted {
+    font-size: 11.5px;
+  }
+  .post-head .icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+}
+@media (max-width: 400px) {
+  .session-actions {
+    gap: 6px;
+  }
+  .session-actions .btn-sm {
+    padding: 0 10px;
+  }
+}
+
+/* Help pages: wide tables scroll sideways inside their own box. */
+.table-scroll {
+  max-width: 100%;
+  margin: 18px 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll table {
+  width: 100%;
+  min-width: 540px;
+  margin: 0;
+}
+@media (max-width: 820px) {
+  .prose table {
+    display: table;
+    overflow-x: visible;
+  }
+}
+
+.post-head .post-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin-left: auto;
+}
+.table-scroll table {
+  min-width: 600px;
+}
+.table-scroll th,
+.table-scroll td {
+  overflow-wrap: normal;
+}
+.table-scroll th:nth-child(2),
+.table-scroll td:nth-child(2),
+.table-scroll th:nth-child(3),
+.table-scroll td:nth-child(3) {
+  white-space: nowrap;
+}
+.table-scroll code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+@media (max-width: 360px) {
+  .dash-tabs {
+    gap: 2px;
+  }
+  .dash-tabs button {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+}
+
+/* Account settings on phones: cards stack instead of squeezing their text. */
+@media (max-width: 560px) {
+  .profile-block {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px;
+  }
+  .profile-block .list-grow {
+    flex: 1 1 calc(100% - 100px);
+  }
+  .profile-block h2 {
+    font-size: 20px;
+    overflow-wrap: break-word;
+  }
+  .profile-block p {
+    overflow-wrap: anywhere;
+  }
+  .verify-hero {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px;
+  }
+  .verify-hero .list-grow {
+    flex: 1 1 calc(100% - 80px);
+  }
+  .verify-hero h2 {
+    font-size: 18px;
+  }
+  .verify-hero .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .push-block {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 18px;
+  }
+  .push-block .list-grow {
+    flex: 1 1 calc(100% - 48px);
+  }
+  .push-block .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
+@media (max-width: 360px) {
+  .dash-tabs button svg {
+    display: none;
+  }
+  .dash-tabs button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+}
+
+/* Leave requests: text gets the full row, chip and actions sit below. */
+@media (max-width: 560px) {
+  .notice-row {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
+  }
+  .notice-row .list-grow {
+    flex: 1 1 100%;
+  }
+  .notice-row > .chip {
+    margin-left: auto;
+  }
+}
+
+/* Recent game sessions: name and points on one line, the time underneath. */
+@media (max-width: 560px) {
+  .game-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 10px;
+  }
+  .game-row .list-grow {
+    display: contents;
+  }
+  .game-row .list-grow > strong {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .game-row .list-grow > small {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .game-row > .muted {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+}
