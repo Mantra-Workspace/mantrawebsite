@@ -18,9 +18,16 @@ import {
 } from "@/lib/mantra/platform.functions";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/mantra/push";
 import { signOut } from "@/lib/mantra/oauth";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/settings")({
-  head: () => ({ meta: [{ title: "Settings · Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Settings · Mantra" },
+      { name: "robots", content: "noindex" },
+      ...socialMeta("Settings · Mantra", "Your Mantra account settings."),
+    ],
+  }),
   component: SettingsPage,
 });
 

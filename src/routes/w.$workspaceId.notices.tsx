@@ -15,8 +15,12 @@ import {
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { Notice } from "@/lib/mantra/types";
+import { confirmed } from "@/components/mantra/blocks";
 
-export const Route = createFileRoute("/w/$workspaceId/notices")({ component: NoticesPage });
+export const Route = createFileRoute("/w/$workspaceId/notices")({
+  head: () => ({ meta: [{ title: "Leave · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: NoticesPage,
+});
 
 const fmt = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString([], { month: "short", day: "numeric" });
@@ -82,7 +86,26 @@ function NoticesPage() {
       ) : notices.isPending ? (
         <Spinner />
       ) : !list.length ? (
-        <Empty icon={<Plane size={22} />} title="No notices" text="Leave requests show up here." />
+        <Empty
+          icon={<Plane size={22} />}
+          title={notices.data?.length ? "No notices in this filter" : "No notices yet"}
+          text={
+            notices.data?.length
+              ? "Try another status, or show all."
+              : "Request time off here, or with /loa in Discord. A manager approves or denies it."
+          }
+          action={
+            notices.data?.length ? (
+              <button className="btn btn-outline btn-sm" onClick={() => setFilter("all")}>
+                Show all
+              </button>
+            ) : (
+              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+                <Plus size={14} /> Request notice
+              </button>
+            )
+          }
+        />
       ) : (
         <div className="card list">
           {list.map((n) => (
@@ -108,7 +131,16 @@ function NoticesPage() {
                   <button
                     className="icon-btn bad"
                     aria-label="Deny"
-                    onClick={() => save.mutate({ recordId: n.id, values: { status: "denied" } })}
+                    onClick={() =>
+                      void confirmed(`Deny ${n.member_name}'s leave request?`, {
+                        body: "They will see the denial in their inbox.",
+                        confirmLabel: "Deny",
+                        danger: true,
+                      }).then(
+                        (ok) =>
+                          ok && save.mutate({ recordId: n.id, values: { status: "denied" } }),
+                      )
+                    }
                   >
                     <X size={16} />
                   </button>
@@ -118,7 +150,12 @@ function NoticesPage() {
                 <button
                   className="icon-btn"
                   aria-label="Delete"
-                  onClick={() => remove.mutate(n.id)}
+                  onClick={() =>
+                    void confirmed("Delete this leave request?", {
+                      confirmLabel: "Delete",
+                      danger: true,
+                    }).then((ok) => ok && remove.mutate(n.id))
+                  }
                 >
                   <Trash2 size={15} />
                 </button>

@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { RefreshCw, Search, UserPlus, UsersRound } from "lucide-react";
+import { RefreshCw, Search, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { confirmed } from "@/components/mantra/blocks";
 import { Select } from "@/components/mantra/controls";
 import { addStaffByUsername } from "@/lib/mantra/workspace.functions";
 import { toast } from "sonner";
@@ -17,12 +18,21 @@ import {
   timeAgo,
 } from "@/components/mantra/ui";
 import { activitySummary, robloxHeadshots, syncRoster } from "@/lib/mantra/api.functions";
-import { can, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
+import {
+  can,
+  useDeleteRecord,
+  useRecords,
+  useSaveRecord,
+  useWorkspace,
+} from "@/lib/mantra/hooks";
 import type { StaffMember } from "@/lib/mantra/types";
 import { formatPoints } from "@/lib/mantra/points";
 import { Checkbox } from "@/components/mantra/blocks";
 
-export const Route = createFileRoute("/w/$workspaceId/staff")({ component: StaffPage });
+export const Route = createFileRoute("/w/$workspaceId/staff")({
+  head: () => ({ meta: [{ title: "Staff · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: StaffPage,
+});
 
 const statuses = ["active", "loa", "suspended", "inactive"] as const;
 
@@ -31,6 +41,7 @@ function StaffPage() {
   const ws = useWorkspace(workspaceId).data;
   const staff = useRecords<StaffMember>("staff_members", workspaceId);
   const save = useSaveRecord("staff_members", workspaceId, "Staff member updated.");
+  const remove = useDeleteRecord("staff_members", workspaceId);
   const client = useQueryClient();
   const sync = useServerFn(syncRoster);
   const loadActivity = useServerFn(activitySummary);
@@ -216,7 +227,22 @@ function StaffPage() {
               })}
             </tbody>
           </table>
-          {!rows.length && <p className="muted pad">No one matches those filters.</p>}
+          {!rows.length && (
+            <p className="muted pad">
+              No one matches those filters.{" "}
+              <button
+                type="button"
+                className="auth__text-link"
+                onClick={() => {
+                  setQ("");
+                  setRank("all");
+                  setShowInactive(true);
+                }}
+              >
+                Clear filters
+              </button>
+            </p>
+          )}
         </div>
       )}
 
@@ -248,6 +274,30 @@ function StaffPage() {
               <textarea name="notes" defaultValue={editing.notes ?? ""} rows={4} maxLength={1000} />
             </Field>
             <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={remove.isPending || save.isPending}
+                onClick={() =>
+                  void confirmed(`Remove ${editing.display_name ?? editing.roblox_username} from staff?`, {
+                    body: "This deletes their Mantra staff entry, notes and quota progress here. Their Roblox rank and Discord roles stay as they are. They come back if you sync or add them again.",
+                    confirmLabel: "Remove from staff",
+                    danger: true,
+                  }).then(
+                    (ok) =>
+                      ok &&
+                      remove.mutate(editing.id, {
+                        onSuccess: () => {
+                          toast.success("Removed from staff.");
+                          setEditing(null);
+                        },
+                      }),
+                  )
+                }
+              >
+                <Trash2 size={14} /> Remove from staff
+              </button>
+              <span className="grow" />
               <a
                 className="btn btn-ghost"
                 href={`https://www.roblox.com/users/${editing.roblox_user_id}/profile`}
@@ -256,7 +306,7 @@ function StaffPage() {
               >
                 Roblox profile
               </a>
-              <button className="btn btn-light" disabled={save.isPending}>
+              <button className="btn btn-light" disabled={save.isPending || remove.isPending}>
                 Save
               </button>
             </div>
@@ -282,12 +332,26 @@ function StaffPage() {
           }}
         >
           <Field label="Roblox username">
-            <input name="username" required minLength={3} maxLength={20} pattern="\w+" autoFocus />
+            <input
+              name="username"
+              required
+              minLength={3}
+              maxLength={20}
+              pattern="\w+"
+              autoFocus
+              aria-invalid={!!add.error}
+              aria-describedby={add.error ? "add-staff-error" : undefined}
+              onChange={() => add.reset()}
+            />
+            {add.error && (
+              <p id="add-staff-error" className="auth__field-error" role="alert">
+                {add.error.message}
+              </p>
+            )}
           </Field>
           <Field label="Rank name" hint="Optional. Leave empty to use their rank in your group.">
             <input name="rank" maxLength={40} placeholder="Trainee" />
           </Field>
-          {add.error && <ErrorNote error={add.error} />}
           <div className="form-actions">
             <button className="btn btn-light" disabled={add.isPending}>
               {add.isPending ? "Looking them up…" : "Add to staff"}

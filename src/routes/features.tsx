@@ -9,6 +9,7 @@ import {
   PageIntro,
 } from "@/components/mantra/marketing";
 import { useReveal } from "@/components/mantra/ui";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/features")({
   head: () => ({
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/features")({
         content:
           "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups.",
       },
+      ...socialMeta("Features · Mantra", "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups."),
     ],
   }),
   component: FeaturesPage,
@@ -35,7 +37,7 @@ function FeaturesPage() {
         text="The website runs your staff team. The bot ties it to your Discord server. Both read from the same workspace, so nothing gets out of sync."
       >
         <Link to="/auth" className="btn btn-light btn-lg">
-          Get started <ArrowRight size={16} />
+          Sign Up <ArrowRight size={16} />
         </Link>
         <Link to="/pricing" className="btn btn-outline btn-lg">
           Pricing

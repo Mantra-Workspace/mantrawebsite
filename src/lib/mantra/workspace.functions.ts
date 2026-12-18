@@ -131,6 +131,30 @@ export const addStaffByUsername = createServerFn({ method: "POST" })
     return { name: user.name, rank: rankName };
   });
 
+// ------------------------------------------------------------------ leave workspace
+export const leaveWorkspace = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { data: ws, error: wsError } = await context.supabase
+      .from("workspaces")
+      .select("owner_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (wsError) fail(wsError);
+    if (!ws) throw new Error("Workspace not found, or you are not a member.");
+    if ((ws as { owner_id: string }).owner_id === context.userId) {
+      throw new Error("You own this workspace. Delete it in Settings instead of leaving.");
+    }
+    const { error } = await context.supabase
+      .from("workspace_members")
+      .delete()
+      .eq("workspace_id", data.id)
+      .eq("user_id", context.userId);
+    if (error) fail(error, "You could not leave the workspace.");
+    return { ok: true };
+  });
+
 // ---------------------------------------------------------------------- invite codes
 export const setInviteCode = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])

@@ -27,7 +27,10 @@ import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@
 import type { ActionKind, StaffAction, StaffMember } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
 
-export const Route = createFileRoute("/w/$workspaceId/actions")({ component: ActionsPage });
+export const Route = createFileRoute("/w/$workspaceId/actions")({
+  head: () => ({ meta: [{ title: "Staff record · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: ActionsPage,
+});
 
 const kindMeta: Record<ActionKind, { label: string; icon: typeof Gavel }> = {
   promotion: { label: "Promotion", icon: ArrowUp },
@@ -91,8 +94,28 @@ function ActionsPage() {
       ) : !list.length ? (
         <Empty
           icon={<Gavel size={22} />}
-          title="Nothing logged"
-          text="Promotions and infractions you log show up here."
+          title={actions.data?.length ? "Nothing in this filter" : "Nothing logged"}
+          text={
+            actions.data?.length
+              ? "Try another type, or show everything."
+              : manager
+                ? "Log your first promotion, warning or note. The person can see it in their inbox when they link Roblox."
+                : "When a manager logs a promotion, warning or note, it shows up here."
+          }
+          action={
+            actions.data?.length ? (
+              <button
+                className="btn btn-outline btn-sm"
+                onClick={() => setFilter("all")}
+              >
+                Show all
+              </button>
+            ) : manager ? (
+              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+                <Plus size={14} /> Log a staff action
+              </button>
+            ) : undefined
+          }
         />
       ) : (
         <div className="timeline">

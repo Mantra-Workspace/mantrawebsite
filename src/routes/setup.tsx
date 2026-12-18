@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BrandLockup, DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { SiteNav } from "@/components/mantra/site-chrome";
+import { NotFoundPage } from "@/components/mantra/not-found";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { ErrorNote, Field, Spinner } from "@/components/mantra/ui";
@@ -13,7 +14,7 @@ import { signInWith, type Provider } from "@/lib/mantra/oauth";
 
 export const Route = createFileRoute("/setup")({
   head: () => ({
-    meta: [{ title: "Mantra Setup" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Setup · Mantra" }, { name: "robots", content: "noindex" }],
   }),
   component: SetupPage,
 });
@@ -47,16 +48,16 @@ function SetupPage() {
 
   if (status.isPending || !ready) return <Spinner />;
   if (!status.data?.open) {
+    if (status.data?.databaseReady !== false) return <NotFoundPage />;
     return (
       <>
         <SiteNav />
         <div className="verify-page">
           <div className="verify-card">
-            <h1>{status.data?.databaseReady === false ? "Not ready yet" : "Page not found"}</h1>
+            <h1>Not ready yet</h1>
             <p>
-              {status.data?.databaseReady === false
-                ? "The database update (docs/database.sql) hasn't been applied yet. Once it is, come back here to create the admin account."
-                : "This page doesn't exist."}
+              The database update (docs/database.sql) hasn't been applied yet. Once it is, come
+              back here to create the admin account.
             </p>
             <Link to="/" className="btn btn-light">
               Go home

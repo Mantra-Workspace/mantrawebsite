@@ -161,6 +161,54 @@ export const adminSaveSiteAnnouncement = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// ------------------------------------------------------------------ plan inquiries
+export interface PlanInquiry {
+  id: string;
+  name: string;
+  email: string;
+  group_name: string | null;
+  plan: "pro" | "ultra";
+  message: string;
+  status: "new" | "replied" | "closed";
+  created_at: string;
+}
+
+export const adminListPlanInquiries = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
+    const { data, error } = await context.supabase
+      .from("plan_inquiries")
+      .select("id, name, email, group_name, plan, message, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) {
+      const code = error.code ?? "";
+      if (code === "42P01" || code === "PGRST205")
+        throw new Error("Mantra database update pending: apply docs/database.sql.");
+      fail(error);
+    }
+    return (data ?? []) as PlanInquiry[];
+  });
+
+export const adminUpdatePlanInquiry = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id: z.string().uuid(),
+      status: z.enum(["new", "replied", "closed"]),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "admin");
+    const { error } = await context.supabase
+      .from("plan_inquiries")
+      .update({ status: data.status })
+      .eq("id", data.id);
+    if (error) fail(error);
+    return { ok: true };
+  });
+
 // ----------------------------------------------------------------------- web moderation
 export interface Flag {
   id: string;

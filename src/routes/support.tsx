@@ -22,16 +22,14 @@ import { Avatar, Empty, ErrorNote, Spinner } from "@/components/mantra/ui";
 import { NewTicketModal, TicketList, TicketThread } from "@/components/mantra/support";
 import { listSupportTickets } from "@/lib/mantra/support.functions";
 import { topicInfo, type SupportTopic } from "@/lib/mantra/support-topics";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/support")({
   head: () => ({
     meta: [
-      { title: "Mantra Support" },
+      { title: "Support · Mantra" },
       { name: "description", content: "Get help with Mantra." },
-      { property: "og:title", content: "Mantra support" },
-      { property: "og:description", content: "Get help with Mantra." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...socialMeta("Support · Mantra", "Get help with Mantra from the Mantra team."),
     ],
   }),
   component: SupportCentral,

@@ -983,3 +983,113 @@ h1.auth__title {
 .step-link:hover {
   border-bottom-color: var(--m-text);
 }
+
+/* ------------------------------------------------------ Auth field fixes */
+.auth__field {
+  text-align: left;
+}
+
+.auth__field label,
+.auth__hint {
+  text-align: left;
+}
+
+.auth__password {
+  position: relative;
+  width: 100%;
+}
+
+.auth__password .auth__input {
+  padding-right: 46px;
+}
+
+.auth__eye {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--m-muted);
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
+}
+
+.auth__eye:hover {
+  color: #000;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.auth__eye:focus-visible {
+  outline: 2px solid var(--m-accent);
+  outline-offset: 2px;
+}
+
+.auth__field-error {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #b42318;
+  text-align: left;
+}
+
+.auth__forgot-row {
+  margin: 8px 0 0;
+  text-align: right;
+}
+
+.auth__text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--m-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.auth__text-link:hover {
+  color: #000;
+}
+
+.auth__back-link {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 20px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--m-muted);
+  cursor: pointer;
+}
+
+.auth__back-link:hover {
+  color: #000;
+}
+
+/* Desktop: labels and the privacy note line up left with the fields. */
+.auth__form-wrap {
+  text-align: center;
+}
+
+.auth__fine {
+  justify-content: flex-start;
+  text-align: left;
+}

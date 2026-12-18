@@ -7,6 +7,7 @@ import {
   Check,
   Circle,
   Flag,
+  Inbox as InboxIcon,
   LayoutGrid,
   LifeBuoy,
   Megaphone,
@@ -71,16 +72,19 @@ import {
   adminSetWorkspaceLimit,
   adminUpdatePlanLimits,
   getPlanLimits,
+  adminListPlanInquiries,
+  adminUpdatePlanInquiry,
   listFeatureRequests,
   reviewFeatureRequest,
   suspendWorkspace,
   type FeatureRequest,
+  type PlanInquiry,
   type PlanLimits,
 } from "@/lib/mantra/site.functions";
 import { confirmed, asked } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Mantra Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Portal · Mantra" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
     typeof search["tab"] === "string" && search["tab"] in tabLabel
       ? { tab: search["tab"] as Tab }
@@ -102,6 +106,7 @@ type Tab =
   | "workspaces"
   | "plans"
   | "requests"
+  | "inquiries"
   | "announcements"
   | "configure";
 
@@ -119,6 +124,7 @@ const tabLabel: Record<Tab, string> = {
   workspaces: "Workspaces",
   plans: "Plans",
   requests: "Requests",
+  inquiries: "Plan inquiries",
   announcements: "Announcements",
   configure: "Configure",
 };
@@ -137,6 +143,7 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   workspaces: "moderator",
   plans: "admin",
   requests: "admin",
+  inquiries: "admin",
   announcements: "admin",
   configure: "admin",
 };
@@ -156,6 +163,7 @@ const tabIcon: Record<Tab, typeof LayoutGrid> = {
   workspaces: LayoutGrid,
   plans: Tag,
   requests: Lightbulb,
+  inquiries: InboxIcon,
   announcements: Megaphone,
   configure: Settings2,
 };
@@ -174,6 +182,7 @@ const groups: { title: string; tabs: Tab[] }[] = [
       "mantra",
       "plans",
       "requests",
+      "inquiries",
       "configure",
     ],
   },
@@ -263,6 +272,7 @@ function PortalPage() {
               {current === "workspaces" && <WorkspacesTab isAdmin={role === "admin"} />}
               {current === "plans" && <PlansTab />}
               {current === "requests" && <RequestsTab />}
+              {current === "inquiries" && <InquiriesTab />}
               {current === "announcements" && <AnnouncementsTab />}
               {current === "configure" && <ConfigureTab />}
               {current === "site" && <SiteTab />}
@@ -986,8 +996,14 @@ function AnnouncementsTab() {
               />
               <button
                 className="icon-btn bad"
-                aria-label="Delete"
-                onClick={() => act.mutate({ id: a.id, remove: true })}
+                aria-label="Delete notice"
+                onClick={() =>
+                  void confirmed("Delete this dashboard notice?", {
+                    body: "It disappears from every dashboard right away.",
+                    confirmLabel: "Delete",
+                    danger: true,
+                  }).then((ok) => ok && act.mutate({ id: a.id, remove: true }))
+                }
               >
                 <Trash2 size={15} />
               </button>
@@ -1035,6 +1051,78 @@ function AnnouncementsTab() {
           </div>
         </form>
       </Modal>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------------ plan inquiries
+function InquiriesTab() {
+  const load = useServerFn(adminListPlanInquiries);
+  const save = useServerFn(adminUpdatePlanInquiry);
+  const client = useQueryClient();
+  const key = ["admin", "plan-inquiries"];
+  const q = useQuery({ queryKey: key, queryFn: () => load() });
+  const act = useMutation({
+    mutationFn: (v: { id: string; status: PlanInquiry["status"] }) => save({ data: v }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: key });
+      toast.success("Updated.");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <div className="page-wide">
+      <p className="muted">
+        People who asked about Pro or Ultra on the pricing page. Reply by email, then set the
+        status here.
+      </p>
+      {q.error ? (
+        <ErrorNote error={q.error} />
+      ) : !q.data ? (
+        <Spinner />
+      ) : !q.data.length ? (
+        <Empty
+          icon={<InboxIcon size={22} />}
+          title="No plan inquiries yet"
+          text="When someone uses the Ask about Pro or Ask about Ultra button on the pricing page, it shows up here."
+        />
+      ) : (
+        <div className="feed">
+          {q.data.map((r) => (
+            <article key={r.id} className="card post">
+              <div className="post-head">
+                <div className="list-grow">
+                  <strong>{r.name}</strong>
+                  <small className="muted">
+                    <a className="link" href={`mailto:${r.email}`}>
+                      {r.email}
+                    </a>{" "}
+                    · {timeAgo(r.created_at)}
+                  </small>
+                </div>
+                <span className={`chip ${r.plan === "ultra" ? "chip-plan" : ""}`}>
+                  {planName[r.plan]}
+                </span>
+                <Select
+                  size="sm"
+                  label={`Status for ${r.name}`}
+                  value={r.status}
+                  options={[
+                    { value: "new", label: "New" },
+                    { value: "replied", label: "Replied" },
+                    { value: "closed", label: "Closed" },
+                  ]}
+                  onChange={(v) =>
+                    act.mutate({ id: r.id, status: v as PlanInquiry["status"] })
+                  }
+                />
+              </div>
+              {r.group_name && <p className="muted">Group: {r.group_name}</p>}
+              <p className="post-body">{r.message}</p>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

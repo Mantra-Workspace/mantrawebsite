@@ -6,8 +6,12 @@ import { useDisplayName } from "@/components/mantra/user-menu";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { WallPost } from "@/lib/mantra/types";
+import { confirmed } from "@/components/mantra/blocks";
 
-export const Route = createFileRoute("/w/$workspaceId/wall")({ component: WallPage });
+export const Route = createFileRoute("/w/$workspaceId/wall")({
+  head: () => ({ meta: [{ title: "Wall · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: WallPage,
+});
 
 function WallPage() {
   const { workspaceId } = Route.useParams();
@@ -92,8 +96,13 @@ function WallPage() {
                 {(manager || p.author_id === user?.id) && (
                   <button
                     className="icon-btn"
-                    aria-label="Delete"
-                    onClick={() => remove.mutate(p.id)}
+                    aria-label="Delete post"
+                    onClick={() =>
+                      void confirmed("Delete this post?", {
+                        confirmLabel: "Delete",
+                        danger: true,
+                      }).then((ok) => ok && remove.mutate(p.id))
+                    }
                   >
                     <Trash2 size={14} />
                   </button>

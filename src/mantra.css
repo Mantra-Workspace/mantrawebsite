@@ -4087,8 +4087,8 @@ body {
   height: 40px;
   flex: none;
   border-radius: 50%;
-  background: var(--m-accent-soft);
-  color: var(--m-accent);
+  background: rgba(0, 0, 0, 0.05);
+  color: #0a0a0a;
 }
 .ic-peach {
   background: var(--m-peach-soft);
@@ -4198,6 +4198,8 @@ body {
 }
 .topic .ic {
   margin-bottom: 18px;
+  background: #0a0a0a;
+  color: #fff;
 }
 .topic strong {
   font-size: 16px;
@@ -4443,11 +4445,14 @@ body {
   font-size: 12.5px;
 }
 .foot-word {
+  max-width: 100%;
   margin: 10px 0 -0.22em;
+  overflow: hidden;
   text-align: center;
-  font-size: clamp(90px, 22vw, 300px);
+  white-space: nowrap;
+  font-size: clamp(56px, 23vw, 300px);
   font-weight: 700;
-  letter-spacing: -0.07em;
+  letter-spacing: -0.06em;
   line-height: 1;
   color: rgba(31, 41, 28, 0.05);
   user-select: none;

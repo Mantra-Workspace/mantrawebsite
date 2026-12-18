@@ -32,7 +32,10 @@ import { useDisplayName } from "@/components/mantra/user-menu";
 import { can, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { ModCase, ModKind } from "@/lib/mantra/types";
 
-export const Route = createFileRoute("/w/$workspaceId/moderation")({ component: ModerationPage });
+export const Route = createFileRoute("/w/$workspaceId/moderation")({
+  head: () => ({ meta: [{ title: "Moderation · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: ModerationPage,
+});
 
 const kinds: Record<ModKind, { label: string; icon: typeof Gavel; tone: string }> = {
   warn: { label: "Warning", icon: TriangleAlert, tone: "warning" },
@@ -175,7 +178,30 @@ function ModerationPage() {
             <Empty
               icon={<Gavel size={22} />}
               title={cases.data.length ? "Nothing matches" : "No cases yet"}
-              text="Cases show up here when your mods use /warn, /timeout, /kick or /ban, or when the alt lock catches someone."
+              text={
+                cases.data.length
+                  ? "Try another type or clear the search."
+                  : manager
+                    ? "Log your first warning, timeout, kick or ban here. Cases from Discord slash commands also show up here."
+                    : "Cases show up here when your mods use /warn, /timeout, /kick or /ban, or when the alt lock catches someone."
+              }
+              action={
+                cases.data.length ? (
+                  <button
+                    className="btn btn-outline btn-sm"
+                    onClick={() => {
+                      setFilter("all");
+                      setQ("");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                ) : manager ? (
+                  <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+                    <Plus size={14} /> Log first case
+                  </button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="card list">

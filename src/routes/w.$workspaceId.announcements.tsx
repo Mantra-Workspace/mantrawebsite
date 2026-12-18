@@ -25,6 +25,7 @@ import {
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/announcements")({
+  head: () => ({ meta: [{ title: "Announcements · Mantra" }, { name: "robots", content: "noindex" }] }),
   component: AnnouncementsPage,
 });
 
@@ -98,8 +99,15 @@ function AnnouncementsPage() {
           title="No announcements yet"
           text={
             manager
-              ? "Post your first update for the team."
+              ? "Post your first update for the team. You can pin it, ask staff to confirm they read it, and send it to Discord."
               : "Updates from your managers show up here."
+          }
+          action={
+            manager ? (
+              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+                <Plus size={14} /> Post first announcement
+              </button>
+            ) : undefined
           }
         />
       ) : (
