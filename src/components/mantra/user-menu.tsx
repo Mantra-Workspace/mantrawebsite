@@ -23,8 +23,13 @@ import { robloxHeadshots } from "@/lib/mantra/api.functions";
 export function useDisplayName() {
   const { user } = useMantraAuth();
   const m = user?.user_metadata ?? {};
+  const direct = [m["full_name"], m["preferred_username"], m["name"], m["user_name"]]
+    .map((v) => (typeof v === "string" ? v.trim() : ""))
+    .find(Boolean);
+  const email = user?.email ?? "";
+  const local = email.includes("@") ? email.slice(0, email.indexOf("@")) : email;
   return {
-    name: String(m["full_name"] ?? m["preferred_username"] ?? m["name"] ?? user?.email ?? "You"),
+    name: direct || local || "You",
     avatar: (m["avatar_url"] as string | undefined) ?? (m["picture"] as string | undefined) ?? null,
   };
 }

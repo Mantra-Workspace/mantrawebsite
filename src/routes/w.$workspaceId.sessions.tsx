@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { CalendarDays, Clock, Megaphone, Plus, Trash2, User } from "lucide-react";
+import { CalendarDays, CalendarPlus, Clock, Megaphone, Plus, Trash2, User } from "lucide-react";
 import { toast } from "sonner";
 import {
   DateTile,
@@ -176,6 +176,54 @@ function SessionsPage() {
   );
 }
 
+function icsStamp(d: Date) {
+  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+function icsText(v: string) {
+  return v
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+/** Downloads a calendar invite (.ics) for this session. Works in Apple, Google and Outlook calendars. */
+function downloadIcs(s: Session) {
+  const start = new Date(s.starts_at);
+  const end = new Date(start.getTime() + s.duration_minutes * 60000);
+  const summary = `${s.kind[0]!.toUpperCase()}${s.kind.slice(1)}: ${s.title}`;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Mantra//Sessions//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${s.id}@mantra`,
+    `DTSTAMP:${icsStamp(new Date())}`,
+    `DTSTART:${icsStamp(start)}`,
+    `DTEND:${icsStamp(end)}`,
+    `SUMMARY:${icsText(summary)}`,
+    ...(s.description ? [`DESCRIPTION:${icsText(s.description)}`] : []),
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${s.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "session"}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast.success("Calendar file downloaded.");
+}
+
 function SessionCard({
   s,
   ws,
@@ -208,39 +256,49 @@ function SessionCard({
         </span>
       </div>
       {s.description && <p className="muted clamp">{s.description}</p>}
-      {manager && (
-        <div className="session-actions">
-          <Select
-            size="sm"
-            label="Session status"
-            value={s.status}
-            options={[...statuses]}
-            onChange={(v) => save.mutate({ recordId: s.id, values: { status: v } })}
-          />
-          <button
-            className="btn btn-outline btn-sm"
-            title={ws?.bot_connected_at ? "Post in Discord" : "Connect the bot first"}
-            disabled={!ws?.bot_connected_at || !ws.session_channel_id}
-            onClick={() =>
-              queue.mutate({ values: { kind: "announce_session", payload: { session_id: s.id } } })
-            }
-          >
-            <Megaphone size={14} /> Post
-          </button>
-          <button
-            className="icon-btn bad"
-            aria-label="Delete session"
-            onClick={() =>
-              void confirmed("Delete this session?", {
-                confirmLabel: "Delete",
-                danger: true,
-              }).then((ok) => ok && remove.mutate(s.id))
-            }
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
-      )}
+      <div className="session-actions">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          title="Download an .ics file for your calendar"
+          onClick={() => downloadIcs(s)}
+        >
+          <CalendarPlus size={14} /> Add to calendar
+        </button>
+        {manager && (
+          <>
+            <Select
+              size="sm"
+              label="Session status"
+              value={s.status}
+              options={[...statuses]}
+              onChange={(v) => save.mutate({ recordId: s.id, values: { status: v } })}
+            />
+            <button
+              className="btn btn-outline btn-sm"
+              title={ws?.bot_connected_at ? "Post in Discord" : "Connect the bot first"}
+              disabled={!ws?.bot_connected_at || !ws.session_channel_id}
+              onClick={() =>
+                queue.mutate({ values: { kind: "announce_session", payload: { session_id: s.id } } })
+              }
+            >
+              <Megaphone size={14} /> Post
+            </button>
+            <button
+              className="icon-btn bad"
+              aria-label="Delete session"
+              onClick={() =>
+                void confirmed("Delete this session?", {
+                  confirmLabel: "Delete",
+                  danger: true,
+                }).then((ok) => ok && remove.mutate(s.id))
+              }
+            >
+              <Trash2 size={15} />
+            </button>
+          </>
+        )}
+      </div>
     </article>
   );
 }

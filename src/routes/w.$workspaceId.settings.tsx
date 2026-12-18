@@ -13,6 +13,7 @@ import {
 } from "@/components/mantra/workspace-plan";
 import { Avatar, ErrorNote, Field, formatMinutes, PageHeader } from "@/components/mantra/ui";
 import { useMantraAuth } from "@/components/mantra/auth-context";
+import { useDisplayName } from "@/components/mantra/user-menu";
 import {
   deleteWorkspace,
   listMembers,
@@ -252,6 +253,9 @@ function CopyField({ value, label }: { value: string; label: string }) {
 
 function Team({ ws, admin }: { ws: WorkspaceSummary; admin: boolean }) {
   const { user } = useMantraAuth();
+  const { name: myName } = useDisplayName();
+  const memberName = (m: { user_id: string; display_name: string | null }) =>
+    m.display_name ?? (m.user_id === user?.id ? myName : "Member");
   const load = useServerFn(listMembers);
   const setRole = useServerFn(setMemberRole);
   const rotate = useServerFn(rotateCode);
@@ -297,7 +301,7 @@ function Team({ ws, admin }: { ws: WorkspaceSummary; admin: boolean }) {
     m: { user_id: string; display_name: string | null; role: string },
     next: "admin" | "manager" | "staff" | null,
   ) {
-    const who = m.display_name ?? "this member";
+    const who = m.display_name ?? (m.user_id === user?.id ? myName : "this member");
     if (next === null) {
       void confirmed(`Remove ${who}?`, {
         body: "They lose access to the workspace. Their posts and records stay.",
@@ -364,10 +368,10 @@ function Team({ ws, admin }: { ws: WorkspaceSummary; admin: boolean }) {
         <div className="list">
           {members.data?.map((m) => (
             <div key={m.user_id} className="list-row">
-              <Avatar name={m.display_name ?? "?"} src={m.avatar_url} />
+              <Avatar name={memberName(m) ?? "?"} src={m.avatar_url} />
               <div className="list-grow">
                 <strong>
-                  {m.display_name ?? "Unnamed member"}
+                  {memberName(m)}
                   {m.user_id === user?.id ? " (you)" : ""}
                 </strong>
                 <small>
@@ -385,7 +389,7 @@ function Team({ ws, admin }: { ws: WorkspaceSummary; admin: boolean }) {
               ) : (
                 <>
                   <select
-                    aria-label={`Role for ${m.display_name ?? "member"}`}
+                    aria-label={`Role for ${memberName(m)}`}
                     value={m.role}
                     disabled={change.isPending}
                     onChange={(e) =>
@@ -399,7 +403,7 @@ function Team({ ws, admin }: { ws: WorkspaceSummary; admin: boolean }) {
                   <button
                     type="button"
                     className="icon-btn"
-                    aria-label={`Remove ${m.display_name ?? "member"}`}
+                    aria-label={`Remove ${memberName(m)}`}
                     disabled={change.isPending}
                     onClick={() => changeRole(m, null)}
                   >
