@@ -25,21 +25,28 @@ import { SaveBar } from "@/components/mantra/blocks";
 import { WorkspacePicture } from "@/components/mantra/workspace-picture";
 import { TrelloSection } from "@/components/mantra/trello-section";
 
-type SettingsTab = "general" | "access" | "sessions" | "connections" | "plan";
+type SettingsTab = "start" | "general" | "access" | "sessions" | "connections" | "plan";
+// Each tab is its own page in the Admin portal menu, so the page header says what it is
+// and what it's for. The sidebar is the only menu: no second row of tabs here.
 const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
   {
+    id: "start",
+    label: "Start here",
+    text: "The few things to set up so your workspace works. Tick them off in any order: each step opens the right page.",
+  },
+  {
     id: "general",
-    label: "General",
+    label: "Workspace basics",
     text: "The basics: your workspace's name and picture, which Roblox group it belongs to, the weekly activity goal and the Music Corner.",
   },
   {
     id: "access",
-    label: "Roles & access",
+    label: "Who can do what",
     text: "Who can join and what they can do. Share an invite, then decide per Roblox rank whether it gets in and which permissions it has.",
   },
   {
     id: "sessions",
-    label: "Sessions",
+    label: "Session types",
     text: "The kinds of sessions you run, like trainings and shifts, and the co-host and helper slots on each.",
   },
   {
@@ -57,7 +64,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
 export const Route = createFileRoute("/w/$workspaceId/settings")({
   head: () => ({ meta: [{ title: "Settings | Mantra" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { tab?: SettingsTab } =>
-    ["access", "sessions", "connections", "plan"].includes(String(search["tab"]))
+    ["start", "access", "sessions", "connections", "plan"].includes(String(search["tab"]))
       ? { tab: search["tab"] as SettingsTab }
       : {},
   component: SettingsPage,
@@ -70,29 +77,12 @@ function SettingsPage() {
   const navigate = Route.useNavigate();
   if (!ws) return null;
   const admin = ws.my_perms.admin;
+  const current = SETTINGS_TABS.find((t) => t.id === tab) ?? SETTINGS_TABS[1]!;
+  const open = (t: SettingsTab) =>
+    void navigate({ search: t === "general" ? {} : { tab: t as Exclude<SettingsTab, "general"> } });
   return (
     <div className="page">
-      <PageHeader
-        eyebrow="Settings"
-        title="Workspace settings"
-        text="Everything about how this workspace works. Pick a tab: each one explains what's in it."
-      />
-      <div className="segmented bot-tabs" role="tablist">
-        {SETTINGS_TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? "is-active" : ""}
-            onClick={() =>
-              void navigate({ search: t.id === "general" ? {} : { tab: t.id }, replace: true })
-            }
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <p className="tab-explainer">{SETTINGS_TABS.find((t) => t.id === tab)?.text}</p>
+      <PageHeader eyebrow="Admin portal" title={current.label} text={current.text} />
       {!admin && (
         <div className="note note-info">
           <strong>View only</strong>
@@ -100,6 +90,7 @@ function SettingsPage() {
         </div>
       )}
       <fieldset disabled={!admin} className="bare">
+        {tab === "start" && <StartHere ws={ws} open={open} />}
         {tab === "general" && (
           <>
             <WorkspacePicture ws={ws} />
@@ -430,6 +421,95 @@ function Danger({ ws }: { ws: WorkspaceSummary }) {
           <Trash2 size={14} /> Delete
         </button>
       </div>
+    </section>
+  );
+}
+
+/** Admin portal front page: what's set up, what isn't, and a button to the page for each. */
+function StartHere({ ws, open }: { ws: WorkspaceSummary; open: (t: SettingsTab) => void }) {
+  const navigate = useNavigate();
+  const toBot = () => void navigate({ to: "/w/$workspaceId/bot", params: { workspaceId: ws.id } });
+  const steps: {
+    done: boolean;
+    title: string;
+    text: string;
+    go: () => void;
+    optional?: boolean;
+  }[] = [
+    {
+      done: !!ws.roblox_group_id,
+      title: "Link your Roblox group",
+      text: "Mantra reads ranks and members from it. Set it in Workspace basics.",
+      go: () => open("general"),
+    },
+    {
+      done: Object.keys(ws.rank_access ?? {}).length > 0,
+      title: "Decide what each rank can do",
+      text: "Pick which Roblox ranks can join, and what each one can see and change.",
+      go: () => open("access"),
+    },
+    {
+      done: (ws.activity_quota_minutes ?? 0) > 0 || (ws.quota_points ?? 0) > 0,
+      title: "Set a weekly activity goal",
+      text: "How much staff should be active each week. Mantra counts it for you.",
+      go: () => open("general"),
+    },
+    {
+      done: (ws.session_types?.length ?? 0) > 0,
+      title: "Add your session types",
+      text: "Trainings, shifts and the like, with their co-host and helper slots.",
+      go: () => open("sessions"),
+    },
+    {
+      done: !!ws.bot_connected_at,
+      title: "Connect the Discord bot",
+      text: "Verification, rank roles and moderation in your Discord server.",
+      go: toBot,
+    },
+    {
+      done: !!ws.game_key_hash,
+      title: "Track time in your game",
+      text: "Add the Mantra script to your Roblox game so activity counts itself.",
+      go: () => open("connections"),
+      optional: true,
+    },
+  ];
+  const required = steps.filter((s) => !s.optional);
+  const done = required.filter((s) => s.done).length;
+  const all = done === required.length;
+  return (
+    <section className="card setup-guide">
+      <div className="card-head">
+        <div>
+          <h2>{all ? "Your workspace is set up" : "Set up your workspace"}</h2>
+          <p>
+            {done} of {required.length} done
+            {all ? ". Change anything from the menu whenever you like." : ""}
+          </p>
+        </div>
+        <div className="progress">
+          <i style={{ width: `${(done / required.length) * 100}%` }} />
+        </div>
+      </div>
+      <ol className="guide-steps">
+        {steps.map((s, i) => (
+          <li key={s.title} className={s.done ? "is-done" : ""}>
+            <button type="button" onClick={s.go}>
+              <span className="guide-num">
+                {s.done ? <Check size={14} strokeWidth={3} /> : i + 1}
+              </span>
+              <span className="list-grow">
+                <strong>
+                  {s.title}
+                  {s.optional && <em> optional</em>}
+                </strong>
+                <small>{s.text}</small>
+              </span>
+              <span className="guide-go">{s.done ? "Change" : "Open"}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
