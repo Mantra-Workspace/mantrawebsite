@@ -696,3 +696,239 @@ html[data-theme="dark"] .mk-brand img {
   padding-top: 6px;
   border-top: 1px solid var(--m-line);
 }
+
+/* =====================================================================
+   Mantra Moderation and Mantra updates (site Moderation portal).
+   ===================================================================== */
+.modbot {
+  display: grid;
+  gap: 18px;
+}
+.modbot-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+}
+.modbot-status .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.modbot-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--m-line-2);
+  flex: none;
+}
+.modbot-dot.is-on {
+  background: #22c55e;
+  box-shadow: 0 0 0 4px rgb(34 197 94 / 0.18);
+}
+.modbot-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.modbot-roles .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.modbot-roles .chip button {
+  display: inline-flex;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.modbot-roles .chip button:hover {
+  opacity: 1;
+}
+.modbot-word {
+  min-width: 200px;
+  flex: 1;
+}
+.modbot-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.modbot-rule {
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  padding: 14px;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.modbot-rule.is-on {
+  border-color: var(--m-line-2);
+  background: rgb(var(--tc-000000) / 0.02);
+}
+.modbot-rule-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.modbot-rule-head .list-grow {
+  display: grid;
+  gap: 2px;
+}
+.modbot-rule-head small {
+  color: var(--m-muted);
+  line-height: 1.4;
+}
+.modbot-rule-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgb(var(--tc-000000) / 0.05);
+  flex: none;
+}
+.modbot-rule.is-on .modbot-rule-icon {
+  background: var(--m-text);
+  color: var(--m-bg);
+}
+.modbot-rule-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--m-line);
+  animation: m-rise 0.35s var(--m-ease);
+}
+.modbot-rule-body .field:has(.modbot-roles) {
+  grid-column: 1 / -1;
+}
+.modbot-case-warn {
+  background: rgb(234 179 8 / 0.15);
+}
+.modbot-case-timeout,
+.modbot-case-delete {
+  background: rgb(249 115 22 / 0.14);
+}
+.modbot-case-kick,
+.modbot-case-ban {
+  background: rgb(239 68 68 / 0.14);
+}
+.modbot-case-unban {
+  background: rgb(34 197 94 / 0.14);
+}
+.modbot-compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .modbot-compose {
+    grid-template-columns: 1fr;
+  }
+}
+.modbot-actions {
+  display: flex;
+  gap: 8px;
+}
+.modbot-kind {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.modbot-status-posted {
+  background: rgb(34 197 94 / 0.14);
+}
+.modbot-status-queued {
+  background: rgb(37 99 235 / 0.14);
+}
+.modbot-status-failed {
+  background: rgb(239 68 68 / 0.14);
+}
+.modbot-preview-wrap {
+  display: grid;
+  gap: 8px;
+  position: sticky;
+  top: 90px;
+}
+
+/* Discord-style preview, matching what the bot sends. */
+.dc-msg {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: #313338;
+  color: #dbdee1;
+  font-family: "gg sans", var(--m-font);
+}
+.dc-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fff;
+  flex: none;
+}
+.dc-main {
+  min-width: 0;
+  flex: 1;
+}
+.dc-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f2f3f5;
+  font-weight: 600;
+  font-size: 15px;
+}
+.dc-app {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #5865f2;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.dc-time {
+  color: #949ba4;
+  font-size: 12px;
+  font-weight: 400;
+}
+.dc-embed {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 12px 16px 14px;
+  border-left: 4px solid #2563eb;
+  border-radius: 4px;
+  background: #2b2d31;
+}
+.dc-kind {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dc-title {
+  color: #f2f3f5;
+  font-size: 16px;
+}
+.dc-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dc-foot {
+  margin-top: 4px;
+  color: #949ba4;
+  font-size: 12px;
+}
