@@ -1371,40 +1371,22 @@ label.swatch-custom input {
 }
 
 /* ------------------------------------------------------------ portals */
-.portal-switch {
+.portal-select {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
   gap: 4px;
-  margin: 10px 0 6px;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--blk-grey);
+  margin: 12px 0 4px;
 }
-.portal-tab {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 10px;
-  font-size: 13px;
+.portal-select .side-label {
+  margin: 0;
+}
+.portal-select .sel-trigger {
   font-weight: 600;
-  color: var(--m-muted);
 }
-.portal-tab.is-active {
-  background: var(--m-panel);
-  color: var(--m-text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+.portal-select .sel-pop {
+  min-width: 260px;
 }
-.portal-dot {
-  position: absolute;
-  top: 7px;
-  right: 8px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--m-red);
+.portal-select .sel-opt-text small {
+  white-space: normal;
 }
 .side-label-link {
   display: block;
