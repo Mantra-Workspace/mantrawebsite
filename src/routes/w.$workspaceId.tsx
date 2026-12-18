@@ -15,6 +15,7 @@ import {
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
+import { Select } from "@/components/mantra/controls";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { getMe } from "@/lib/mantra/admin.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
@@ -90,30 +91,33 @@ function WorkspaceLayout() {
                 <small>What's happening this week</small>
               </span>
             </Link>
-            {portals.length > 1 && (
-              <div className="portal-switch" role="tablist" aria-label="Portals">
-                {portals.map((p) => {
-                  const badge = p.pages.reduce(
-                    (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
-                    0,
-                  );
-                  return (
-                    <Link
-                      key={p.id}
-                      role="tab"
-                      aria-selected={current?.id === p.id}
-                      to="/w/$workspaceId/portal/$portal"
-                      params={{ workspaceId, portal: p.id }}
-                      className={`portal-tab ${current?.id === p.id ? "is-active" : ""}`}
-                      onClick={() => setPortal(p.id)}
-                      title={p.text}
-                    >
-                      <p.icon size={16} />
-                      <span>{p.short}</span>
-                      {badge > 0 && <i className="portal-dot" aria-label={`${badge} waiting`} />}
-                    </Link>
-                  );
-                })}
+            {portals.length > 1 && current && (
+              <div className="portal-select">
+                <span className="side-label">Portal</span>
+                <Select
+                  label="Choose a portal"
+                  value={current.id}
+                  searchable={false}
+                  onChange={(id) => {
+                    setPortal(id);
+                    void navigate({
+                      to: "/w/$workspaceId/portal/$portal",
+                      params: { workspaceId, portal: id },
+                    });
+                  }}
+                  options={portals.map((p) => {
+                    const waiting = p.pages.reduce(
+                      (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
+                      0,
+                    );
+                    return {
+                      value: p.id,
+                      label: waiting ? `${p.label} (${waiting})` : p.label,
+                      hint: waiting ? `${waiting} waiting for you` : p.text,
+                      icon: <p.icon size={16} />,
+                    };
+                  })}
+                />
               </div>
             )}
             {current && (
