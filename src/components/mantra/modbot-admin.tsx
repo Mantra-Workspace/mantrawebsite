@@ -700,7 +700,7 @@ const KINDS = [
   { value: "improved" as const, label: "Improved", hint: "Something got better" },
   { value: "fixed" as const, label: "Fixed", hint: "A bug is gone" },
 ];
-const KIND_COLOR = { new: "#2563eb", improved: "#7c3aed", fixed: "#16a34a" } as const;
+const KIND_COLOR = { new: "#3b82f6", improved: "#8b5cf6", fixed: "#22c55e" } as const;
 const STATUS = {
   draft: "Draft",
   queued: "Posting…",
