@@ -460,9 +460,9 @@ export const listReviewQueue = createServerFn({ method: "GET" })
       .from("modbot_cases")
       .select("*")
       .in("guild_id", [...r.guilds])
-      .in("review_status", ["pending", "changes_requested"])
-      .order("created_at", { ascending: true })
-      .limit(100);
+      .in("review_status", ["pending", "changes_requested", "approved", "declined"])
+      .order("created_at", { ascending: false })
+      .limit(150);
     if (error) fail(error);
     const rows = await signed((data ?? []) as ModBotCase[]);
     return {
@@ -549,4 +549,26 @@ export const searchModHistory = createServerFn({ method: "GET" })
       server: r.names.get(c.guild_id ?? "") ?? "Server",
       mine: !!r.discord && (c as { moderator_id?: string }).moderator_id === r.discord,
     }));
+  });
+
+/** Every recent case in the servers you review, for the Cases page. */
+export const listModCases = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const r = await reviewerOf(context);
+    if (!r.guilds.size) return [] as ReviewCase[];
+    const { data, error } = await serviceClient()
+      .from("modbot_cases")
+      .select("*")
+      .in("guild_id", [...r.guilds])
+      .order("created_at", { ascending: false })
+      .limit(300);
+    if (error) fail(error);
+    return ((data ?? []) as ModBotCase[]).map(
+      (c): ReviewCase => ({
+        ...c,
+        server: r.names.get(c.guild_id ?? "") ?? "Server",
+        mine: !!r.discord && (c as { moderator_id?: string }).moderator_id === r.discord,
+      }),
+    );
   });
