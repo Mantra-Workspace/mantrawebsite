@@ -2334,3 +2334,64 @@ create policy mantra_updates_all on public.mantra_updates for all to authenticat
   using (public.mantra_is_site_moderator()) with check (public.mantra_is_site_moderator());
 
 commit;
+
+-- =====================================================================
+-- v8: Mantra Moderation in more than one server. One row per server the bot is in;
+-- the bot adds a row when it joins. is_main marks the Mantra server.
+-- modbot_settings keeps the bot-wide details (last check-in, client ID, name).
+-- =====================================================================
+begin;
+
+create table if not exists public.modbot_servers (
+  guild_id text primary key,
+  name text,
+  icon_url text,
+  member_count int,
+  is_main boolean not null default false,
+  enabled boolean not null default true,
+  leave_requested boolean not null default false,
+  log_channel_id text,
+  updates_channel_id text,
+  mod_role_ids text[] not null default '{}',
+  automations jsonb not null default '{
+    "spam":         {"enabled": true,  "messages": 6, "seconds": 8, "action": "timeout", "minutes": 10},
+    "invites":      {"enabled": true,  "action": "delete"},
+    "mentions":     {"enabled": true,  "max": 5, "action": "timeout", "minutes": 10},
+    "words":        {"enabled": false, "list": [], "action": "delete"},
+    "caps":         {"enabled": false, "percent": 70, "min_length": 12, "action": "delete"},
+    "new_accounts": {"enabled": false, "min_days": 7, "action": "kick"}
+  }'::jsonb,
+  discord_channels jsonb not null default '[]',
+  discord_roles jsonb not null default '[]',
+  added_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.modbot_servers enable row level security;
+grant select, update on public.modbot_servers to authenticated;
+grant all on public.modbot_servers to service_role;
+drop policy if exists modbot_servers_read on public.modbot_servers;
+create policy modbot_servers_read on public.modbot_servers for select to authenticated
+  using (public.mantra_is_site_moderator());
+drop policy if exists modbot_servers_write on public.modbot_servers;
+create policy modbot_servers_write on public.modbot_servers for update to authenticated
+  using (public.mantra_is_site_moderator()) with check (public.mantra_is_site_moderator());
+
+-- Carry the v7 single-server settings over to the main server's row.
+insert into public.modbot_servers (guild_id, name, is_main, log_channel_id, updates_channel_id,
+  mod_role_ids, automations, discord_channels, discord_roles)
+select guild_id, guild_name, true, log_channel_id, updates_channel_id, mod_role_ids, automations,
+  discord_channels, discord_roles
+from public.modbot_settings where id = 1 and guild_id is not null
+on conflict (guild_id) do nothing;
+
+alter table public.modbot_settings
+  add column if not exists client_id text,
+  add column if not exists bot_name text,
+  add column if not exists bot_avatar text;
+
+alter table public.modbot_cases add column if not exists guild_id text;
+create index if not exists modbot_cases_guild_idx on public.modbot_cases(guild_id, created_at desc);
+
+alter table public.mantra_updates add column if not exists posted_count int not null default 0;
+
+commit;

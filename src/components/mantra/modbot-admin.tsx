@@ -10,7 +10,6 @@ import {
   MessageSquareWarning,
   Plus,
   Send,
-  Sparkles,
   Trash2,
   UserX,
   X,
@@ -30,7 +29,8 @@ import {
   type Automations,
   type MantraUpdate,
   type ModAction,
-  type ModBotSettings,
+  type ModBotCase,
+  type ModBotServer,
 } from "@/lib/mantra/modbot.functions";
 
 // Moderation portal pages for Mantra Moderation, the bot in Mantra's own Discord server.
@@ -125,68 +125,218 @@ export function ModBotTab() {
   const load = useServerFn(getModBot);
   const save = useServerFn(saveModBot);
   const client = useQueryClient();
-  const q = useQuery({ queryKey: ["modbot"], queryFn: () => load(), refetchInterval: 30000 });
-  const [draft, setDraft] = useState<ModBotSettings | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const q = useQuery({
+    queryKey: ["modbot", picked],
+    queryFn: () => load({ data: picked ? { guild_id: picked } : {} }),
+    refetchInterval: 30000,
+  });
+  const servers = q.data?.servers ?? [];
+  const saved = servers.find((x) => x.guild_id === picked) ?? servers[0] ?? null;
+  const [draft, setDraft] = useState<ModBotServer | null>(null);
   useEffect(() => {
-    if (q.data?.settings && !draft) setDraft(q.data.settings);
-  }, [q.data, draft]);
-  const saved = q.data?.settings ?? null;
-  const dirty = !!draft && !!saved && JSON.stringify(draft) !== JSON.stringify(saved);
+    if (saved && (!draft || draft.guild_id !== saved.guild_id)) setDraft(saved);
+  }, [saved, draft]);
+  const dirty =
+    !!draft &&
+    !!saved &&
+    draft.guild_id === saved.guild_id &&
+    JSON.stringify(draft) !== JSON.stringify(saved);
   const act = useMutation({
-    mutationFn: () =>
-      save({
-        data: {
-          log_channel_id: draft!.log_channel_id,
-          updates_channel_id: draft!.updates_channel_id,
-          mod_role_ids: draft!.mod_role_ids,
-          automations: draft!.automations,
-        },
-      }),
-    onSuccess: async () => {
+    mutationFn: (v: Parameters<typeof save>[0]["data"]) => save({ data: v }),
+    onSuccess: async (_r, v) => {
       await client.invalidateQueries({ queryKey: ["modbot"] });
       setDraft(null);
-      toast.success("Saved. The bot picks it up within a minute.");
+      toast.success(
+        v.leave
+          ? "Removed. The bot leaves that server within a minute."
+          : "Saved. The bot picks it up within 30 seconds.",
+      );
     },
     onError: (e) => toast.error(e.message),
   });
 
   if (q.error) return <ErrorNote error={q.error} />;
-  if (!q.data || !draft) return <Spinner />;
-  const s = draft;
-  const set = (patch: Partial<ModBotSettings>) => setDraft({ ...s, ...patch });
-  const setRule = (id: AutomationId, patch: Partial<AutomationRule>) =>
-    set({ automations: { ...s.automations, [id]: { ...s.automations[id], ...patch } } });
-  const channels = s.discord_channels.map((c) => ({ value: c.id, label: `#${c.name}` }));
-  const roles = s.discord_roles.filter((r) => !s.mod_role_ids.includes(r.id));
-  const isOnline = online(s.bot_last_seen);
-  const on = Object.values(s.automations).filter((r) => r.enabled).length;
+  if (!q.data) return <Spinner />;
+  const { bot, multi } = q.data;
+  const isOnline = online(bot.last_seen);
+  const invite = bot.client_id
+    ? `https://discord.com/oauth2/authorize?client_id=${bot.client_id}&scope=bot%20applications.commands&permissions=1099511720966`
+    : null;
 
   return (
     <div className="page-wide modbot">
       <section className="card modbot-status">
-        <span className={`modbot-dot ${isOnline ? "is-on" : ""}`} />
+        {bot.avatar ? (
+          <img className="modbot-avatar" src={bot.avatar} alt="" />
+        ) : (
+          <span className="modbot-avatar">
+            <Bot size={18} />
+          </span>
+        )}
         <div className="list-grow">
           <strong>
-            {isOnline ? "Mantra Moderation is online" : "Mantra Moderation is offline"}
+            {bot.name ?? "Mantra Moderation"}{" "}
+            <span className={`modbot-state ${isOnline ? "is-on" : ""}`}>
+              {isOnline ? "Online" : "Offline"}
+            </span>
           </strong>
           <small>
-            {s.guild_name
-              ? `Looking after ${s.guild_name}`
-              : "Not in a server yet. Start the bot with MODBOT_GUILD_ID set to the Mantra server."}
-            {s.bot_last_seen ? ` · last check-in ${timeAgo(s.bot_last_seen)}` : ""}
+            {servers.length
+              ? `In ${servers.length} server${servers.length === 1 ? "" : "s"}`
+              : "Not in any server yet"}
+            {bot.last_seen ? ` · last check-in ${timeAgo(bot.last_seen)}` : ""}
           </small>
         </div>
-        <span className="chip">
-          <Sparkles size={12} /> {on} of {RULES.length} automations on
-        </span>
+        {invite && (
+          <a className="btn btn-light btn-sm" href={invite} target="_blank" rel="noreferrer">
+            <Plus size={14} /> Add a server
+          </a>
+        )}
       </section>
+
+      {!multi && (
+        <div className="note note-info">
+          <strong>One server for now</strong>
+          <span>
+            Apply the v8 part of docs/database.sql to add more servers. Until then the bot only
+            looks after the main Mantra server.
+          </span>
+        </div>
+      )}
+
+      {servers.length === 0 ? (
+        <Empty
+          icon={<Bot size={22} />}
+          title="No servers yet"
+          text="Start the bot and invite it to the Mantra server. It shows up here by itself."
+        />
+      ) : (
+        <div className="modbot-servers" role="tablist" aria-label="Servers">
+          {servers.map((x) => (
+            <button
+              key={x.guild_id}
+              type="button"
+              role="tab"
+              aria-selected={x.guild_id === saved?.guild_id}
+              className={`modbot-server ${x.guild_id === saved?.guild_id ? "is-active" : ""} ${x.enabled ? "" : "is-off"}`}
+              onClick={() => {
+                setPicked(x.guild_id);
+                setDraft(null);
+              }}
+            >
+              {x.icon_url ? (
+                <img src={x.icon_url} alt="" />
+              ) : (
+                <span className="modbot-server-icon">{(x.name ?? "?").slice(0, 1)}</span>
+              )}
+              <span className="list-grow">
+                <strong>{x.name ?? x.guild_id}</strong>
+                <small>
+                  {x.is_main ? "Main server" : x.enabled ? "On" : "Paused"}
+                  {x.member_count ? ` · ${x.member_count} members` : ""}
+                </small>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {draft && saved && (
+        <ServerSettings
+          key={draft.guild_id}
+          s={draft}
+          set={(p) => setDraft({ ...draft, ...p })}
+          cases={q.data.cases}
+          multi={multi}
+          busy={act.isPending}
+          onAction={(v) => act.mutate({ guild_id: draft.guild_id, ...v })}
+        />
+      )}
+
+      <SaveBar
+        dirty={dirty}
+        saving={act.isPending}
+        onSave={() =>
+          draft &&
+          act.mutate({
+            guild_id: draft.guild_id,
+            log_channel_id: draft.log_channel_id,
+            updates_channel_id: draft.updates_channel_id,
+            mod_role_ids: draft.mod_role_ids,
+            automations: draft.automations,
+          })
+        }
+        onDiscard={() => setDraft(saved)}
+      />
+    </div>
+  );
+}
+
+function ServerSettings({
+  s,
+  set,
+  cases,
+  multi,
+  busy,
+  onAction,
+}: {
+  s: ModBotServer;
+  set: (p: Partial<ModBotServer>) => void;
+  cases: ModBotCase[];
+  multi: boolean;
+  busy: boolean;
+  onAction: (v: { enabled?: boolean; leave?: boolean }) => void;
+}) {
+  const setRule = (id: AutomationId, patch: Partial<AutomationRule>) =>
+    set({ automations: { ...s.automations, [id]: { ...s.automations[id], ...patch } } });
+  const channels = s.discord_channels.map((c) => ({ value: c.id, label: `#${c.name}` }));
+  const roles = s.discord_roles.filter((r) => !s.mod_role_ids.includes(r.id));
+  return (
+    <>
+      {multi && !s.is_main && (
+        <Section
+          title={s.enabled ? "This server is on" : "This server is paused"}
+          text={
+            s.enabled
+              ? "The bot runs its commands and automations here."
+              : "The bot stays in the server but does nothing until you turn it back on."
+          }
+          aside={
+            <div className="modbot-actions">
+              <Toggle
+                label="Server on"
+                checked={s.enabled}
+                disabled={busy}
+                onChange={(v) => onAction({ enabled: v })}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={busy}
+                onClick={() =>
+                  void confirmed(`Remove ${s.name ?? "this server"}?`, {
+                    body: "The bot leaves the server and its settings here are deleted.",
+                    confirmLabel: "Remove",
+                    danger: true,
+                  }).then((ok) => ok && onAction({ leave: true }))
+                }
+              >
+                Remove
+              </button>
+            </div>
+          }
+        >
+          {null}
+        </Section>
+      )}
 
       <Section
         title="Channels and moderators"
-        text="Where the bot writes things down, and who counts as a moderator. Moderators can use the commands and are never stopped by automations."
+        text="Where the bot posts, and who counts as a moderator. Moderators can use the commands and are never caught by automations."
       >
         <div className="settings-list">
-          <Field label="Log channel" hint="Every punishment and automation, as a clean card." block>
+          <Field label="Log channel" hint="Every case shows up here as a card." block>
             <Select
               label="Log channel"
               value={s.log_channel_id}
@@ -197,7 +347,7 @@ export function ModBotTab() {
           </Field>
           <Field
             label="Updates channel"
-            hint="Where posts from Mantra updates go. Turn on Announcement for it in Discord so other servers can follow."
+            hint="Where Mantra updates get posted. Leave it empty to skip this server."
             block
           >
             <Select
@@ -243,7 +393,7 @@ export function ModBotTab() {
 
       <Section
         title="Mantra automations"
-        text="Rules the bot applies by itself, all day. Each one logs a case so you can see what it did."
+        text="Rules the bot applies by itself. Every time one catches someone, it logs a case."
       >
         <div className="modbot-rules">
           {RULES.map((r) => {
@@ -295,13 +445,17 @@ export function ModBotTab() {
 
       <Section
         title="Recent cases"
-        text="The last 50 things the bot or a moderator did. Numbers match the case cards in your log channel."
+        text="The last 50 cases. The numbers match the cards in the log channel."
       >
-        {q.data.cases.length === 0 ? (
-          <Empty icon={<Bot size={22} />} title="No cases yet" text="Nothing has happened yet." />
+        {cases.length === 0 ? (
+          <Empty
+            icon={<Bot size={22} />}
+            title="No cases yet"
+            text="Nothing has happened here yet."
+          />
         ) : (
           <div className="list">
-            {q.data.cases.map((c) => (
+            {cases.map((c) => (
               <div key={c.id} className="list-row">
                 <span className={`chip modbot-case-${c.action}`}>{c.action}</span>
                 <div className="list-grow">
@@ -311,7 +465,7 @@ export function ModBotTab() {
                   <small>
                     {c.reason ?? "No reason"} ·{" "}
                     {c.source === "automation"
-                      ? `automation: ${c.automation ?? "rule"}`
+                      ? `caught by ${c.automation ?? "an automation"}`
                       : `by ${c.moderator_name ?? "a moderator"}`}{" "}
                     · {timeAgo(c.created_at)}
                   </small>
@@ -321,14 +475,7 @@ export function ModBotTab() {
           </div>
         )}
       </Section>
-
-      <SaveBar
-        dirty={dirty}
-        saving={act.isPending}
-        onSave={() => act.mutate()}
-        onDiscard={() => setDraft(saved)}
-      />
-    </div>
+    </>
   );
 }
 
@@ -685,12 +832,11 @@ function DiscordPreview({
           <span className="dc-time">Today</span>
         </div>
         <div className="dc-embed" style={{ borderLeftColor: KIND_COLOR[kind] }}>
-          <span className="dc-kind" style={{ color: KIND_COLOR[kind] }}>
-            {label}
-          </span>
           <strong className="dc-title">{title.trim() || "Your title"}</strong>
+          <span className="dc-kind">{label}</span>
           <p className="dc-body">{body.trim() || "What changed, in a sentence or two."}</p>
-          <span className="dc-foot">Mantra updates · mantra.bydeer.dev</span>
+          <span className="dc-button">Open Mantra</span>
+          <span className="dc-foot">Mantra updates · Today</span>
         </div>
       </div>
     </div>
