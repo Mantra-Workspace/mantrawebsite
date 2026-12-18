@@ -35,7 +35,8 @@ export async function fetchRobloxGroup(groupId: string): Promise<RobloxGroupInfo
     memberCount: number;
     owner: { userId: number; username: string } | null;
   };
-  type Roles = { roles: { id: number; name: string; rank: number; memberCount: number }[] };
+  type Role = { id: number; name: string; rank: number; memberCount: number };
+  type Roles = { roles: Role[] };
   type Icons = { data: { imageUrl: string | null }[] };
   const [group, roles, icons] = await Promise.all([
     getJson<Group>(`https://groups.roblox.com/v1/groups/${groupId}`).catch(() => {
@@ -46,6 +47,13 @@ export async function fetchRobloxGroup(groupId: string): Promise<RobloxGroupInfo
       `https://thumbnails.roblox.com/v1/groups/icons?groupIds=${groupId}&size=150x150&format=Png&isCircular=false`,
     ).catch(() => ({ data: [] })),
   ]);
+  // Some groups have more than one role with the same rank number. Everything in Mantra keys
+  // ranks by their number, so keep one role per rank (the one with the most members).
+  const onePerRank = new Map<number, Role>();
+  for (const role of roles.roles) {
+    const current = onePerRank.get(role.rank);
+    if (!current || role.memberCount > current.memberCount) onePerRank.set(role.rank, role);
+  }
   return {
     id: group.id,
     name: group.name,
@@ -54,7 +62,7 @@ export async function fetchRobloxGroup(groupId: string): Promise<RobloxGroupInfo
     ownerName: group.owner?.username ?? null,
     ownerId: group.owner?.userId ?? null,
     iconUrl: icons.data[0]?.imageUrl ?? null,
-    roles: roles.roles.sort((a, b) => a.rank - b.rank),
+    roles: [...onePerRank.values()].sort((a, b) => a.rank - b.rank),
   };
 }
 
