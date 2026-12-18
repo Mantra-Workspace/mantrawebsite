@@ -19,7 +19,9 @@ import {
   Lightbulb,
   Scale,
   Send,
+  Rocket,
   Server,
+  ShieldCheck,
   Settings2,
   SlidersHorizontal,
   Tag,
@@ -51,6 +53,7 @@ import {
 } from "@/components/mantra/ui";
 import { Select } from "@/components/mantra/controls";
 import { FlagQueue } from "@/components/mantra/flags";
+import { ModBotTab, UpdatesTab } from "@/components/mantra/modbot-admin";
 import { TicketList, TicketThread } from "@/components/mantra/support";
 import {
   adminDeleteWorkspace,
@@ -108,6 +111,8 @@ type Tab =
   | "messages"
   | "support"
   | "moderation"
+  | "modbot"
+  | "updates"
   | "accounts"
   | "workspaces"
   | "plans"
@@ -126,6 +131,8 @@ const tabLabel: Record<Tab, string> = {
   messages: "Messages",
   support: "Support",
   moderation: "Moderation",
+  modbot: "Mantra Moderation",
+  updates: "Mantra updates",
   accounts: "Accounts",
   workspaces: "Workspaces",
   plans: "Plans",
@@ -145,6 +152,8 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   messages: "admin",
   support: "staff",
   moderation: "moderator",
+  modbot: "moderator",
+  updates: "moderator",
   accounts: "moderator",
   workspaces: "moderator",
   plans: "admin",
@@ -164,6 +173,8 @@ const tabIcon: Record<Tab, typeof LayoutGrid> = {
   messages: Send,
   support: LifeBuoy,
   moderation: Flag,
+  modbot: ShieldCheck,
+  updates: Rocket,
   accounts: UserRound,
   workspaces: LayoutGrid,
   plans: Tag,
@@ -175,7 +186,10 @@ const tabIcon: Record<Tab, typeof LayoutGrid> = {
 /** The side nav: one group per portal. Each person sees the groups their site role opens. */
 const groups: { title: string; tabs: Tab[] }[] = [
   { title: "Staff portal", tabs: ["overview", "support"] },
-  { title: "Moderation portal", tabs: ["moderation", "pictures", "accounts", "workspaces"] },
+  {
+    title: "Moderation portal",
+    tabs: ["moderation", "modbot", "updates", "pictures", "accounts", "workspaces"],
+  },
   {
     title: "Admin portal",
     tabs: [
@@ -271,6 +285,8 @@ function PortalPage() {
               {current === "overview" && <Overview />}
               {current === "support" && <SupportTab />}
               {current === "moderation" && <ModerationTab />}
+              {current === "modbot" && <ModBotTab />}
+              {current === "updates" && <UpdatesTab />}
               {current === "accounts" && (
                 <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
               )}

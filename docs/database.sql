@@ -2247,3 +2247,90 @@ alter table public.bot_jobs add constraint bot_jobs_kind_check
     'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff'));
 
 commit;
+
+-- =====================================================================
+-- v7: Mantra Moderation, the moderation bot for Mantra's own Discord server.
+-- Code: github.com/Mantra-Workspace/moderationbot. Site moderators and admins run it
+-- from /admin (Moderation portal > Mantra Moderation and Mantra updates). The bot uses
+-- the service role; people on the website go through these rules.
+-- =====================================================================
+begin;
+
+create table if not exists public.modbot_settings (
+  id int primary key default 1 check (id = 1),
+  guild_id text,
+  guild_name text,
+  log_channel_id text,
+  updates_channel_id text,
+  mod_role_ids text[] not null default '{}',
+  -- Mantra automations. Each rule: enabled, its limits and what to do (delete, warn, timeout, kick, ban).
+  automations jsonb not null default '{
+    "spam":         {"enabled": true,  "messages": 6, "seconds": 8, "action": "timeout", "minutes": 10},
+    "invites":      {"enabled": true,  "action": "delete"},
+    "mentions":     {"enabled": true,  "max": 5, "action": "timeout", "minutes": 10},
+    "words":        {"enabled": false, "list": [], "action": "delete"},
+    "caps":         {"enabled": false, "percent": 70, "min_length": 12, "action": "delete"},
+    "new_accounts": {"enabled": false, "min_days": 7, "action": "kick"}
+  }'::jsonb,
+  discord_channels jsonb not null default '[]',
+  discord_roles jsonb not null default '[]',
+  bot_last_seen timestamptz,
+  updated_at timestamptz not null default now()
+);
+insert into public.modbot_settings (id) values (1) on conflict do nothing;
+alter table public.modbot_settings enable row level security;
+grant select, update on public.modbot_settings to authenticated;
+grant all on public.modbot_settings to service_role;
+drop policy if exists modbot_settings_read on public.modbot_settings;
+create policy modbot_settings_read on public.modbot_settings for select to authenticated
+  using (public.mantra_is_site_moderator());
+drop policy if exists modbot_settings_write on public.modbot_settings;
+create policy modbot_settings_write on public.modbot_settings for update to authenticated
+  using (public.mantra_is_site_moderator()) with check (public.mantra_is_site_moderator());
+
+create table if not exists public.modbot_cases (
+  id uuid primary key default gen_random_uuid(),
+  number bigint generated always as identity,
+  user_id text not null,
+  user_name text,
+  moderator_id text,
+  moderator_name text,
+  action text not null check (action in ('warn', 'timeout', 'kick', 'ban', 'unban', 'delete')),
+  reason text,
+  duration_minutes int,
+  source text not null default 'command' check (source in ('command', 'automation')),
+  automation text,
+  created_at timestamptz not null default now()
+);
+create index if not exists modbot_cases_created_idx on public.modbot_cases(created_at desc);
+create index if not exists modbot_cases_user_idx on public.modbot_cases(user_id, created_at desc);
+alter table public.modbot_cases enable row level security;
+grant select on public.modbot_cases to authenticated;
+grant all on public.modbot_cases to service_role;
+drop policy if exists modbot_cases_read on public.modbot_cases;
+create policy modbot_cases_read on public.modbot_cases for select to authenticated
+  using (public.mantra_is_site_moderator());
+
+-- Feature updates written on the website. "Post" queues one; the bot posts it to the
+-- updates channel and fills in posted_at and message_url.
+create table if not exists public.mantra_updates (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(title) between 2 and 120),
+  body text not null default '' check (char_length(body) <= 3500),
+  kind text not null default 'new' check (kind in ('new', 'improved', 'fixed')),
+  status text not null default 'draft' check (status in ('draft', 'queued', 'posted', 'failed')),
+  message_url text,
+  error text,
+  created_by uuid default public.mantra_uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  posted_at timestamptz
+);
+create index if not exists mantra_updates_created_idx on public.mantra_updates(created_at desc);
+alter table public.mantra_updates enable row level security;
+grant select, insert, update, delete on public.mantra_updates to authenticated;
+grant all on public.mantra_updates to service_role;
+drop policy if exists mantra_updates_all on public.mantra_updates;
+create policy mantra_updates_all on public.mantra_updates for all to authenticated
+  using (public.mantra_is_site_moderator()) with check (public.mantra_is_site_moderator());
+
+commit;
