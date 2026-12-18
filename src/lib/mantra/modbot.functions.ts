@@ -36,19 +36,30 @@ export interface DiscordRef {
   id: string;
   name: string;
 }
-export interface ModBotSettings {
-  guild_id: string | null;
-  guild_name: string | null;
+/** One server Mantra Moderation looks after, with its own settings. */
+export interface ModBotServer {
+  guild_id: string;
+  name: string | null;
+  icon_url: string | null;
+  member_count: number | null;
+  is_main: boolean;
+  enabled: boolean;
   log_channel_id: string | null;
   updates_channel_id: string | null;
   mod_role_ids: string[];
   automations: Automations;
   discord_channels: DiscordRef[];
   discord_roles: DiscordRef[];
-  bot_last_seen: string | null;
+}
+export interface ModBotInfo {
+  last_seen: string | null;
+  client_id: string | null;
+  name: string | null;
+  avatar: string | null;
 }
 export interface ModBotCase {
   id: string;
+  guild_id?: string | null;
   number: number;
   user_id: string;
   user_name: string | null;
@@ -70,26 +81,61 @@ export interface MantraUpdate {
   error: string | null;
   created_at: string;
   posted_at: string | null;
+  posted_count?: number;
 }
+
+const missing = (e: PgError) =>
+  !!e && ["PGRST205", "42P01", "PGRST204", "42703"].includes(e.code ?? "");
 
 export const getModBot = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
-  .handler(async ({ context }) => {
+  .inputValidator(z.object({ guild_id: z.string().max(25).optional() }))
+  .handler(async ({ context, data }) => {
     await requireSiteRole(context.supabase, context.userId, "moderator");
-    const [settings, cases] = await Promise.all([
-      context.supabase.from("modbot_settings").select("*").eq("id", 1).maybeSingle(),
-      context.supabase
-        .from("modbot_cases")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(50),
-    ]);
+    const db = context.supabase;
+    const settings = await db.from("modbot_settings").select("*").eq("id", 1).maybeSingle();
     if (settings.error) fail(settings.error);
-    if (cases.error) fail(cases.error);
-    return {
-      settings: settings.data as ModBotSettings | null,
-      cases: (cases.data ?? []) as ModBotCase[],
+    const row = (settings.data ?? {}) as Record<string, unknown>;
+    const bot: ModBotInfo = {
+      last_seen: (row["bot_last_seen"] as string | null) ?? null,
+      client_id: (row["client_id"] as string | null) ?? null,
+      name: (row["bot_name"] as string | null) ?? null,
+      avatar: (row["bot_avatar"] as string | null) ?? null,
     };
+    // v8: one row per server. Before v8: the single settings row is the main server.
+    const list = await db
+      .from("modbot_servers")
+      .select("*")
+      .order("is_main", { ascending: false })
+      .order("name");
+    const multi = !missing(list.error);
+    if (list.error && multi) fail(list.error);
+    const servers: ModBotServer[] = multi
+      ? ((list.data ?? []) as ModBotServer[])
+      : row["guild_id"]
+        ? [
+            {
+              guild_id: row["guild_id"] as string,
+              name: (row["guild_name"] as string | null) ?? "Mantra",
+              icon_url: null,
+              member_count: null,
+              is_main: true,
+              enabled: true,
+              log_channel_id: row["log_channel_id"] as string | null,
+              updates_channel_id: row["updates_channel_id"] as string | null,
+              mod_role_ids: (row["mod_role_ids"] as string[]) ?? [],
+              automations: row["automations"] as Automations,
+              discord_channels: (row["discord_channels"] as DiscordRef[]) ?? [],
+              discord_roles: (row["discord_roles"] as DiscordRef[]) ?? [],
+            },
+          ]
+        : [];
+    const recent = () =>
+      db.from("modbot_cases").select("*").order("created_at", { ascending: false }).limit(50);
+    const cases =
+      multi && data.guild_id ? await recent().eq("guild_id", data.guild_id) : await recent();
+    if (cases.error) fail(cases.error);
+    return { multi, bot, servers, cases: (cases.data ?? []) as ModBotCase[] };
   });
 
 const action = z.enum(["delete", "warn", "timeout", "kick", "ban"]);
@@ -111,6 +157,10 @@ export const saveModBot = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(
     z.object({
+      guild_id: snowflake,
+      enabled: z.boolean().optional(),
+      /** Remove the server: the bot leaves it within a minute. */
+      leave: z.boolean().optional(),
       log_channel_id: snowflake.nullable().optional(),
       updates_channel_id: snowflake.nullable().optional(),
       mod_role_ids: z.array(snowflake).max(20).optional(),
@@ -128,9 +178,27 @@ export const saveModBot = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     await requireSiteRole(context.supabase, context.userId, "moderator");
+    const { guild_id, leave, enabled, ...values } = data;
+    const now = new Date().toISOString();
+    const multi = await context.supabase
+      .from("modbot_servers")
+      .update({
+        ...values,
+        ...(enabled === undefined ? {} : { enabled }),
+        ...(leave ? { leave_requested: true } : {}),
+        updated_at: now,
+      })
+      .eq("guild_id", guild_id);
+    if (!missing(multi.error)) {
+      if (multi.error) fail(multi.error);
+      return { ok: true };
+    }
+    // Before v8 there is one server and nothing to switch off or remove.
+    if (leave || enabled !== undefined)
+      throw new Error("Apply the v8 database update to manage more than one server.");
     const { error } = await context.supabase
       .from("modbot_settings")
-      .update({ ...data, updated_at: new Date().toISOString() })
+      .update({ ...values, updated_at: now })
       .eq("id", 1);
     if (error) fail(error);
     return { ok: true };

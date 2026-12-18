@@ -800,9 +800,7 @@ html[data-theme="dark"] .mk-brand img {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--m-line);
+  margin-top: 14px;
   animation: m-rise 0.35s var(--m-ease);
 }
 .modbot-rule-body .field:has(.modbot-roles) {
@@ -911,10 +909,10 @@ html[data-theme="dark"] .mk-brand img {
   background: #2b2d31;
 }
 .dc-kind {
+  color: #949ba4;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .dc-title {
   color: #f2f3f5;
@@ -931,4 +929,95 @@ html[data-theme="dark"] .mk-brand img {
   margin-top: 4px;
   color: #949ba4;
   font-size: 12px;
+}
+
+.modbot-avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgb(var(--tc-000000) / 0.06);
+  object-fit: cover;
+  flex: none;
+}
+.modbot-state {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(var(--tc-000000) / 0.07);
+  color: var(--m-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+.modbot-state.is-on {
+  background: rgb(34 197 94 / 0.15);
+  color: #15803d;
+}
+.modbot-servers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.modbot-server {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-surface, transparent);
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    transform 0.15s;
+}
+.modbot-server:hover {
+  border-color: var(--m-line-2);
+}
+.modbot-server.is-active {
+  border-color: var(--m-text);
+  background: rgb(var(--tc-000000) / 0.03);
+}
+.modbot-server.is-off {
+  opacity: 0.6;
+}
+.modbot-server img,
+.modbot-server-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgb(var(--tc-000000) / 0.07);
+  font-weight: 700;
+  flex: none;
+}
+.modbot-server .list-grow {
+  display: grid;
+  min-width: 0;
+}
+.modbot-server strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modbot-server small {
+  color: var(--m-muted);
+  font-size: 12px;
+}
+.dc-button {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #4e5058;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
 }
