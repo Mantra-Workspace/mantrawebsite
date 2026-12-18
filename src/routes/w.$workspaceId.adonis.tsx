@@ -9,14 +9,14 @@ import { Select } from "@/components/mantra/controls";
 import { SaveBar } from "@/components/mantra/blocks";
 import { lookupRobloxGroup } from "@/lib/mantra/api.functions";
 import { listAdonisLogs } from "@/lib/mantra/workspace.functions";
-import { useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
+import { usePlanFor, useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { AdonisLog, WorkspaceSummary } from "@/lib/mantra/types";
 
 // Adonis (the Roblox admin system) commands from the game, logged to the workspace and Discord.
 
 export const Route = createFileRoute("/w/$workspaceId/adonis")({
   head: () => ({
-    meta: [{ title: "In-game commands · Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "In-game commands | Mantra" }, { name: "robots", content: "noindex" }],
   }),
   component: AdonisPage,
 });
@@ -64,6 +64,7 @@ function AdonisPage() {
         <>
           <Setup ws={ws} />
           <Filters ws={ws} />
+          <ReviewSettings ws={ws} />
           <Logs ws={ws} />
         </>
       )}
@@ -159,6 +160,135 @@ function Setup({ ws }: { ws: WorkspaceSummary }) {
           </div>
         </li>
       </ol>
+    </section>
+  );
+}
+
+/** Which commands count as punishments that need evidence and review, and appeals. */
+function ReviewSettings({ ws }: { ws: WorkspaceSummary }) {
+  const update = useUpdateWorkspace(ws.id);
+  const plan = usePlanFor(ws);
+  const base = useMemo(
+    () => ({
+      adonis_review_enabled: ws.adonis_review_enabled,
+      adonis_review_commands: ws.adonis_review_commands,
+      appeals_enabled: ws.appeals_enabled,
+      appeal_message: ws.appeal_message ?? "",
+    }),
+    [ws.adonis_review_enabled, ws.adonis_review_commands, ws.appeals_enabled, ws.appeal_message],
+  );
+  const [draft, setDraft] = useState(base);
+  const [typed, setTyped] = useState("");
+  useEffect(() => setDraft(base), [base]);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(base);
+  const set = (p: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...p }));
+  const add = (c: string) => {
+    const name = c
+      .trim()
+      .toLowerCase()
+      .replace(/^[:!;/]+/, "");
+    if (!/^[a-z0-9_:!-]{1,40}$/.test(name)) return;
+    set({ adonis_review_commands: [...new Set([...draft.adonis_review_commands, name])] });
+    setTyped("");
+  };
+  const pro = !!plan?.appeals;
+  return (
+    <section className="card section-card">
+      <div className="card-head">
+        <div>
+          <h2>Reviews and appeals</h2>
+          <p>
+            Punishment commands become cases. The moderator adds evidence under My actions, then
+            someone with the "Review punishments" permission approves (keeps it) or declines (undoes
+            it in the game).
+          </p>
+        </div>
+        <Toggle
+          label="Review punishments"
+          checked={draft.adonis_review_enabled}
+          onChange={(v) => set({ adonis_review_enabled: v })}
+        />
+      </div>
+      <div className={`settings-list ${draft.adonis_review_enabled ? "" : "is-dim"}`}>
+        <div className="setting setting-stack">
+          <div>
+            <strong>Commands that need review</strong>
+            <p>Anything else is only logged.</p>
+          </div>
+          <div className="cmd-roles">
+            {draft.adonis_review_commands.map((c) => (
+              <span key={c} className="chip">
+                :{c}
+                <button
+                  type="button"
+                  aria-label={`Remove ${c}`}
+                  onClick={() =>
+                    set({
+                      adonis_review_commands: draft.adonis_review_commands.filter((x) => x !== c),
+                    })
+                  }
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+            <form
+              className="adonis-add"
+              onSubmit={(e) => {
+                e.preventDefault();
+                add(typed);
+              }}
+            >
+              <input
+                value={typed}
+                placeholder="Add a command"
+                aria-label="Add a command that needs review"
+                maxLength={40}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+            </form>
+          </div>
+        </div>
+        <div className="setting">
+          <div>
+            <strong>Appeals {!pro && <span className="chip chip-plan">Pro</span>}</strong>
+            <p>
+              Punished players can appeal at <code>/appeal</code>, even if they aren't in your
+              workspace. Accepting one undoes the punishment.
+            </p>
+          </div>
+          <Toggle
+            label="Appeals"
+            checked={draft.appeals_enabled && pro}
+            disabled={!pro}
+            onChange={(v) => set({ appeals_enabled: v })}
+          />
+        </div>
+        {pro && draft.appeals_enabled && (
+          <div className="setting setting-stack">
+            <div>
+              <strong>Message for people appealing</strong>
+              <p>Shown above their punishments, for example how long you take to reply.</p>
+            </div>
+            <textarea
+              rows={2}
+              maxLength={500}
+              value={draft.appeal_message}
+              placeholder="We reply to appeals within 3 days."
+              onChange={(e) => set({ appeal_message: e.target.value })}
+            />
+          </div>
+        )}
+      </div>
+      <SaveBar
+        dirty={dirty}
+        saving={update.isPending}
+        label="Review settings changed"
+        onSave={() =>
+          update.mutate({ ...draft, appeal_message: draft.appeal_message.trim() || null } as never)
+        }
+        onDiscard={() => setDraft(base)}
+      />
     </section>
   );
 }

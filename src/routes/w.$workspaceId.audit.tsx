@@ -29,7 +29,7 @@ import type {
 export const Route = createFileRoute("/w/$workspaceId/audit")({
   head: () => ({
     meta: [
-      { title: "Audit log · Mantra" },
+      { title: "Audit log | Mantra" },
       { name: "description", content: "Everything that changed in this workspace." },
       { name: "robots", content: "noindex" },
     ],

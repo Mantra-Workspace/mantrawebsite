@@ -193,12 +193,12 @@ async function updateMany(i, ws, role) {
     const total = members.filter((m) => !m.user.bot).size;
     const who = role ? `everyone with <@&${role.id}>` : 'everyone in the server';
     const progress = (done) =>
-      i.editReply(msg(card({ eyebrow: 'Verification · Pro', title: 'Updating roles…', body: `${who}: ${done} of ${total} checked.`, color: Color.brand }))).catch(() => {});
+      i.editReply(msg(card({ eyebrow: 'Verification (Pro)', title: 'Updating roles…', body: `${who}: ${done} of ${total} checked.`, color: Color.brand }))).catch(() => {});
     await progress(0);
     const r = await syncMany(members.values(), ws, progress);
     await logTo(i.guild, ws, `<@${i.user.id}> updated ${who}`, [['Checked', String(r.checked)], ['Changed', String(r.changed)]]);
     return i.editReply(
-      msg(card({ eyebrow: 'Verification · Pro', title: 'Roles updated', body: `Updated ${who}.`, details: [['Checked', String(r.checked)], ['Changed', String(r.changed)]], color: Color.good })),
+      msg(card({ eyebrow: 'Verification (Pro)', title: 'Roles updated', body: `Updated ${who}.`, details: [['Checked', String(r.checked)], ['Changed', String(r.changed)]], color: Color.good })),
     );
   } finally {
     bulkRunning.delete(i.guildId);
@@ -283,7 +283,7 @@ const handlers = {
     return i.reply(
       msg(
         card({
-          eyebrow: asDepartment ? 'Setup · Department' : 'Setup',
+          eyebrow: asDepartment ? 'Department setup' : 'Setup',
           title: asDepartment ? 'Department server linked' : 'Server linked',
           size: 'lg',
           color: Color.good,
@@ -447,7 +447,7 @@ const handlers = {
       .limit(5);
     if (!data?.length) return i.reply(msg(card({ eyebrow: 'Sessions', title: 'Nothing scheduled', body: 'There are no upcoming sessions right now.' }), { ephemeral: true }));
     const body = data
-      .map((s) => `**${s.title}** · ${s.kind}\n${ts(s.starts_at)} (${ts(s.starts_at, 'R')}) · hosted by ${s.host_name ?? 'TBA'}`)
+      .map((s) => `**${s.title}** (${s.kind})\n${ts(s.starts_at)}, ${ts(s.starts_at, 'R')}, hosted by ${s.host_name ?? 'TBA'}`)
       .join('\n\n');
     return i.reply(msg(card({ eyebrow: 'Sessions', title: `Coming up at ${ws.name}`, size: 'lg', body, thumbnail: ws.icon_url ?? ws.roblox_group_icon, footer: ws.name })));
   },
@@ -501,7 +501,7 @@ const handlers = {
             ['Points', `${a.points.toLocaleString('en-US')}`],
             ...(a.mode !== 'discord' ? [['In game', `${fmtMinutes(a.minutes)} across ${a.sessions} sessions`]] : []),
             ...(a.mode !== 'game' ? [['Messages', `${a.messages.toLocaleString('en-US')} counted`]] : []),
-            ['Weekly quota', quota ? `${quota.toLocaleString('en-US')} points · ${met ? 'met' : `${(quota - a.points).toLocaleString('en-US')} to go`}` : 'Not set'],
+            ['Weekly quota', quota ? `${quota.toLocaleString('en-US')} points, ${met ? 'met' : `${(quota - a.points).toLocaleString('en-US')} to go`}` : 'Not set'],
           ],
         }),
         { ephemeral: user.id === i.user.id },
@@ -544,7 +544,7 @@ const handlers = {
       .eq('target_discord_id', user.id)
       .order('created_at', { ascending: false })
       .limit(10);
-    const lines = (data ?? []).map((c) => `\`#${c.number}\` **${c.kind.replace('_', ' ')}** · ${ts(c.created_at, 'R')}\n${c.reason.slice(0, 120)}`);
+    const lines = (data ?? []).map((c) => `\`#${c.number}\` **${c.kind.replace('_', ' ')}**, ${ts(c.created_at, 'R')}\n${c.reason.slice(0, 120)}`);
     return i.reply(
       msg(
         card({
@@ -598,7 +598,7 @@ async function moderate(i, kind) {
     ...(c.duration_minutes ? [['Length', fmtMinutes(c.duration_minutes)]] : []),
     ['Moderator', `<@${i.user.id}>`],
   ];
-  await logTo(i.guild, ws, `Case #${c.number} · ${verb[kind]} <@${target.id}>`, details);
+  await logTo(i.guild, ws, `Case #${c.number}: ${verb[kind]} <@${target.id}>`, details);
   return i.editReply(
     msg(
       card({

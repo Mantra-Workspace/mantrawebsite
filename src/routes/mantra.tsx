@@ -13,13 +13,13 @@ import { socialMeta } from "@/lib/seo";
 export const Route = createFileRoute("/mantra")({
   head: () => ({
     meta: [
-      { title: "About · Mantra" },
+      { title: "About | Mantra" },
       {
         name: "description",
         content: "Mantra is made by byDeer, Milo and Freshway. Meet the team behind it.",
       },
       ...socialMeta(
-        "About · Mantra",
+        "About | Mantra",
         "Mantra is made by byDeer, Milo and Freshway. Meet the team behind it.",
       ),
     ],

@@ -109,7 +109,7 @@ export async function logCommand(i, ws, { ok, reason, rank, rule }, name = i.com
   const channel = channelId ? i.guild?.channels.cache.get(channelId) : null;
   if (!channel?.isTextBased()) return;
   const details = [
-    ['By', `<@${i.user.id}>${rank ? ` · ${rank.name} (${rank.rank})` : ''}`],
+    ['By', `<@${i.user.id}>${rank ? `, ${rank.name} (rank ${rank.rank})` : ''}`],
     ['Where', `<#${i.channelId}>`],
     ...(options ? [['With', options]] : []),
     ...(!ok ? [['Blocked', String(reason ?? '').replace(/`/g, '')]] : []),

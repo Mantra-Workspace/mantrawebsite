@@ -13,7 +13,7 @@ import { ACCESS_ROLES } from "@/lib/mantra/perms";
 
 export const Route = createFileRoute("/join/$code")({
   head: () => ({
-    meta: [{ title: "Join a workspace · Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Join a workspace | Mantra" }, { name: "robots", content: "noindex" }],
   }),
   component: JoinPage,
 });

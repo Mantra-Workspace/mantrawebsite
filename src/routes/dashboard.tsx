@@ -27,10 +27,10 @@ import { socialMeta } from "@/lib/seo";
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
-      { title: "Workspaces · Mantra" },
+      { title: "Workspaces | Mantra" },
       { name: "description", content: "Your Mantra workspaces." },
       { name: "robots", content: "noindex" },
-      ...socialMeta("Workspaces · Mantra", "Your Mantra workspaces."),
+      ...socialMeta("Workspaces | Mantra", "Your Mantra workspaces."),
     ],
   }),
   validateSearch: (search: Record<string, unknown>): { tab?: DashTab } =>

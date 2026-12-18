@@ -5,14 +5,14 @@ import { socialMeta } from "@/lib/seo";
 export const Route = createFileRoute("/help")({
   head: () => ({
     meta: [
-      { title: "Docs · Mantra" },
+      { title: "Docs | Mantra" },
       {
         name: "description",
         content:
           "Set up Mantra: sign-in, the Discord bot, role binds and in-game activity tracking.",
       },
       ...socialMeta(
-        "Docs · Mantra",
+        "Docs | Mantra",
         "Set up Mantra: sign-in, the Discord bot, role binds and in-game activity tracking.",
       ),
     ],

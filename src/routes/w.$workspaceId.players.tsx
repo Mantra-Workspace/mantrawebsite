@@ -1,0 +1,189 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { ExternalLink, Lock, Search, UserSearch } from "lucide-react";
+import { Empty, ErrorNote, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
+import { PunishmentCard } from "@/components/mantra/punishment-card";
+import { playerHistory } from "@/lib/mantra/moderation.functions";
+import { usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
+
+// Pro: everything that ever happened to one person, in the game and in Discord, whether or
+// not they're in the workspace.
+
+export const Route = createFileRoute("/w/$workspaceId/players")({
+  head: () => ({
+    meta: [{ title: "Player history | Mantra" }, { name: "robots", content: "noindex" }],
+  }),
+  component: PlayersPage,
+});
+
+function PlayersPage() {
+  const { workspaceId } = Route.useParams();
+  const ws = useWorkspace(workspaceId).data;
+  const plan = usePlanFor(ws);
+  const load = useServerFn(playerHistory);
+  const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
+  const q = useQuery({
+    queryKey: ["player-history", workspaceId, query],
+    queryFn: () => load({ data: { id: workspaceId, query } }),
+    enabled: query.length >= 2,
+  });
+  if (!ws) return null;
+  const allowed = ws.my_perms.moderation;
+  const pro = !!plan?.player_history;
+  const d = q.data;
+  const total = d ? d.game.length + d.discord.length : 0;
+
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="Moderation"
+        title="Player history"
+        text="Search any Roblox username, Roblox ID or Discord ID to see every action taken on them, in your game and your Discord server. They don't need to be in your workspace."
+      />
+      {!allowed ? (
+        <div className="note note-info">
+          <strong>Not for your rank</strong>
+          <span>People with the Moderation cases permission can look up players.</span>
+        </div>
+      ) : !pro ? (
+        <div className="pro-note">
+          <strong>
+            <Lock size={14} /> Player history is part of Pro.
+          </strong>
+          <span>Look up anyone who ever played your game or joined your server.</span>
+          <Link to="/pricing" className="btn btn-light btn-sm">
+            See Pro
+          </Link>
+        </div>
+      ) : (
+        <>
+          <form
+            className="player-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setQuery(input.trim());
+            }}
+          >
+            <label className="ra-search">
+              <Search size={15} />
+              <input
+                value={input}
+                autoFocus
+                placeholder="Roblox username, Roblox ID or Discord ID"
+                aria-label="Search for a player"
+                onChange={(e) => setInput(e.target.value)}
+              />
+            </label>
+            <button className="btn btn-light" disabled={input.trim().length < 2}>
+              Search
+            </button>
+          </form>
+          {!query ? (
+            <Empty
+              icon={<UserSearch size={22} />}
+              title="Look someone up"
+              text="Try a Roblox username like builderman, or paste a Discord ID."
+            />
+          ) : q.error ? (
+            <ErrorNote error={q.error} />
+          ) : !d ? (
+            <Spinner />
+          ) : (
+            <>
+              <section className="card player-head">
+                <span className="punish-avatar is-big">
+                  {(d.player.robloxName ?? query).slice(0, 1)}
+                </span>
+                <div className="list-grow">
+                  <h2>{d.player.robloxName ?? query}</h2>
+                  <small className="muted">
+                    {d.player.robloxId ? `Roblox ${d.player.robloxId}` : "No Roblox account found"}
+                    {d.player.discordId ? `, Discord ${d.player.discordId}` : ""}
+                  </small>
+                </div>
+                <div className="player-counts">
+                  <span>
+                    <strong>{d.game.length}</strong> in game
+                  </span>
+                  <span>
+                    <strong>{d.discord.length}</strong> in Discord
+                  </span>
+                  <span>
+                    <strong>{d.appeals.length}</strong> appeals
+                  </span>
+                </div>
+                {d.player.robloxId && (
+                  <a
+                    className="btn btn-outline btn-sm"
+                    href={`https://www.roblox.com/users/${d.player.robloxId}/profile`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Roblox profile <ExternalLink size={13} />
+                  </a>
+                )}
+              </section>
+              {total === 0 && <p className="muted">Nothing on record for them. A clean history.</p>}
+              {d.game.length > 0 && (
+                <>
+                  <h3 className="section-title">In the game</h3>
+                  <div className="punish-list">
+                    {d.game.map((log) => (
+                      <PunishmentCard
+                        key={log.id}
+                        workspaceId={workspaceId}
+                        log={log}
+                        canEdit={false}
+                        canReview={false}
+                        invalidate={[["player-history", workspaceId]]}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+              {d.discord.length > 0 && (
+                <>
+                  <h3 className="section-title">In Discord</h3>
+                  <div className="card list">
+                    {d.discord.map((c) => (
+                      <div key={c.id} className="list-row list-top">
+                        <span className="chip chip-cmd">#{c.number}</span>
+                        <div className="list-grow">
+                          <strong className="cap">{c.kind.replace("_", " ")}</strong>
+                          <small>
+                            {c.reason}
+                            {c.moderator_name ? `, by ${c.moderator_name}` : ""}
+                          </small>
+                        </div>
+                        <small className="muted">{timeAgo(c.created_at)}</small>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              {d.used.length > 0 && (
+                <>
+                  <h3 className="section-title">Commands they used as staff</h3>
+                  <div className="card list">
+                    {d.used.slice(0, 20).map((l) => (
+                      <div key={l.id} className="list-row">
+                        <code className="adonis-cmd">:{l.command}</code>
+                        <div className="list-grow">
+                          <small>{l.args || "No arguments"}</small>
+                        </div>
+                        <small className="muted">{timeAgo(l.created_at)}</small>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

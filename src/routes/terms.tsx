@@ -6,12 +6,12 @@ import { socialMeta } from "@/lib/seo";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms · Mantra" },
+      { title: "Terms | Mantra" },
       {
         name: "description",
         content: "The rules for using Mantra, the Mantra bot and the Mantra API.",
       },
-      ...socialMeta("Terms · Mantra", "The rules for using Mantra, the Mantra bot and the Mantra API."),
+      ...socialMeta("Terms | Mantra", "The rules for using Mantra, the Mantra bot and the Mantra API."),
     ],
   }),
   component: Terms,

@@ -49,7 +49,7 @@ export async function notifyMember(user, ws, c) {
   const verb = { warn: 'warned', timeout: 'timed out', kick: 'kicked', ban: 'banned', alt_lock: 'stopped by the alt lock' }[c.kind];
   if (!verb) return;
   const container = card({
-    eyebrow: `Moderation · Case #${c.number}`,
+    eyebrow: `Case #${c.number}`,
     title: `You were ${verb} in ${ws.discord_guild_name ?? ws.name}`,
     size: 'lg',
     time: true,
@@ -108,4 +108,25 @@ export async function checkAltLock(member, ws) {
   }
   await logTo(member.guild, ws, `Alt lock stopped <@${member.id}>`, [['Why', reasons.join(', ')], ['Case', `#${c.number}`]], Color.warn);
   return reason;
+}
+
+/** Undoes a case after an accepted appeal: unban, or lift a timeout. */
+export async function reverseCase(guild, c) {
+  const reason = `Appeal accepted for case #${c.number}`;
+  const id = c.target_discord_id;
+  if (!id) return 'No Discord ID on this case, so nothing to undo in Discord.';
+  switch (c.kind) {
+    case 'ban':
+      await guild.bans.remove(id, reason).catch((e) => {
+        if (e?.code !== 10026) throw e; // already unbanned
+      });
+      return 'Unbanned.';
+    case 'timeout': {
+      const m = await guild.members.fetch(id).catch(() => null);
+      if (m) await m.timeout(null, reason);
+      return m ? 'Timeout lifted.' : 'They left the server, so there was no timeout to lift.';
+    }
+    default:
+      return 'Nothing to undo in Discord for this kind of case.';
+  }
 }

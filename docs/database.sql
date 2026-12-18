@@ -2008,4 +2008,211 @@ end $$;
 revoke execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint) from public;
 grant execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint) to anon, authenticated, service_role;
 
+-- =====================================================================
+-- v5: reviewed in-game punishments (evidence, review, undo), appeals and player history.
+-- =====================================================================
+
+-- Pro extras for moderation.
+alter table public.plan_limits
+  add column if not exists appeals boolean not null default false,
+  add column if not exists player_history boolean not null default false;
+update public.plan_limits set appeals = true, player_history = true
+  where base_tier in ('pro', 'ultra') and plan in ('pro', 'ultra');
+
+alter table public.workspaces
+  add column if not exists adonis_review_enabled boolean not null default true,
+  add column if not exists adonis_review_commands text[] not null
+    default '{ban,pban,permban,tempban,timeban,gameban,serverban,kick,mute,jail,warn}',
+  add column if not exists appeals_enabled boolean not null default true,
+  add column if not exists appeal_message text;
+
+-- Each punishment from Adonis becomes a case: the moderator adds evidence, a reviewer decides.
+-- review_status: none (not a punishment) > needs_evidence > pending > approved | declined
+-- reversal_status: none > queued (waiting for the game) > done | failed | not_needed
+alter table public.adonis_logs
+  add column if not exists target_user_id bigint,
+  add column if not exists target_username text,
+  add column if not exists is_punishment boolean not null default false,
+  add column if not exists review_status text not null default 'none',
+  add column if not exists evidence jsonb not null default '[]'::jsonb,
+  add column if not exists evidence_note text,
+  add column if not exists reviewed_by uuid,
+  add column if not exists reviewed_by_name text,
+  add column if not exists reviewed_at timestamptz,
+  add column if not exists review_note text,
+  add column if not exists reversal_status text not null default 'none',
+  add column if not exists reversal_result text;
+alter table public.adonis_logs drop constraint if exists adonis_logs_review_status_check;
+alter table public.adonis_logs add constraint adonis_logs_review_status_check
+  check (review_status in ('none', 'needs_evidence', 'pending', 'approved', 'declined'));
+alter table public.adonis_logs drop constraint if exists adonis_logs_reversal_status_check;
+alter table public.adonis_logs add constraint adonis_logs_reversal_status_check
+  check (reversal_status in ('none', 'queued', 'done', 'failed', 'not_needed'));
+create index if not exists adonis_logs_review_idx on public.adonis_logs(workspace_id, review_status);
+create index if not exists adonis_logs_target_idx on public.adonis_logs(workspace_id, target_user_id);
+create index if not exists adonis_logs_mod_idx on public.adonis_logs(workspace_id, roblox_user_id);
+
+-- The game key now also carries who the command was used on.
+create or replace function public.mantra_log_adonis(
+  p_key text, p_user_id bigint, p_username text, p_rank int, p_admin_level int,
+  p_command text, p_args text, p_message text, p_server text, p_place bigint,
+  p_target_id bigint, p_target_name text
+) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare w public.workspaces; cmd text := left(lower(coalesce(p_command, '?')), 60); punish boolean;
+begin
+  select * into w from public.workspaces
+    where game_key_hash = encode(extensions.digest(p_key, 'sha256'), 'hex');
+  if w.id is null then raise exception 'Invalid game key'; end if;
+  if not w.adonis_enabled then return false; end if;
+  if (select count(*) from public.adonis_logs
+      where workspace_id = w.id and created_at > now() - interval '1 minute') >= 300 then
+    return false;
+  end if;
+  punish := cmd = any(w.adonis_review_commands);
+  insert into public.adonis_logs
+    (workspace_id, roblox_user_id, roblox_username, roblox_rank, admin_level, command, args, message,
+     server_id, place_id, target_user_id, target_username, is_punishment, review_status)
+  values (w.id, p_user_id, left(coalesce(p_username, '?'), 40), p_rank, p_admin_level, cmd,
+    left(p_args, 500), left(p_message, 500), left(p_server, 80), p_place, p_target_id,
+    left(p_target_name, 40), punish,
+    case when punish and w.adonis_review_enabled then 'needs_evidence' else 'none' end);
+  return true;
+end $$;
+revoke execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint, bigint, text) from public;
+grant execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint, bigint, text) to anon, authenticated, service_role;
+
+-- Older plugins without the target still work.
+create or replace function public.mantra_log_adonis(
+  p_key text, p_user_id bigint, p_username text, p_rank int, p_admin_level int,
+  p_command text, p_args text, p_message text, p_server text, p_place bigint
+) returns boolean
+language sql security definer set search_path = public as $$
+  select public.mantra_log_adonis(p_key, p_user_id, p_username, p_rank, p_admin_level,
+    p_command, p_args, p_message, p_server, p_place, null::bigint, null::text)
+$$;
+grant execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint) to anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------
+-- Things the game should do (undo a ban, unmute...). The Mantra plugin picks them up every
+-- 30 seconds with the game key and reports back.
+-- ---------------------------------------------------------------------
+create table if not exists public.game_actions (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  adonis_log_id bigint references public.adonis_logs(id) on delete set null,
+  kind text not null check (kind in ('unban', 'unmute', 'unjail')),
+  source_command text,
+  target_user_id bigint,
+  target_username text,
+  status text not null default 'pending' check (status in ('pending', 'sent', 'done', 'failed')),
+  result text,
+  created_at timestamptz not null default now(),
+  sent_at timestamptz,
+  done_at timestamptz
+);
+alter table public.game_actions add column if not exists source_command text;
+create index if not exists game_actions_pending_idx on public.game_actions(workspace_id, status);
+alter table public.game_actions enable row level security;
+grant select on public.game_actions to authenticated;
+grant all on public.game_actions to service_role;
+drop policy if exists game_actions_read on public.game_actions;
+create policy game_actions_read on public.game_actions for select to authenticated
+  using (public.mantra_has_role(workspace_id, 'manager'));
+
+create or replace function public.mantra_pull_game_actions(p_key text) returns json
+language plpgsql security definer set search_path = public as $$
+declare ws uuid; picked_json json;
+begin
+  select id into ws from public.workspaces
+    where game_key_hash = encode(extensions.digest(p_key, 'sha256'), 'hex');
+  if ws is null then raise exception 'Invalid game key'; end if;
+  -- Hand each action to one server only; ones a server took but never finished go out again.
+  with picked as (
+    select id from public.game_actions
+    where workspace_id = ws
+      and (status = 'pending' or (status = 'sent' and sent_at < now() - interval '5 minutes'))
+    order by created_at limit 20
+    for update skip locked
+  )
+  , upd as (
+    update public.game_actions g set status = 'sent', sent_at = now()
+    from picked where g.id = picked.id
+    returning g.id, g.kind, g.source_command, g.target_user_id, g.target_username
+  )
+  select coalesce(json_agg(json_build_object('id', id, 'kind', kind, 'command', source_command,
+      'user_id', target_user_id, 'username', target_username)), '[]'::json)
+    into picked_json from upd;
+  return picked_json;
+end $$;
+
+create or replace function public.mantra_finish_game_action(p_key text, p_id bigint, p_ok boolean, p_result text)
+returns boolean
+language plpgsql security definer set search_path = public as $$
+declare ws uuid; log_id bigint;
+begin
+  select id into ws from public.workspaces
+    where game_key_hash = encode(extensions.digest(p_key, 'sha256'), 'hex');
+  if ws is null then raise exception 'Invalid game key'; end if;
+  update public.game_actions
+    set status = case when p_ok then 'done' else 'failed' end, result = left(p_result, 300), done_at = now()
+    where id = p_id and workspace_id = ws
+    returning adonis_log_id into log_id;
+  if log_id is not null then
+    update public.adonis_logs
+      set reversal_status = case when p_ok then 'done' else 'failed' end, reversal_result = left(p_result, 300)
+      where id = log_id;
+  end if;
+  return true;
+end $$;
+revoke execute on function public.mantra_pull_game_actions(text) from public;
+revoke execute on function public.mantra_finish_game_action(text, bigint, boolean, text) from public;
+grant execute on function public.mantra_pull_game_actions(text) to anon, authenticated, service_role;
+grant execute on function public.mantra_finish_game_action(text, bigint, boolean, text) to anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------
+-- Appeals (Pro): the person who was punished asks for it to be undone. They sign in with
+-- Roblox and Discord, so we know the action was really against them. They don't need to be a
+-- member of the workspace.
+-- ---------------------------------------------------------------------
+create table if not exists public.appeals (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  adonis_log_id bigint references public.adonis_logs(id) on delete cascade,
+  mod_case_id uuid references public.mod_cases(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
+  roblox_user_id bigint,
+  roblox_username text,
+  discord_id text,
+  reason text not null check (char_length(reason) between 10 and 2000),
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+  decided_by uuid,
+  decided_by_name text,
+  decision_note text,
+  created_at timestamptz not null default now(),
+  decided_at timestamptz,
+  check ((adonis_log_id is not null) <> (mod_case_id is not null))
+);
+create index if not exists appeals_ws_idx on public.appeals(workspace_id, status, created_at desc);
+create unique index if not exists appeals_one_open_adonis on public.appeals(adonis_log_id) where status = 'pending';
+create unique index if not exists appeals_one_open_case on public.appeals(mod_case_id) where status = 'pending';
+alter table public.appeals enable row level security;
+grant select on public.appeals to authenticated;
+grant all on public.appeals to service_role;
+drop policy if exists appeals_read on public.appeals;
+create policy appeals_read on public.appeals for select to authenticated
+  using (public.mantra_has_role(workspace_id, 'manager') or user_id = (select public.mantra_uid()));
+
+alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
+alter table public.bot_jobs add constraint bot_jobs_kind_check
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands', 'reverse_case'));
+
+-- Evidence files (screenshots, clips). Private: the website hands out short-lived links.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('evidence', 'evidence', false, 8388608,
+  array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'])
+on conflict (id) do update set public = false, file_size_limit = 8388608,
+  allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'];
+
 commit;

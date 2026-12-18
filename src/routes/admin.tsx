@@ -90,7 +90,7 @@ import { confirmed, asked } from "@/components/mantra/blocks";
 import { adminResetPin } from "@/lib/mantra/pin.functions";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Portal · Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Portal | Mantra" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
     typeof search["tab"] === "string" && search["tab"] in tabLabel
       ? { tab: search["tab"] as Tab }

@@ -127,6 +127,9 @@ export const getWorkspace = createServerFn({ method: "GET" })
       adonis_enabled: workspace.adonis_enabled ?? false,
       adonis_min_rank: workspace.adonis_min_rank ?? 0,
       adonis_commands: workspace.adonis_commands ?? [],
+      adonis_review_enabled: workspace.adonis_review_enabled ?? true,
+      adonis_review_commands: workspace.adonis_review_commands ?? [],
+      appeals_enabled: workspace.appeals_enabled ?? true,
       music_enabled: workspace.music_enabled ?? true,
       music_tracks: workspace.music_tracks ?? [],
       my_role: role,
@@ -268,6 +271,18 @@ const workspacePatch = z
           .regex(/^[a-z0-9_:!-]{1,40}$/),
       )
       .max(100),
+    adonis_review_enabled: z.boolean(),
+    adonis_review_commands: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toLowerCase()
+          .regex(/^[a-z0-9_:!-]{1,40}$/),
+      )
+      .max(100),
+    appeals_enabled: z.boolean(),
+    appeal_message: z.string().trim().max(500).nullable(),
     music_enabled: z.boolean(),
     music_tracks: z
       .array(

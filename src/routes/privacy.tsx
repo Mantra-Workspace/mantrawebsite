@@ -6,12 +6,12 @@ import { socialMeta } from "@/lib/seo";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy · Mantra" },
+      { title: "Privacy | Mantra" },
       {
         name: "description",
         content: "What Mantra collects, who can see it and how to delete it.",
       },
-      ...socialMeta("Privacy · Mantra", "What Mantra collects, who can see it and how to delete it."),
+      ...socialMeta("Privacy | Mantra", "What Mantra collects, who can see it and how to delete it."),
     ],
   }),
   component: Privacy,

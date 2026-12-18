@@ -47,13 +47,13 @@ export const Route = createFileRoute("/auth")({
   },
   head: () => ({
     meta: [
-      { title: "Log In or Sign Up · Mantra" },
+      { title: "Log In or Sign Up | Mantra" },
       {
         name: "description",
         content: "Log in or create your Mantra account with Roblox and Discord.",
       },
       ...socialMeta(
-        "Log In or Sign Up · Mantra",
+        "Log In or Sign Up | Mantra",
         "Log in or create your Mantra account with Roblox and Discord.",
       ),
     ],

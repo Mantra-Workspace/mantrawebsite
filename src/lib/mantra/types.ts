@@ -82,6 +82,10 @@ export interface Workspace {
   adonis_commands: string[];
   music_enabled: boolean;
   music_tracks: MusicTrack[];
+  adonis_review_enabled: boolean;
+  adonis_review_commands: string[];
+  appeals_enabled: boolean;
+  appeal_message: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -144,6 +148,45 @@ export interface AdonisLog {
   server_id: string | null;
   created_at: string;
   posted_at: string | null;
+  target_user_id?: number | null;
+  target_username?: string | null;
+  is_punishment?: boolean;
+  review_status?: ReviewStatus;
+  evidence?: Evidence[];
+  evidence_note?: string | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  review_note?: string | null;
+  reversal_status?: "none" | "queued" | "done" | "failed" | "not_needed";
+  reversal_result?: string | null;
+}
+
+export type ReviewStatus = "none" | "needs_evidence" | "pending" | "approved" | "declined";
+/** A file in the private evidence bucket (url is a short-lived signed link) or a pasted link. */
+export interface Evidence {
+  kind: "file" | "link";
+  name: string;
+  path?: string;
+  type?: string;
+  url: string;
+  added_by?: string;
+  added_at?: string;
+}
+
+export interface Appeal {
+  id: string;
+  workspace_id: string;
+  adonis_log_id: number | null;
+  mod_case_id: string | null;
+  roblox_user_id: number | null;
+  roblox_username: string | null;
+  discord_id: string | null;
+  reason: string;
+  status: "pending" | "accepted" | "declined";
+  decided_by_name: string | null;
+  decision_note: string | null;
+  created_at: string;
+  decided_at: string | null;
 }
 
 /** Per-command bot rules: who may use it and whether it is logged. */

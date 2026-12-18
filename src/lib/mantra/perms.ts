@@ -11,6 +11,7 @@ export type Perm =
   | "leave_review"
   | "records"
   | "moderation"
+  | "review"
   | "announce"
   | "documents"
   | "wall"
@@ -28,6 +29,11 @@ export const PERMS: { key: Perm; label: string; text: string }[] = [
   { key: "leave_review", label: "Review leave", text: "Approve or decline leave requests" },
   { key: "records", label: "Staff records", text: "Promotions, warnings and notes on staff" },
   { key: "moderation", label: "Moderation cases", text: "Open and close Discord moderation cases" },
+  {
+    key: "review",
+    label: "Review punishments",
+    text: "Approve or decline in-game punishments and appeals",
+  },
   { key: "announce", label: "Announcements", text: "Post announcements and pin wall posts" },
   { key: "documents", label: "Documents", text: "Write and edit handbooks and guides" },
   { key: "wall", label: "Team wall", text: "Post on the team wall" },

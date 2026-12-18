@@ -45,6 +45,8 @@ export interface PlanLimits {
   leaderboard: boolean;
   custom_commands: boolean;
   quota_reports: boolean;
+  appeals: boolean;
+  player_history: boolean;
   max_custom_commands: number;
 }
 
@@ -79,6 +81,12 @@ export const PLAN_FEATURES: { key: keyof PlanLimits; label: string; text: string
     text: "Your own slash commands with set replies",
   },
   { key: "quota_reports", label: "Weekly quota report", text: "Posted to Discord every Monday" },
+  { key: "appeals", label: "Appeals", text: "Punished players can ask for a review" },
+  {
+    key: "player_history",
+    label: "Player history",
+    text: "Look up every action on any player or Discord user",
+  },
   { key: "feature_requests", label: "Feature requests", text: "Ask us to build something for you" },
 ];
 
@@ -114,6 +122,8 @@ const BUILT_IN: Record<PlanTier, Partial<PlanLimits>> = {
     session_reminders: true,
     slot_claims: true,
     leaderboard: true,
+    appeals: true,
+    player_history: true,
   },
   ultra: {
     name: "Ultra",
@@ -129,6 +139,8 @@ const BUILT_IN: Record<PlanTier, Partial<PlanLimits>> = {
     session_reminders: true,
     slot_claims: true,
     leaderboard: true,
+    appeals: true,
+    player_history: true,
     custom_commands: true,
     quota_reports: true,
     feature_requests: true,
@@ -155,6 +167,8 @@ function normalisePlan(row: Record<string, unknown>): PlanLimits {
     leaderboard: false,
     custom_commands: false,
     quota_reports: false,
+    appeals: false,
+    player_history: false,
     max_custom_commands: 0,
     ...builtIn,
     ...present(r),
@@ -212,6 +226,8 @@ const planValues = z
     leaderboard: z.boolean(),
     custom_commands: z.boolean(),
     quota_reports: z.boolean(),
+    appeals: z.boolean(),
+    player_history: z.boolean(),
   })
   .partial();
 
