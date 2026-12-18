@@ -513,7 +513,9 @@ export const saveRankRoles = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     await requireRole(context, data.id, "admin");
-    const rows = data.rows.map((r) => ({
+    // One row per rank: a postgres upsert refuses to touch the same key twice in one command.
+    const byRank = new Map(data.rows.map((r) => [r.roblox_rank, r] as const));
+    const rows = [...byRank.values()].map((r) => ({
       ...r,
       workspace_id: data.id,
       updated_at: new Date().toISOString(),
