@@ -28,8 +28,10 @@ import {
   CustomCommandsSection,
   QuotaReportSection,
 } from "@/components/mantra/bot-commands";
+import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/bot")({
+  head: () => ({ meta: [{ title: "Bot & roles · Mantra" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (
     search: Record<string, unknown>,
   ): { tab?: "members" | "channels" | "commands" | "safety" } =>
@@ -656,7 +658,13 @@ function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
               <button
                 className="icon-btn"
                 aria-label="Remove bind"
-                onClick={() => remove.mutate(b.id)}
+                onClick={() =>
+                  void confirmed("Remove this role bind?", {
+                    body: "New members stop getting this Discord role for that rank. Roles already given are not taken away.",
+                    confirmLabel: "Remove",
+                    danger: true,
+                  }).then((ok) => ok && remove.mutate(b.id))
+                }
               >
                 <Trash2 size={14} />
               </button>

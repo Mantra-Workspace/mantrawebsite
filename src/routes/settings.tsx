@@ -31,9 +31,16 @@ import { signOut } from "@/lib/mantra/oauth";
 import { PinInput } from "@/components/mantra/pin-input";
 import { getPinStatus, removeAccountPin, setAccountPin } from "@/lib/mantra/pin.functions";
 import { useTheme, type ThemeChoice } from "@/lib/mantra/theme";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/settings")({
-  head: () => ({ meta: [{ title: "Settings · Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Settings · Mantra" },
+      { name: "robots", content: "noindex" },
+      ...socialMeta("Settings · Mantra", "Your Mantra account settings."),
+    ],
+  }),
   component: SettingsPage,
 });
 

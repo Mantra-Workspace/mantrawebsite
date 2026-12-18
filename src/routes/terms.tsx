@@ -1,15 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { EditableLegal } from "@/components/mantra/legal";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Mantra Terms" },
+      { title: "Terms · Mantra" },
       {
         name: "description",
         content: "The rules for using Mantra, the Mantra bot and the Mantra API.",
       },
+      ...socialMeta("Terms · Mantra", "The rules for using Mantra, the Mantra bot and the Mantra API."),
     ],
   }),
   component: Terms,

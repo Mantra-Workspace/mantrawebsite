@@ -386,13 +386,18 @@ export function PricingSection({ head = true }: { head?: boolean }) {
                 ))}
               </ul>
               {paid ? (
-                <Link
-                  to="/support"
-                  search={{ topic: "billing" }}
+                // Opens the pricing page's "Ask about" form, which needs no account.
+                <button
+                  type="button"
                   className="btn btn-outline btn-block"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("mantra:plan-inquiry", { detail: { plan: p.base_tier } }),
+                    )
+                  }
                 >
-                  Get {planLabel(p)}
-                </Link>
+                  Ask about {planLabel(p)}
+                </button>
               ) : (
                 <Link to="/auth" className="btn btn-light btn-block">
                   Start for free
@@ -487,7 +492,7 @@ export function CtaSection() {
       <p>Free to start. Upgrade when your team grows.</p>
       <div className="hero-actions">
         <Link to="/auth" className="btn btn-light btn-lg">
-          Get started <ArrowRight size={16} />
+          Sign Up <ArrowRight size={16} />
         </Link>
         <Link to="/features" className="btn btn-ghost btn-lg">
           See features

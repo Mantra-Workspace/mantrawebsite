@@ -4,20 +4,21 @@ import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { FlowAnimation } from "@/components/mantra/flow";
 import { CtaSection, useCases, usePlanList } from "@/components/mantra/marketing";
 import { useReveal } from "@/components/mantra/ui";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Mantra" },
+      { title: "Mantra · Staff management for Roblox groups" },
       {
         name: "description",
         content:
           "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
       },
-      { property: "og:title", content: "Mantra" },
-      { property: "og:description", content: "Staff management for Roblox groups." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...socialMeta(
+        "Mantra · Discord and Roblox, in one workspace",
+        "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
+      ),
     ],
   }),
   component: Landing,
@@ -68,7 +69,7 @@ function Landing() {
           </p>
           <div className="hero-actions intro-3">
             <Link to="/auth" className="btn btn-light btn-lg">
-              Get started <ArrowRight size={16} />
+              Sign Up <ArrowRight size={16} />
             </Link>
             <Link to="/features" className="btn btn-outline btn-lg">
               See features

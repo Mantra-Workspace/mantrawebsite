@@ -99,7 +99,12 @@ export function LinkedServers({ ws, admin }: { ws: WorkspaceSummary; admin: bool
               type="button"
               className="btn btn-ghost btn-sm"
               disabled={newCode.isPending}
-              onClick={() => newCode.mutate()}
+              onClick={() =>
+                void confirmed("Generate a new department code?", {
+                  body: "The old code stops working. Server admins will need the new code to run /setup.",
+                  confirmLabel: "New code",
+                }).then((ok) => ok && newCode.mutate())
+              }
             >
               <RefreshCw size={13} /> New code
             </button>

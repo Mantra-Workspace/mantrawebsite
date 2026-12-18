@@ -10,7 +10,10 @@ import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@
 import type { MantraDocument, Session, StaffMember } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
 
-export const Route = createFileRoute("/w/$workspaceId/documents")({ component: DocumentsPage });
+export const Route = createFileRoute("/w/$workspaceId/documents")({
+  head: () => ({ meta: [{ title: "Documents · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: DocumentsPage,
+});
 
 function DocumentsPage() {
   const { workspaceId } = Route.useParams();
@@ -153,7 +156,21 @@ function DocumentsPage() {
         <Empty
           icon={<FileText size={22} />}
           title="No documents yet"
-          text="Write your staff handbook, training guide or rules."
+          text={
+            manager
+              ? "Write your first staff handbook, training guide or rules page. Staff can read it any time."
+              : "When a manager writes a handbook, guide or rules page, it shows up here."
+          }
+          action={
+            manager ? (
+              <button
+                className="btn btn-light btn-sm"
+                onClick={() => setEditing({ title: "", category: "General", content: "" })}
+              >
+                <Plus size={14} /> Write first document
+              </button>
+            ) : undefined
+          }
         />
       ) : (
         <div className="docs">

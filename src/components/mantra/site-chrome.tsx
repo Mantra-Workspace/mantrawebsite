@@ -185,7 +185,7 @@ export function SiteNav() {
                 Log In
               </Link>
               <Link to="/auth" search={{ mode: "signup" }} className="mk-nav__cta">
-                Join the Beta
+                Sign Up
               </Link>
             </>
           )}
@@ -232,6 +232,21 @@ export function SiteNav() {
               {p.label}
             </Link>
           ))}
+          {!user && (
+            <>
+              <Link to="/auth" className="mk-nav__sheet-login" onClick={() => setOpen(false)}>
+                Log In
+              </Link>
+              <Link
+                to="/auth"
+                search={{ mode: "signup" }}
+                className="mk-nav__sheet-cta"
+                onClick={() => setOpen(false)}
+              >
+                Sign Up
+              </Link>
+            </>
+          )}
         </nav>
       )}
     </header>

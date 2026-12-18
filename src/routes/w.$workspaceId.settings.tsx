@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   ApiSection,
@@ -14,6 +14,7 @@ import { ErrorNote, Field, formatMinutes, PageHeader } from "@/components/mantra
 import { InviteCard, MembersList, RanksAccess } from "@/components/mantra/access-settings";
 import { SessionTypesEditor } from "@/components/mantra/session-types";
 import { deleteWorkspace, rotateCode } from "@/lib/mantra/api.functions";
+import { leaveWorkspace } from "@/lib/mantra/workspace.functions";
 import { useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { QuotaMode, WorkspaceSummary } from "@/lib/mantra/types";
 import { Select } from "@/components/mantra/controls";
@@ -53,6 +54,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
 ];
 
 export const Route = createFileRoute("/w/$workspaceId/settings")({
+  head: () => ({ meta: [{ title: "Settings · Mantra" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { tab?: SettingsTab } =>
     ["access", "sessions", "connections", "plan"].includes(String(search["tab"]))
       ? { tab: search["tab"] as SettingsTab }
@@ -127,6 +129,7 @@ function SettingsPage() {
           </>
         )}
       </fieldset>
+      {tab === "access" && ws.my_role !== "owner" && <LeaveWorkspace ws={ws} />}
     </div>
   );
 }
@@ -258,6 +261,48 @@ function CopyField({ value, label }: { value: string; label: string }) {
     >
       <code>{value}</code> {done ? <Check size={14} /> : <Copy size={14} />}
     </button>
+  );
+}
+
+/** Anyone but the owner can leave. Shown outside the admin-only fieldset. */
+function LeaveWorkspace({ ws }: { ws: WorkspaceSummary }) {
+  const leave = useServerFn(leaveWorkspace);
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const leaveRun = useMutation({
+    mutationFn: () => leave({ data: { id: ws.id } }),
+    onSuccess: () => {
+      toast.success(`You left ${ws.name}.`);
+      void client.invalidateQueries({ queryKey: ["workspaces"] });
+      void navigate({ to: "/dashboard" });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <section className="card section-card">
+      <div className="leave-row">
+        <div className="list-grow">
+          <strong>Leave workspace</strong>
+          <p className="muted">
+            You lose access until you use the invite again. Your posts and records stay.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          disabled={leaveRun.isPending}
+          onClick={() =>
+            void confirmed(`Leave ${ws.name}?`, {
+              body: "You lose access to this workspace until you join again.",
+              confirmLabel: "Leave",
+              danger: true,
+            }).then((ok) => ok && leaveRun.mutate())
+          }
+        >
+          <LogOut size={14} /> {leaveRun.isPending ? "Leaving…" : "Leave workspace"}
+        </button>
+      </div>
+    </section>
   );
 }
 
