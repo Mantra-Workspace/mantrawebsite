@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -35,6 +35,27 @@ type Hit = {
 /** One search box for everything in the workspace. Opened from the sidebar. */
 export function WorkspaceSearchButton({ workspaceId }: { workspaceId: string }) {
   const [open, setOpen] = useState(false);
+  // The button shows a "/" key hint, so make that shortcut (and Ctrl/Cmd+K) work.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const typing =
+        !!t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable);
+      const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !typing;
+      const cmdK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k";
+      if (slash || cmdK) {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <>
       <button type="button" className="side-search" onClick={() => setOpen(true)}>

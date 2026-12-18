@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
+import { supabasePublishableKey, supabaseUrl } from "./public-env.server";
 import { hasSiteRole, requireSiteRole } from "./access.server";
 import { anonClient, serviceClient } from "./service.server";
 
@@ -574,17 +576,24 @@ export const getAccountSettings = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
     const m = (context.user.user_metadata ?? {}) as Record<string, unknown>;
-    const { count } = await serviceClient()
-      .from("push_subscriptions")
-      .select("endpoint", { count: "exact", head: true })
-      .eq("user_id", context.userId);
+    // Push device count is a nice-to-have: never let it block the settings page.
+    let count = 0;
+    try {
+      const res = await serviceClient()
+        .from("push_subscriptions")
+        .select("endpoint", { count: "exact", head: true })
+        .eq("user_id", context.userId);
+      count = res.count ?? 0;
+    } catch {
+      count = 0;
+    }
     return {
       prefs: {
         ...DEFAULT_PREFS,
         ...((m["notification_prefs"] as Partial<NotificationPrefs>) ?? {}),
       },
       termsAcceptedAt: (m["terms_accepted_at"] as string | undefined) ?? null,
-      pushDevices: count ?? 0,
+      pushDevices: count,
       email: context.user.email?.endsWith(".invalid") ? null : (context.user.email ?? null),
     };
   });
@@ -600,12 +609,38 @@ export const saveNotificationPrefs = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    const db = serviceClient();
-    const { data: u } = await db.auth.admin.getUserById(context.userId);
-    if (!u?.user) throw new Error("Please sign in again.");
-    const { error } = await db.auth.admin.updateUserById(context.userId, {
-      user_metadata: { ...(u.user.user_metadata ?? {}), notification_prefs: data },
-    });
-    if (error) throw new Error("Your settings could not be saved.");
+    let saved = false;
+    try {
+      const db = serviceClient();
+      const { data: u } = await db.auth.admin.getUserById(context.userId);
+      if (!u?.user) throw new Error("Please sign in again.");
+      const { error } = await db.auth.admin.updateUserById(context.userId, {
+        user_metadata: { ...(u.user.user_metadata ?? {}), notification_prefs: data },
+      });
+      if (error) throw new Error("Your settings could not be saved.");
+      saved = true;
+    } catch (e) {
+      if (e instanceof Error && e.message === "Please sign in again.") throw e;
+      // No admin key on this server (local dev): save with the member's own session instead.
+    }
+    if (!saved) {
+      // Bearer sign-in: update the user's own metadata with their token (RLS auth path).
+      const url = supabaseUrl();
+      const key = supabasePublishableKey();
+      const token = getRequest().headers.get("authorization");
+      if (context.session !== "supabase" || !url || !key || !token) {
+        throw new Error("Your settings could not be saved.");
+      }
+      const res = await fetch(`${url}/auth/v1/user`, {
+        method: "PUT",
+        headers: {
+          apikey: key,
+          Authorization: token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ data: { notification_prefs: data } }),
+      });
+      if (!res.ok) throw new Error("Your settings could not be saved.");
+    }
     return { ok: true };
   });

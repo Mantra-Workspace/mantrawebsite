@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { RefreshCw, Search, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { Download, RefreshCw, Search, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { confirmed } from "@/components/mantra/blocks";
 import { Select } from "@/components/mantra/controls";
 import { addStaffByUsername } from "@/lib/mantra/workspace.functions";
@@ -102,6 +102,59 @@ function StaffPage() {
   );
   const manager = can(ws?.my_role, "manager");
 
+  function exportCsv() {
+    const cell = (v: string | number | null | undefined) =>
+      `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const lines = [
+      [
+        "Display name",
+        "Roblox username",
+        "Roblox ID",
+        "Rank",
+        "Rank number",
+        "Status",
+        "Points this week",
+        "Weekly quota",
+        "Synced",
+      ]
+        .map(cell)
+        .join(","),
+    ];
+    for (const s of rows) {
+      const m = points.get(Number(s.roblox_user_id)) ?? 0;
+      lines.push(
+        [
+          s.display_name ?? "",
+          s.roblox_username,
+          s.roblox_user_id,
+          s.rank_name,
+          s.rank_number,
+          s.status,
+          m,
+          quota,
+          s.synced_at,
+        ]
+          .map(cell)
+          .join(","),
+      );
+    }
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(ws?.name ?? "workspace")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")}-staff-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`Exported ${rows.length} staff to CSV.`);
+  }
+
   return (
     <div className="page">
       <PageHeader
@@ -109,21 +162,28 @@ function StaffPage() {
         title="Your team"
         text={`Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group. Weekly quota: ${quota ? `${formatPoints(quota)} points` : "not set"}.`}
         actions={
-          manager && (
-            <>
-              <button className="btn btn-outline" onClick={() => setAdding(true)}>
-                <UserPlus size={15} /> Add staff
+          <>
+            {rows.length > 0 && (
+              <button className="btn btn-ghost" onClick={exportCsv}>
+                <Download size={15} /> Export CSV
               </button>
-              <button
-                className="btn btn-light"
-                onClick={() => runSync.mutate()}
-                disabled={runSync.isPending}
-              >
-                <RefreshCw size={15} className={runSync.isPending ? "spin" : ""} />{" "}
-                {runSync.isPending ? "Syncing…" : "Sync from Roblox"}
-              </button>
-            </>
-          )
+            )}
+            {manager && (
+              <>
+                <button className="btn btn-outline" onClick={() => setAdding(true)}>
+                  <UserPlus size={15} /> Add staff
+                </button>
+                <button
+                  className="btn btn-light"
+                  onClick={() => runSync.mutate()}
+                  disabled={runSync.isPending}
+                >
+                  <RefreshCw size={15} className={runSync.isPending ? "spin" : ""} />{" "}
+                  {runSync.isPending ? "Syncing…" : "Sync from Roblox"}
+                </button>
+              </>
+            )}
+          </>
         }
       />
 
@@ -170,8 +230,8 @@ function StaffPage() {
           }
         />
       ) : (
-        <div className="table-wrap card">
-          <table className="table">
+        <div className="table-wrap card staff-wrap">
+          <table className="table staff-table">
             <thead>
               <tr>
                 <th>Member</th>
@@ -191,7 +251,7 @@ function StaffPage() {
                     onClick={() => manager && setEditing(s)}
                     className={manager ? "clickable" : ""}
                   >
-                    <td>
+                    <td data-label="Member">
                       <div className="person">
                         <Avatar
                           name={s.roblox_username}
@@ -203,12 +263,12 @@ function StaffPage() {
                         </span>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Rank">
                       <span className="rank-pill">
                         <b>{s.rank_number}</b> {s.rank_name}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="This week">
                       <div className="quota">
                         <span>{formatPoints(m)} pts</span>
                         <span className={`quota-bar ${pct >= 100 ? "is-met" : ""}`}>
@@ -216,12 +276,14 @@ function StaffPage() {
                         </span>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={`chip chip-${s.status}`}>
                         {s.status === "loa" ? "LOA" : s.status}
                       </span>
                     </td>
-                    <td className="muted">{timeAgo(s.synced_at)}</td>
+                    <td className="muted" data-label="Synced">
+                      {timeAgo(s.synced_at)}
+                    </td>
                   </tr>
                 );
               })}
