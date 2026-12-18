@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { requireSiteRole } from "./access.server";
+import { serviceClient } from "./service.server";
+import type { Evidence } from "./types";
 
 // Mantra Moderation: the moderation bot for Mantra's own Discord server
 // (github.com/Mantra-Workspace/moderationbot). Site moderators and admins change its
@@ -50,6 +52,9 @@ export interface ModBotServer {
   automations: Automations;
   discord_channels: DiscordRef[];
   discord_roles: DiscordRef[];
+  review_enabled?: boolean;
+  review_channel_id?: string | null;
+  reviewer_role_ids?: string[];
 }
 export interface ModBotInfo {
   last_seen: string | null;
@@ -70,7 +75,15 @@ export interface ModBotCase {
   source: "command" | "automation";
   automation: string | null;
   created_at: string;
+  review_status?: ReviewStatus | null;
+  evidence?: Evidence[];
+  moderator_note?: string | null;
+  reviewer_name?: string | null;
+  review_note?: string | null;
+  reviewed_at?: string | null;
+  undo_result?: string | null;
 }
+export type ReviewStatus = "pending" | "changes_requested" | "approved" | "declined";
 export interface MantraUpdate {
   id: string;
   title: string;
@@ -164,6 +177,9 @@ export const saveModBot = createServerFn({ method: "POST" })
       log_channel_id: snowflake.nullable().optional(),
       updates_channel_id: snowflake.nullable().optional(),
       mod_role_ids: z.array(snowflake).max(20).optional(),
+      review_enabled: z.boolean().optional(),
+      review_channel_id: snowflake.nullable().optional(),
+      reviewer_role_ids: z.array(snowflake).max(20).optional(),
       automations: z
         .object({
           spam: rule,
@@ -246,6 +262,157 @@ export const saveMantraUpdate = createServerFn({ method: "POST" })
               kind: values.kind ?? "new",
               status: post ? "queued" : "draft",
             });
+    if (error) fail(error);
+    return { ok: true };
+  });
+
+// ------------------------------------------------------------------ moderators' own cases
+// Anyone signed in can open /mod-cases, but only ever sees and changes the cases where they
+// were the moderator, matched by the Discord account they signed in with.
+
+const FILE_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+};
+
+type Ctx = { userId: string; user: { user_metadata?: Record<string, unknown> } };
+
+async function myDiscordId(ctx: Ctx) {
+  const v = ctx.user.user_metadata?.["discord_id"];
+  if (typeof v === "string" && v) return v;
+  const { data } = await serviceClient()
+    .from("verified_accounts")
+    .select("discord_id")
+    .eq("user_id", ctx.userId)
+    .maybeSingle();
+  return (data as { discord_id?: string } | null)?.discord_id ?? null;
+}
+
+async function signed(rows: ModBotCase[]) {
+  const paths = rows.flatMap((r) => (r.evidence ?? []).filter((e) => e.path).map((e) => e.path!));
+  if (!paths.length) return rows;
+  const { data } = await serviceClient().storage.from("evidence").createSignedUrls(paths, 3600);
+  const urls = new Map((data ?? []).map((d) => [d.path, d.signedUrl]));
+  return rows.map((r) => ({
+    ...r,
+    evidence: (r.evidence ?? []).map((e) => (e.path ? { ...e, url: urls.get(e.path) ?? "" } : e)),
+  }));
+}
+
+async function myCase(ctx: Ctx, id: string) {
+  const discord = await myDiscordId(ctx);
+  if (!discord) throw new Error("Sign in with the Discord account you moderate with.");
+  const { data, error } = await serviceClient()
+    .from("modbot_cases")
+    .select("*")
+    .eq("id", id)
+    .eq("moderator_id", discord)
+    .maybeSingle();
+  if (error) fail(error);
+  if (!data) throw new Error("That case isn't yours, or it's gone.");
+  const c = data as ModBotCase;
+  if (c.review_status === "approved" || c.review_status === "declined")
+    throw new Error("This case was already reviewed, so it can't be changed.");
+  return c;
+}
+
+/** After a change: the review post refreshes, and a held case goes back to the reviewers. */
+function resubmit(c: ModBotCase, send: boolean) {
+  return {
+    review_dirty: true,
+    ...(send && c.review_status === "changes_requested"
+      ? { review_status: "pending", review_note: null }
+      : {}),
+  };
+}
+
+export const listMyModCases = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const discord = await myDiscordId(context);
+    if (!discord) return { linked: false, cases: [] as ModBotCase[] };
+    const { data, error } = await serviceClient()
+      .from("modbot_cases")
+      .select("*")
+      .eq("moderator_id", discord)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) fail(error);
+    return { linked: true, cases: await signed((data ?? []) as ModBotCase[]) };
+  });
+
+export const updateMyModCase = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id: z.string().uuid(),
+      link: z.string().trim().url().max(500).optional(),
+      file: z
+        .object({
+          name: z.string().trim().min(1).max(120),
+          dataUrl: z.string().max(11_500_000, "Pick a file under 8 MB."),
+        })
+        .optional(),
+      /** Remove the evidence at this position. */
+      remove: z.number().int().min(0).max(20).optional(),
+      note: z.string().trim().max(1000).optional(),
+      /** Send a case that has changes requested back to the reviewers. */
+      send: z.boolean().optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const c = await myCase(context, data.id);
+    const db = serviceClient();
+    const list = [...(c.evidence ?? [])];
+    const by = String(context.user.user_metadata?.["full_name"] ?? "Moderator");
+    const at = new Date().toISOString();
+    if ((data.link || data.file) && list.length >= 10)
+      throw new Error("10 pieces of evidence at most.");
+    if (data.link) {
+      if (!/^https:\/\//.test(data.link)) throw new Error("Links have to start with https://");
+      list.push({
+        kind: "link",
+        name: data.link.replace(/^https:\/\//, "").slice(0, 80),
+        url: data.link,
+        added_by: by,
+        added_at: at,
+      });
+    }
+    if (data.file) {
+      const m = /^data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(data.file.dataUrl);
+      const ext = m ? FILE_TYPES[m[1]!] : undefined;
+      if (!m || !ext) throw new Error("Use a picture (PNG, JPG, WEBP, GIF) or a clip (MP4, WEBM).");
+      const bytes = Uint8Array.from(atob(m[2]!), (ch) => ch.charCodeAt(0));
+      if (bytes.length > 8 * 1_048_576) throw new Error("Pick a file under 8 MB.");
+      const path = `modbot/${c.id}/${crypto.randomUUID()}.${ext}`;
+      const up = await db.storage
+        .from("evidence")
+        .upload(path, bytes, { contentType: m[1]!, upsert: false });
+      if (up.error) throw new Error("The file couldn't be uploaded. Try again.");
+      list.push({
+        kind: "file",
+        name: data.file.name,
+        path,
+        type: m[1]!,
+        url: "",
+        added_by: by,
+        added_at: at,
+      });
+    }
+    if (data.remove !== undefined) {
+      const [gone] = list.splice(data.remove, 1);
+      if (gone?.path) await db.storage.from("evidence").remove([gone.path]);
+    }
+    const patch: Record<string, unknown> = {
+      evidence: list.map(({ url, ...e }) => (e.path ? e : { ...e, url })),
+      ...resubmit(c, !!data.send),
+    };
+    if (data.note !== undefined) patch["moderator_note"] = data.note || null;
+    const { error } = await db.from("modbot_cases").update(patch).eq("id", c.id);
     if (error) fail(error);
     return { ok: true };
   });

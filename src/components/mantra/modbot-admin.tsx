@@ -115,6 +115,13 @@ const RULES: {
   },
 ];
 
+const REVIEW_LABEL = {
+  pending: "Needs review",
+  changes_requested: "Changes requested",
+  approved: "Approved",
+  declined: "Declined",
+} as const;
+
 function online(lastSeen: string | null) {
   return !!lastSeen && Date.now() - new Date(lastSeen).getTime() < 3 * 60 * 1000;
 }
@@ -265,6 +272,9 @@ export function ModBotTab() {
             updates_channel_id: draft.updates_channel_id,
             mod_role_ids: draft.mod_role_ids,
             automations: draft.automations,
+            review_enabled: draft.review_enabled ?? false,
+            review_channel_id: draft.review_channel_id ?? null,
+            reviewer_role_ids: draft.reviewer_role_ids ?? [],
           })
         }
         onDiscard={() => setDraft(saved)}
@@ -392,6 +402,66 @@ function ServerSettings({
       </Section>
 
       <Section
+        title="Review queue"
+        text="When a moderator punishes someone, the bot posts it in the review channel for your reviewers and asks the moderator to add evidence on the website."
+        aside={
+          <Toggle
+            label="Review queue"
+            checked={!!s.review_enabled}
+            onChange={(v) => set({ review_enabled: v })}
+          />
+        }
+      >
+        {s.review_enabled && (
+          <div className="settings-list">
+            <Field label="Review channel" hint="Where cases wait for a reviewer." block>
+              <Select
+                label="Review channel"
+                value={s.review_channel_id ?? null}
+                placeholder="Pick a channel"
+                options={channels}
+                onChange={(v) => set({ review_channel_id: v })}
+              />
+            </Field>
+            <Field
+              label="Reviewer roles"
+              hint="They get pinged for new cases and can approve, request changes or decline. Declining undoes the punishment."
+              block
+            >
+              <div className="modbot-roles">
+                {(s.reviewer_role_ids ?? []).map((id) => (
+                  <span key={id} className="chip">
+                    @{s.discord_roles.find((r) => r.id === id)?.name ?? "deleted role"}
+                    <button
+                      type="button"
+                      aria-label="Remove role"
+                      onClick={() =>
+                        set({
+                          reviewer_role_ids: (s.reviewer_role_ids ?? []).filter((r) => r !== id),
+                        })
+                      }
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+                <Select
+                  size="sm"
+                  label="Add a reviewer role"
+                  value={null}
+                  placeholder="Add a role"
+                  options={s.discord_roles
+                    .filter((r) => !(s.reviewer_role_ids ?? []).includes(r.id))
+                    .map((r) => ({ value: r.id, label: `@${r.name}` }))}
+                  onChange={(v) => set({ reviewer_role_ids: [...(s.reviewer_role_ids ?? []), v] })}
+                />
+              </div>
+            </Field>
+          </div>
+        )}
+      </Section>
+
+      <Section
         title="Mantra automations"
         text="Rules the bot applies by itself. Every time one catches someone, it logs a case."
       >
@@ -458,6 +528,11 @@ function ServerSettings({
             {cases.map((c) => (
               <div key={c.id} className="list-row">
                 <span className={`chip modbot-case-${c.action}`}>{c.action}</span>
+                {c.review_status && (
+                  <span className={`chip modbot-review-${c.review_status}`}>
+                    {REVIEW_LABEL[c.review_status]}
+                  </span>
+                )}
                 <div className="list-grow">
                   <strong>
                     #{c.number} {c.user_name ?? c.user_id}
