@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import {
   Ban,
+  ClipboardCheck,
   Check,
   Circle,
   Flag,
@@ -26,7 +27,9 @@ import {
   SlidersHorizontal,
   Tag,
   Undo2,
+  Upload,
   UserRound,
+  UserSearch,
   UsersRound,
 } from "lucide-react";
 import {
@@ -54,6 +57,7 @@ import {
 import { Select } from "@/components/mantra/controls";
 import { FlagQueue } from "@/components/mantra/flags";
 import { ModBotTab, UpdatesTab } from "@/components/mantra/modbot-admin";
+import { MyActionsTab, PlayerHistoryTab, ReviewQueueTab } from "@/components/mantra/modbot-cases";
 import { TicketList, TicketThread } from "@/components/mantra/support";
 import {
   adminDeleteWorkspace,
@@ -94,10 +98,13 @@ import { adminResetPin } from "@/lib/mantra/pin.functions";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Portal | Mantra" }, { name: "robots", content: "noindex" }] }),
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
-    typeof search["tab"] === "string" && search["tab"] in tabLabel
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab; case?: string } => ({
+    ...(typeof search["tab"] === "string" && search["tab"] in tabLabel
       ? { tab: search["tab"] as Tab }
-      : {},
+      : {}),
+    // A case to open, from the Case buttons in Discord.
+    ...(typeof search["case"] === "string" ? { case: search["case"] } : {}),
+  }),
   component: PortalPage,
 });
 
@@ -112,6 +119,9 @@ type Tab =
   | "support"
   | "moderation"
   | "modbot"
+  | "modactions"
+  | "modreview"
+  | "modhistory"
   | "updates"
   | "accounts"
   | "workspaces"
@@ -126,12 +136,15 @@ const tabLabel: Record<Tab, string> = {
   site: "Site controls",
   team: "Team page",
   legal: "Legal pages",
-  mantra: "Mantra workspace",
+  mantra: "Server & group",
   pictures: "Pictures",
   messages: "Messages",
   support: "Support",
   moderation: "Moderation",
   modbot: "Mantra Moderation",
+  modactions: "My actions",
+  modreview: "Review queue",
+  modhistory: "Player history",
   updates: "Mantra updates",
   accounts: "Accounts",
   workspaces: "Workspaces",
@@ -147,12 +160,15 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   site: "admin",
   team: "admin",
   legal: "admin",
-  mantra: "admin",
+  mantra: "moderator",
   pictures: "moderator",
   messages: "admin",
   support: "staff",
   moderation: "moderator",
   modbot: "moderator",
+  modactions: "staff",
+  modreview: "moderator",
+  modhistory: "moderator",
   updates: "moderator",
   accounts: "moderator",
   workspaces: "moderator",
@@ -174,6 +190,9 @@ const tabIcon: Record<Tab, typeof LayoutGrid> = {
   support: LifeBuoy,
   moderation: Flag,
   modbot: ShieldCheck,
+  modactions: Upload,
+  modreview: ClipboardCheck,
+  modhistory: UserSearch,
   updates: Rocket,
   accounts: UserRound,
   workspaces: LayoutGrid,
@@ -188,7 +207,18 @@ const groups: { title: string; tabs: Tab[] }[] = [
   { title: "Staff portal", tabs: ["overview", "support"] },
   {
     title: "Moderation portal",
-    tabs: ["moderation", "modbot", "updates", "pictures", "accounts", "workspaces"],
+    tabs: [
+      "modactions",
+      "modreview",
+      "modhistory",
+      "moderation",
+      "modbot",
+      "updates",
+      "mantra",
+      "pictures",
+      "accounts",
+      "workspaces",
+    ],
   },
   {
     title: "Admin portal",
@@ -198,7 +228,6 @@ const groups: { title: string; tabs: Tab[] }[] = [
       "announcements",
       "team",
       "legal",
-      "mantra",
       "plans",
       "requests",
       "inquiries",
@@ -218,6 +247,7 @@ function PortalPage() {
   const me = useServerFn(getMe);
   const meQ = useQuery({ queryKey: ["me", user?.id], queryFn: () => me(), enabled: !!user });
   const tab: Tab = Route.useSearch().tab ?? "overview";
+  const focusCase = Route.useSearch().case;
   const setTab = (t: Tab) =>
     navigate({ to: "/admin", search: t === "overview" ? {} : { tab: t }, replace: true });
 
@@ -286,6 +316,9 @@ function PortalPage() {
               {current === "support" && <SupportTab />}
               {current === "moderation" && <ModerationTab />}
               {current === "modbot" && <ModBotTab />}
+              {current === "modactions" && <MyActionsTab focus={focusCase} />}
+              {current === "modreview" && <ReviewQueueTab focus={focusCase} />}
+              {current === "modhistory" && <PlayerHistoryTab />}
               {current === "updates" && <UpdatesTab />}
               {current === "accounts" && (
                 <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
