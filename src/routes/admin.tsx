@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft,
   Ban,
   Gavel,
   ClipboardCheck,
@@ -345,7 +344,6 @@ const roleTitle = {
   moderator: "Moderation portal",
   admin: "Admin portal",
 } as const;
-const roleName = { staff: "Site staff", moderator: "Site moderator", admin: "Site admin" } as const;
 
 function PortalPage() {
   const { user, ready } = useMantraAuth();
@@ -396,117 +394,93 @@ function PortalPage() {
     );
 
   return (
-    <>
+    <div className="site">
       <SiteNav />
-      <div className="app">
-        <aside className="side">
-          <Link to="/" className="side-home" title="Back to the Mantra home page">
-            <ArrowLeft size={14} />
-            <span>Mantra home</span>
-          </Link>
-          <div className="modportal-brand">
-            <span className="modportal-icon">
-              <Server size={17} />
-            </span>
-            <span className="switcher-text">
-              <strong>Mantra</strong>
-              <small>{roleName[role]}</small>
-            </span>
-          </div>
-          <nav className="side-nav">
-            <button
-              type="button"
-              className={`side-item ${current === "overview" ? "is-active" : ""}`}
-              onClick={() => setTab("overview")}
-            >
-              <Gauge size={17} />
-              <span className="side-item-text">
-                <span>Overview</span>
-                <small>What's happening</small>
-              </span>
-            </button>
-            {portals.length > 0 && (
-              <div className="portal-list" role="group" aria-label="Portals">
+      <main className="dash-main">
+        <div className="portal">
+          <aside className="portal-side" aria-label="Portal">
+            <div className="portal-group">
+              <button
+                className={`side-item ${current === "overview" ? "is-active" : ""}`}
+                onClick={() => setTab("overview")}
+              >
+                <Gauge size={16} strokeWidth={1.8} />
+                Overview
+              </button>
+            </div>
+            {portals.length > 1 && (
+              <div className="portal-group" role="group" aria-label="Portals">
                 <span className="side-label">Portals</span>
                 {portals.map((p) => (
                   <button
                     key={p.id}
-                    type="button"
-                    className={`portal-pick ${portal?.id === p.id ? "is-active" : ""}`}
+                    className={`side-item ${portal?.id === p.id ? "is-active" : ""}`}
                     aria-pressed={portal?.id === p.id}
                     onClick={() => setTab(p.tabs[0]!)}
                   >
-                    <p.icon size={16} />
-                    <span>{p.label}</span>
+                    <p.icon size={16} strokeWidth={1.8} />
+                    {p.label}
                   </button>
                 ))}
               </div>
             )}
             {portal && (
-              <div className="side-portal-pages" key={portal.id}>
+              <div className="portal-group side-portal-pages" key={portal.id}>
                 <span className="side-label">{portal.label} portal</span>
                 {portal.tabs.map((t) => {
                   const T = TAB[t];
                   return (
                     <button
                       key={t}
-                      type="button"
                       className={`side-item ${current === t ? "is-active" : ""}`}
                       onClick={() => setTab(t)}
                     >
-                      <T.icon size={17} />
-                      <span className="side-item-text">
-                        <span>{T.label}</span>
-                        <small>{T.hint}</small>
-                      </span>
+                      <T.icon size={16} strokeWidth={1.8} />
+                      {T.label}
                     </button>
                   );
                 })}
               </div>
             )}
-          </nav>
-        </aside>
-        <div className="app-main">
-          <main className="app-content" key={current}>
-            <div className="page">
-              {current === "overview" ? (
-                <PortalHero role={role} />
-              ) : (
-                <PageHeader
-                  eyebrow={portal ? `${portal.label} portal` : "Mantra"}
-                  title={info.label}
-                  text={info.text}
-                />
-              )}
-              {current === "overview" && <Overview />}
-              {current === "support" && <SupportTab />}
-              {current === "moderation" && <ModerationTab />}
-              {current === "modbot" && <ModBotTab />}
-              {current === "modactions" && <MyActionsTab focus={focusCase} />}
-              {current === "modreview" && <ReviewQueueTab focus={focusCase} />}
-              {current === "modhistory" && <PlayerHistoryTab />}
-              {current === "modcases" && <CasesTab />}
-              {current === "updates" && <UpdatesTab />}
-              {current === "accounts" && (
-                <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
-              )}
-              {current === "workspaces" && <WorkspacesTab isAdmin={role === "admin"} />}
-              {current === "plans" && <PlansTab />}
-              {current === "requests" && <RequestsTab />}
-              {current === "inquiries" && <InquiriesTab />}
-              {current === "announcements" && <AnnouncementsTab />}
-              {current === "configure" && <ConfigureTab />}
-              {current === "site" && <SiteTab />}
-              {current === "team" && <TeamTab />}
-              {current === "legal" && <LegalTab />}
-              {current === "mantra" && <MantraWorkspaceTab />}
-              {current === "pictures" && <PicturesTab />}
-              {current === "messages" && <MessagesTab />}
-            </div>
-          </main>
+          </aside>
+          <div className="portal-main" key={current}>
+            {current === "overview" ? (
+              <PortalHero role={role} />
+            ) : (
+              <PageHeader
+                eyebrow={portal ? `${portal.label} portal` : "Mantra"}
+                title={info.label}
+                text={info.text}
+              />
+            )}
+            {current === "overview" && <Overview />}
+            {current === "support" && <SupportTab />}
+            {current === "moderation" && <ModerationTab />}
+            {current === "modbot" && <ModBotTab />}
+            {current === "modactions" && <MyActionsTab focus={focusCase} />}
+            {current === "modreview" && <ReviewQueueTab focus={focusCase} />}
+            {current === "modhistory" && <PlayerHistoryTab />}
+            {current === "modcases" && <CasesTab />}
+            {current === "updates" && <UpdatesTab />}
+            {current === "accounts" && (
+              <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
+            )}
+            {current === "workspaces" && <WorkspacesTab isAdmin={role === "admin"} />}
+            {current === "plans" && <PlansTab />}
+            {current === "requests" && <RequestsTab />}
+            {current === "inquiries" && <InquiriesTab />}
+            {current === "announcements" && <AnnouncementsTab />}
+            {current === "configure" && <ConfigureTab />}
+            {current === "site" && <SiteTab />}
+            {current === "team" && <TeamTab />}
+            {current === "legal" && <LegalTab />}
+            {current === "mantra" && <MantraWorkspaceTab />}
+            {current === "pictures" && <PicturesTab />}
+            {current === "messages" && <MessagesTab />}
+          </div>
         </div>
-      </div>
-    </>
+      </main>
+    </div>
   );
 }
 
