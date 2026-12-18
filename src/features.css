@@ -1369,3 +1369,361 @@ label.swatch-custom input {
 .stat.is-active {
   box-shadow: inset 0 0 0 2px var(--m-text);
 }
+
+/* ------------------------------------------------------------ portals */
+.portal-switch {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  margin: 10px 0 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--blk-grey);
+}
+.portal-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m-muted);
+}
+.portal-tab.is-active {
+  background: var(--m-panel);
+  color: var(--m-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.portal-dot {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--m-red);
+}
+.side-label-link {
+  display: block;
+  margin-top: 6px;
+  color: var(--m-dim);
+}
+.side-label-link:hover,
+.side-label-link.is-active {
+  color: var(--m-text);
+}
+.portal-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+}
+.portal-page {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--blk-radius-sm, 18px);
+  background: var(--blk-grey);
+  color: var(--m-text);
+  transition: background 0.2s;
+}
+.portal-page:hover {
+  background: var(--blk-grey-2);
+}
+.portal-page strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15.5px;
+}
+.portal-page small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--m-muted);
+}
+.portal-page .side-badge {
+  margin-left: 0;
+}
+.portal-page-icon,
+.portal-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--m-panel);
+}
+.portal-page-go {
+  flex: none;
+  margin-top: 10px;
+  color: var(--m-dim);
+}
+.portal-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.portal-map {
+  display: grid;
+  gap: 12px;
+}
+.portal-map-head h2 {
+  font-size: 18px;
+}
+.portal-map-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.portal-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 18px;
+  border-radius: var(--blk-radius-sm, 18px);
+  background: var(--blk-grey);
+  color: var(--m-text);
+  transition: background 0.2s;
+}
+.portal-card:hover {
+  background: var(--blk-grey-2);
+}
+.portal-card strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 16px;
+}
+.portal-card strong .side-badge {
+  margin-left: 0;
+}
+.portal-card small {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--m-muted);
+}
+.portal-card-pages {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--m-dim);
+}
+.portal-staff .portal-card-icon {
+  color: var(--m-blue);
+}
+.portal-moderation .portal-card-icon {
+  color: var(--m-red);
+}
+.portal-management .portal-card-icon {
+  color: var(--m-violet);
+}
+.portal-admin .portal-card-icon {
+  color: var(--m-green);
+}
+
+/* ------------------------------------------------------------ player identity */
+.identity-cards {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 16px;
+  background: var(--blk-grey);
+}
+.identity span {
+  display: grid;
+}
+.identity strong {
+  font-size: 15px;
+}
+.identity small {
+  font-size: 12px;
+}
+.identity-pic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--m-panel);
+  object-fit: cover;
+}
+.identity-pic.is-discord {
+  color: #5865f2;
+}
+.identity-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--m-dim);
+}
+
+/* ------------------------------------------------------------ staff source */
+.source-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.source-option {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--blk-grey);
+  color: var(--m-text);
+  text-align: left;
+  cursor: pointer;
+}
+.source-option small {
+  font-size: 12.5px;
+  color: var(--m-muted);
+}
+.source-option.is-active {
+  box-shadow: inset 0 0 0 2px var(--m-text);
+}
+.source-option:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 700px) {
+  .source-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ------------------------------------------------------------ create workspace */
+.create-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.create-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m-dim);
+}
+.create-steps li + li::before {
+  content: "";
+  width: 18px;
+  height: 1px;
+  margin-right: 2px;
+  background: var(--m-line-3);
+}
+.create-steps li span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--blk-grey);
+  font-size: 11.5px;
+}
+.create-steps li.is-current {
+  color: var(--m-text);
+}
+.create-steps li.is-current span {
+  background: var(--m-text);
+  color: var(--m-panel);
+}
+.create-steps li.is-done span {
+  background: var(--m-green);
+  color: #fff;
+}
+.kind-text strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.create-included {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--blk-grey);
+}
+.create-included-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.create-included-item svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--m-green);
+}
+.create-included-item span {
+  display: grid;
+}
+.create-included-item small {
+  font-size: 12.5px;
+  color: var(--m-muted);
+}
+.get-started {
+  display: grid;
+  gap: 8px;
+  padding: 28px;
+}
+.get-started h2 {
+  font-size: 22px;
+}
+.get-started-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+.get-started-option {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 20px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--blk-grey);
+  color: var(--m-text);
+  text-align: left;
+  cursor: pointer;
+}
+.get-started-option strong {
+  margin-top: 6px;
+  font-size: 17px;
+}
+.get-started-option small {
+  font-size: 13.5px;
+  color: var(--m-muted);
+}
+.get-started-option .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .get-started-grid {
+    grid-template-columns: 1fr;
+  }
+}

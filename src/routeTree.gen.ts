@@ -45,6 +45,7 @@ import { Route as WWorkspaceIdSessionsRouteImport } from './routes/w.$workspaceI
 import { Route as WWorkspaceIdSettingsRouteImport } from './routes/w.$workspaceId.settings'
 import { Route as WWorkspaceIdStaffRouteImport } from './routes/w.$workspaceId.staff'
 import { Route as WWorkspaceIdWallRouteImport } from './routes/w.$workspaceId.wall'
+import { Route as WWorkspaceIdPortalPortalRouteImport } from './routes/w.$workspaceId.portal.$portal'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -227,6 +228,12 @@ const WWorkspaceIdWallRoute = WWorkspaceIdWallRouteImport.update({
   path: '/wall',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdPortalPortalRoute =
+  WWorkspaceIdPortalPortalRouteImport.update({
+    id: '/portal/$portal',
+    path: '/portal/$portal',
+    getParentRoute: () => WWorkspaceIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -265,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
+  '/w/$workspaceId/portal/$portal': typeof WWorkspaceIdPortalPortalRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -302,6 +310,7 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId': typeof WWorkspaceIdIndexRoute
+  '/w/$workspaceId/portal/$portal': typeof WWorkspaceIdPortalPortalRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -341,6 +350,7 @@ export interface FileRoutesById {
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
   '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
+  '/w/$workspaceId/portal/$portal': typeof WWorkspaceIdPortalPortalRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -381,6 +391,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/staff'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId/'
+    | '/w/$workspaceId/portal/$portal'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -418,6 +429,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/staff'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId'
+    | '/w/$workspaceId/portal/$portal'
   id:
     | '__root__'
     | '/'
@@ -456,6 +468,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/staff'
     | '/w/$workspaceId/wall'
     | '/w/$workspaceId/'
+    | '/w/$workspaceId/portal/$portal'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -733,6 +746,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdWallRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/portal/$portal': {
+      id: '/w/$workspaceId/portal/$portal'
+      path: '/portal/$portal'
+      fullPath: '/w/$workspaceId/portal/$portal'
+      preLoaderRoute: typeof WWorkspaceIdPortalPortalRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
   }
 }
 
@@ -755,6 +775,7 @@ interface WWorkspaceIdRouteChildren {
   WWorkspaceIdStaffRoute: typeof WWorkspaceIdStaffRoute
   WWorkspaceIdWallRoute: typeof WWorkspaceIdWallRoute
   WWorkspaceIdIndexRoute: typeof WWorkspaceIdIndexRoute
+  WWorkspaceIdPortalPortalRoute: typeof WWorkspaceIdPortalPortalRoute
 }
 
 const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
@@ -776,6 +797,7 @@ const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdStaffRoute: WWorkspaceIdStaffRoute,
   WWorkspaceIdWallRoute: WWorkspaceIdWallRoute,
   WWorkspaceIdIndexRoute: WWorkspaceIdIndexRoute,
+  WWorkspaceIdPortalPortalRoute: WWorkspaceIdPortalPortalRoute,
 }
 
 const WWorkspaceIdRouteWithChildren = WWorkspaceIdRoute._addFileChildren(

@@ -82,6 +82,8 @@ export interface Workspace {
   adonis_commands: string[];
   music_enabled: boolean;
   music_tracks: MusicTrack[];
+  staff_source: "roblox" | "discord" | "both";
+  staff_role_ids: string[];
   adonis_review_enabled: boolean;
   adonis_review_commands: string[];
   appeals_enabled: boolean;
@@ -212,8 +214,14 @@ export interface WorkspaceMember {
 export interface StaffMember {
   id: string;
   workspace_id: string;
-  roblox_user_id: number;
+  /** Null for Discord staff who never linked Roblox. */
+  roblox_user_id: number | null;
+  /** Their Roblox username, or their Discord username if they never linked Roblox. */
   roblox_username: string;
+  discord_id?: string | null;
+  discord_username?: string | null;
+  discord_avatar?: string | null;
+  source?: "roblox" | "discord";
   display_name: string | null;
   rank_number: number;
   rank_name: string;

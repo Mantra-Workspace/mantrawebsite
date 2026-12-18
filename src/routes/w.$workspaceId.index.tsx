@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { DateTile, PageHeader, timeAgo } from "@/components/mantra/ui";
 import { MusicCornerCard } from "@/components/mantra/music-corner";
+import { portalsFor } from "@/components/mantra/portals";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { PERMS, type Perm } from "@/lib/mantra/perms";
@@ -213,6 +214,8 @@ function Overview() {
       )}
 
       {ws && <AttentionCard workspaceId={workspaceId} />}
+
+      {ws && <PortalMap workspaceId={workspaceId} />}
 
       {ws && <MusicCornerCard ws={ws} />}
 
@@ -438,6 +441,54 @@ function AttentionCard({ workspaceId }: { workspaceId: string }) {
             <ArrowRight size={14} />
           </Link>
         ))}
+      </div>
+    </section>
+  );
+}
+
+/** The workspace's portals at a glance, so people know where everything lives. */
+function PortalMap({ workspaceId }: { workspaceId: string }) {
+  const ws = useWorkspace(workspaceId).data;
+  const load = useServerFn(moderationSummary);
+  const summary = useQuery({
+    queryKey: ["mod-summary", workspaceId],
+    queryFn: () => load({ data: { id: workspaceId } }),
+  });
+  const portals = portalsFor(ws?.my_perms);
+  if (!portals.length) return null;
+  return (
+    <section className="portal-map">
+      <div className="portal-map-head">
+        <h2>Where everything is</h2>
+        <p className="muted">
+          Your workspace is split into portals. You see the ones your rank can use.
+        </p>
+      </div>
+      <div className="portal-map-grid">
+        {portals.map((p) => {
+          const waiting = p.pages.reduce(
+            (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
+            0,
+          );
+          return (
+            <Link
+              key={p.id}
+              to="/w/$workspaceId/portal/$portal"
+              params={{ workspaceId, portal: p.id }}
+              className={`portal-card portal-${p.id}`}
+            >
+              <span className="portal-card-icon">
+                <p.icon size={20} />
+              </span>
+              <strong>
+                {p.label}
+                {waiting > 0 && <span className="side-badge">{waiting}</span>}
+              </strong>
+              <small>{p.text}</small>
+              <span className="portal-card-pages">{p.pages.map((pg) => pg.label).join(", ")}</span>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

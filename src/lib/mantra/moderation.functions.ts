@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { memberPerms } from "./access.server";
-import { fetchUserByName } from "./roblox.server";
+import { fetchHeadshots, fetchUserByName } from "./roblox.server";
 import { serviceClient } from "./service.server";
 import type { Perm } from "./perms";
 import type { AdonisLog, Appeal, Evidence, ModCase } from "./types";
@@ -601,8 +601,66 @@ export const playerHistory = createServerFn({ method: "GET" })
           .order("created_at", { ascending: false })
           .limit(50)
       : { data: [] };
+    // Pictures and names for both sides, from their Mantra account or the staff list.
+    const [{ data: link }, { data: staffRow }] = await Promise.all([
+      db
+        .from("verified_accounts")
+        .select("user_id, discord_id, roblox_user_id, roblox_username")
+        .or(
+          [
+            robloxId ? `roblox_user_id.eq.${robloxId}` : null,
+            discordId ? `discord_id.eq.${discordId}` : null,
+          ]
+            .filter(Boolean)
+            .join(",") || "discord_id.eq.0",
+        )
+        .limit(1)
+        .maybeSingle(),
+      db
+        .from("staff_members")
+        .select("discord_username, discord_avatar, roblox_username")
+        .eq("workspace_id", data.id)
+        .or(
+          [
+            robloxId ? `roblox_user_id.eq.${robloxId}` : null,
+            discordId ? `discord_id.eq.${discordId}` : null,
+          ]
+            .filter(Boolean)
+            .join(",") || "discord_id.eq.0",
+        )
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    const v = link as { user_id: string | null; discord_id: string } | null;
+    const s = staffRow as { discord_username: string | null; discord_avatar: string | null } | null;
+    let discordName = s?.discord_username ?? null;
+    let discordAvatar = s?.discord_avatar ?? null;
+    if (v?.user_id && (!discordName || !discordAvatar)) {
+      const { data: u } = await db.auth.admin.getUserById(v.user_id);
+      const meta = (u?.user?.user_metadata ?? {}) as Record<string, unknown>;
+      discordName = discordName ?? (meta["discord_name"] as string | undefined) ?? null;
+      discordAvatar = discordAvatar ?? (meta["discord_avatar"] as string | undefined) ?? null;
+    }
+    if (!discordName && discordId) {
+      const fromCase = (c.data ?? []).find(
+        (x: { target_discord_id?: string | null }) => x.target_discord_id === discordId,
+      ) as { target_name?: string } | undefined;
+      discordName = fromCase?.target_name ?? null;
+    }
+    const robloxAvatar = robloxId
+      ? ((await fetchHeadshots([robloxId]).catch(() => ({}) as Record<number, string>))[robloxId] ??
+        null)
+      : null;
     return {
-      player: { robloxId, robloxName: robloxName ?? (robloxId ? null : q), discordId },
+      player: {
+        robloxId,
+        robloxName: robloxName ?? (robloxId ? null : q),
+        robloxAvatar,
+        discordId: discordId ?? v?.discord_id ?? null,
+        discordName,
+        discordAvatar,
+        verified: !!v,
+      },
       game: await signEvidence((g.data ?? []) as AdonisLog[]),
       discord: (c.data ?? []) as ModCase[],
       appeals: (a.data ?? []) as Appeal[],
