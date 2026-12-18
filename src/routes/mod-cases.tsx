@@ -2,30 +2,45 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Paperclip, Send, ShieldCheck, Upload, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ClipboardCheck,
+  Paperclip,
+  Search,
+  Send,
+  ShieldCheck,
+  Upload,
+  UserSearch,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
-import { Empty, ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
+import { Empty, ErrorNote, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
 import {
   listMyModCases,
   listReviewQueue,
   reviewModCase,
+  searchModHistory,
   updateMyModCase,
   type ModBotCase,
   type ReviewCase,
   type ReviewStatus,
 } from "@/lib/mantra/modbot.functions";
 
-// Mantra Moderation: a moderator's own cases. The bot DMs a link here after every
-// punishment so the moderator can add evidence for the reviewers.
+// Mantra Moderation portal, laid out like a workspace's Moderation portal:
+//   My actions      a moderator's own cases; the bot DMs a link here to add evidence
+//   Review queue    reviewers approve, ask for changes or decline (declining undoes it)
+//   Player history  every case for one member, for reviewers
 
 export const Route = createFileRoute("/mod-cases")({
   head: () => ({
-    meta: [{ title: "Your cases | Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Moderation portal | Mantra" }, { name: "robots", content: "noindex" }],
   }),
-  validateSearch: (s: Record<string, unknown>): { case?: string } =>
-    typeof s["case"] === "string" ? { case: s["case"] } : {},
+  validateSearch: (s: Record<string, unknown>): { case?: string; view?: View } => ({
+    ...(typeof s["case"] === "string" ? { case: s["case"] } : {}),
+    ...(s["view"] === "review" || s["view"] === "history" ? { view: s["view"] } : {}),
+  }),
   component: ModCasesPage,
 });
 
@@ -53,15 +68,25 @@ function readFile(file: File) {
   });
 }
 
+type View = "mine" | "review" | "history";
+
 function ModCasesPage() {
   const { user, ready } = useMantraAuth();
   const navigate = useNavigate();
-  const focus = Route.useSearch().case;
+  const search = Route.useSearch();
+  const focus = search.case;
   const load = useServerFn(listMyModCases);
   const q = useQuery({
     queryKey: ["my-mod-cases", user?.id],
     queryFn: () => load(),
     enabled: !!user,
+  });
+  const loadQueue = useServerFn(listReviewQueue);
+  const queue = useQuery({
+    queryKey: ["mod-review-queue", user?.id],
+    queryFn: () => loadQueue(),
+    enabled: !!user,
+    refetchInterval: 30000,
   });
   useEffect(() => {
     if (ready && !user)
@@ -70,111 +95,199 @@ function ModCasesPage() {
         search: { next: `/mod-cases${focus ? `?case=${focus}` : ""}` },
       });
   }, [ready, user, navigate, focus]);
-  useEffect(() => {
-    if (focus && q.data)
-      document.getElementById(`case-${focus}`)?.scrollIntoView({ block: "center" });
-  }, [focus, q.data]);
-
-  const loadQueue = useServerFn(listReviewQueue);
-  const queue = useQuery({
-    queryKey: ["mod-review-queue", user?.id],
-    queryFn: () => loadQueue(),
-    enabled: !!user,
-  });
-  const [tab, setTab] = useState<"mine" | "review">("mine");
-  const queued = useMemo(() => queue.data?.cases ?? [], [queue.data]);
-  const waiting = queued.filter((c) => c.review_status === "pending" && !c.mine).length;
-  // A Case link from Discord opens the tab the case is in.
-  useEffect(() => {
-    if (focus && queued.some((c) => c.id === focus) && !q.data?.cases.some((c) => c.id === focus))
-      setTab("review");
-  }, [focus, queued, q.data]);
 
   const cases = q.data?.cases ?? [];
+  const queued = useMemo(() => queue.data?.cases ?? [], [queue.data]);
+  const reviewer = !!queue.data?.reviewer;
+  // A Case link from Discord opens the page the case is on.
+  const inQueue = !!focus && queued.some((c) => c.id === focus && !c.mine);
+  const view: View =
+    search.view && (search.view === "mine" || reviewer) ? search.view : inQueue ? "review" : "mine";
+  const go = (v: View) =>
+    void navigate({ to: "/mod-cases", search: v === "mine" ? {} : { view: v }, replace: true });
+  useEffect(() => {
+    if (focus && (q.data || queue.data))
+      document.getElementById(`case-${focus}`)?.scrollIntoView({ block: "center" });
+  }, [focus, q.data, queue.data, view]);
+
   const todo = cases.filter(
     (c) =>
       c.review_status === "changes_requested" ||
       (c.review_status === "pending" && !(c.evidence ?? []).length),
   ).length;
+  const waiting = queued.filter((c) => c.review_status === "pending" && !c.mine).length;
+  const pages: { id: View; label: string; hint: string; icon: typeof Upload; badge: number }[] = [
+    { id: "mine", label: "My actions", hint: "Add evidence", icon: Upload, badge: todo },
+    ...(reviewer
+      ? [
+          {
+            id: "review" as const,
+            label: "Review queue",
+            hint: "Approve or decline",
+            icon: ClipboardCheck,
+            badge: waiting,
+          },
+          {
+            id: "history" as const,
+            label: "Player history",
+            hint: "Look anyone up",
+            icon: UserSearch,
+            badge: 0,
+          },
+        ]
+      : []),
+  ];
+  const HEAD: Record<View, { title: string; text: string }> = {
+    mine: {
+      title: "My actions",
+      text: "Punishments you gave with Mantra Moderation. Upload a screenshot or clip so they can be approved.",
+    },
+    review: {
+      title: "Review queue",
+      text: "Check the evidence on punishments. Approve keeps them, decline undoes them in Discord.",
+    },
+    history: {
+      title: "Player history",
+      text: "Everything that ever happened to a member in the servers you review.",
+    },
+  };
 
   return (
-    <div className="site">
+    <>
       <SiteNav />
-      <main className="dash-main">
-        <div className="portal-title">
-          <span className="eyebrow">Mantra Moderation</span>
-          <h1>{tab === "mine" ? "Your cases" : "Review queue"}</h1>
-          <p className="muted">
-            {tab === "mine"
-              ? `Punishments you gave. Add a screenshot or clip so a reviewer can approve them.${
-                  todo ? ` ${todo} need${todo === 1 ? "s" : ""} something from you.` : ""
-                }`
-              : "Check the evidence, then approve it, ask for changes or decline it. Declining undoes the punishment in Discord."}
-          </p>
-        </div>
-        {queue.data?.reviewer && (
-          <div className="segmented" role="tablist">
-            <button
-              role="tab"
-              aria-selected={tab === "mine"}
-              className={tab === "mine" ? "is-active" : ""}
-              onClick={() => setTab("mine")}
-            >
-              Your cases
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === "review"}
-              className={tab === "review" ? "is-active" : ""}
-              onClick={() => setTab("review")}
-            >
-              Review queue{waiting ? ` (${waiting})` : ""}
-            </button>
+      <div className="app">
+        <aside className="side">
+          <Link to="/" className="side-home">
+            <ArrowLeft size={14} />
+            <span>Mantra home</span>
+          </Link>
+          <div className="modportal-brand">
+            <span className="modportal-icon">
+              <ShieldCheck size={18} />
+            </span>
+            <span className="switcher-text">
+              <strong>Mantra Moderation</strong>
+              <small>{reviewer ? "Moderator, reviewer" : "Moderator"}</small>
+            </span>
           </div>
-        )}
-        {tab === "review" ? (
-          queue.error ? (
-            <ErrorNote error={queue.error} />
-          ) : queued.length === 0 ? (
-            <Empty
-              icon={<ShieldCheck size={22} />}
-              title="Nothing to review"
-              text="New cases show up here, and your reviewer role gets pinged in Discord."
-            />
-          ) : (
-            <div className="modcase-list">
-              {queued.map((c) => (
-                <ReviewCard key={c.id} c={c} focused={c.id === focus} />
-              ))}
-            </div>
-          )
-        ) : !ready || (user && q.isPending) ? (
-          <Spinner />
-        ) : q.error ? (
-          <ErrorNote error={q.error} />
-        ) : q.data && !q.data.linked ? (
-          <Empty
-            icon={<ShieldCheck size={22} />}
-            title="No Discord account on this login"
-            text="Sign in with the Discord account you moderate with to see your cases."
-          />
-        ) : cases.length === 0 ? (
-          <Empty
-            icon={<ShieldCheck size={22} />}
-            title="No cases yet"
-            text="When you punish someone with Mantra Moderation, it shows up here."
-          />
-        ) : (
-          <div className="modcase-list">
-            {cases.map((c) => (
-              <CaseCard key={c.id} c={c} focused={c.id === focus} />
+          <nav className="side-nav">
+            <span className="side-label">Moderation portal</span>
+            {pages.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`side-item ${view === p.id ? "is-active" : ""}`}
+                onClick={() => go(p.id)}
+              >
+                <p.icon size={17} />
+                <span className="side-item-text">
+                  <span>{p.label}</span>
+                  <small>{p.hint}</small>
+                </span>
+                {p.badge > 0 && <span className="side-badge">{p.badge}</span>}
+              </button>
             ))}
-          </div>
-        )}
-        <p className="field-hint">
-          <Link to="/dashboard">Back to your workspaces</Link>
-        </p>
-      </main>
+          </nav>
+        </aside>
+        <div className="app-main">
+          <main className="app-content" key={view}>
+            <div className="page">
+              <PageHeader
+                eyebrow="Mantra Moderation"
+                title={HEAD[view].title}
+                text={HEAD[view].text}
+              />
+              {!ready || (user && q.isPending) ? (
+                <Spinner />
+              ) : view === "review" ? (
+                queue.error ? (
+                  <ErrorNote error={queue.error} />
+                ) : queued.length === 0 ? (
+                  <Empty
+                    icon={<ClipboardCheck size={22} />}
+                    title="Nothing to review"
+                    text="New cases show up here, and your reviewer role gets pinged in Discord."
+                  />
+                ) : (
+                  <div className="modcase-list">
+                    {queued.map((c) => (
+                      <ReviewCard key={c.id} c={c} focused={c.id === focus} />
+                    ))}
+                  </div>
+                )
+              ) : view === "history" ? (
+                <History />
+              ) : q.error ? (
+                <ErrorNote error={q.error} />
+              ) : q.data && !q.data.linked ? (
+                <Empty
+                  icon={<ShieldCheck size={22} />}
+                  title="No Discord account on this login"
+                  text="Sign in with the Discord account you moderate with to see your actions."
+                />
+              ) : cases.length === 0 ? (
+                <Empty
+                  icon={<Upload size={22} />}
+                  title="No actions yet"
+                  text="When you punish someone with Mantra Moderation, it shows up here."
+                />
+              ) : (
+                <div className="modcase-list">
+                  {cases.map((c) => (
+                    <CaseCard key={c.id} c={c} focused={c.id === focus} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function History() {
+  const find = useServerFn(searchModHistory);
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  const q = useQuery({
+    queryKey: ["mod-history", query],
+    queryFn: () => find({ data: { query } }),
+    enabled: query.length >= 2,
+  });
+  return (
+    <div className="modcase-list">
+      <form
+        className="modcase-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setQuery(text.trim());
+        }}
+      >
+        <Search size={15} />
+        <input
+          value={text}
+          placeholder="Discord username or user ID"
+          aria-label="Look a member up"
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button className="btn btn-light btn-sm" disabled={text.trim().length < 2}>
+          Look up
+        </button>
+      </form>
+      {!query ? null : q.isPending ? (
+        <Spinner />
+      ) : q.error ? (
+        <ErrorNote error={q.error} />
+      ) : !q.data?.length ? (
+        <Empty
+          icon={<UserSearch size={22} />}
+          title="Nothing found"
+          text="No cases for that member in the servers you review."
+        />
+      ) : (
+        q.data.map((c) => <ReviewCard key={c.id} c={c} focused={false} />)
+      )}
     </div>
   );
 }

@@ -1123,3 +1123,48 @@ html[data-theme="dark"] .mk-brand img {
 .modcase-decline {
   color: var(--m-red, #dc2626);
 }
+
+/* Mantra Moderation portal (/mod-cases): same layout as a workspace's portal. */
+.modportal-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-bg);
+}
+.modportal-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--m-text);
+  color: var(--m-bg);
+  flex: none;
+}
+.side-nav button.side-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.modcase-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-bg);
+}
+.modcase-search input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: inherit;
+}

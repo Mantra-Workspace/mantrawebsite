@@ -524,3 +524,29 @@ export const reviewModCase = createServerFn({ method: "POST" })
     if (upErr) fail(upErr);
     return { ok: true };
   });
+
+/** Player history: every case for a member, by name or Discord ID, in servers you review. */
+export const searchModHistory = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ query: z.string().trim().min(2).max(40) }))
+  .handler(async ({ context, data }) => {
+    const r = await reviewerOf(context);
+    if (!r.guilds.size) throw new Error("Only reviewers can look players up.");
+    const q = serviceClient()
+      .from("modbot_cases")
+      .select("*")
+      .in("guild_id", [...r.guilds])
+      .order("created_at", { ascending: false })
+      .limit(50);
+    const like = data.query.replace(/[%_,()]/g, "");
+    const { data: rows, error } = /^\d{17,20}$/.test(data.query)
+      ? await q.eq("user_id", data.query)
+      : await q.ilike("user_name", `%${like}%`);
+    if (error) fail(error);
+    const list = await signed((rows ?? []) as ModBotCase[]);
+    return list.map((c): ReviewCase => ({
+      ...c,
+      server: r.names.get(c.guild_id ?? "") ?? "Server",
+      mine: !!r.discord && (c as { moderator_id?: string }).moderator_id === r.discord,
+    }));
+  });
