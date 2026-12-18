@@ -191,15 +191,14 @@ export function MantraWorkspaceTab() {
       <section className="card section-card">
         <div className="card-head">
           <div>
-            <h2>Mantra's own workspace</h2>
+            <h2>Mantra server and group</h2>
             <p>
-              Run Mantra's Discord server and Roblox group with Mantra itself: the bot, rank roles,
-              sessions and staff, all in a normal workspace. Pick it here and it shows on the Mantra
-              page as the official community.
+              The workspace used to moderate the Mantra Discord server, and the Mantra Roblox group
+              once it's ready. It also shows on the Mantra page as the official community.
             </p>
           </div>
         </div>
-        <Field label="Official workspace" block>
+        <Field label="Workspace" block>
           <Select
             value={c.official_workspace_id ?? "none"}
             onChange={(v) => m.mutate({ official_workspace_id: v === "none" ? null : v })}
@@ -230,7 +229,7 @@ export function MantraWorkspaceTab() {
                   `${c.official.member_count} on the team`,
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join(", ")}
               </small>
             </div>
             <Link
