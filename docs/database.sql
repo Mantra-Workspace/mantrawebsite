@@ -2395,3 +2395,39 @@ create index if not exists modbot_cases_guild_idx on public.modbot_cases(guild_i
 alter table public.mantra_updates add column if not exists posted_count int not null default 0;
 
 commit;
+
+-- =====================================================================
+-- v9: Mantra Moderation review queue. When a moderator punishes someone, the bot posts
+-- the case in the server's review channel for the reviewer roles and DMs the moderator
+-- a link to add evidence on the website (/mod-cases). Reviewers approve, request
+-- changes (the case is held until the moderator updates it) or decline (the bot undoes it).
+-- =====================================================================
+begin;
+
+alter table public.modbot_servers
+  add column if not exists review_enabled boolean not null default false,
+  add column if not exists review_channel_id text,
+  add column if not exists reviewer_role_ids text[] not null default '{}';
+
+alter table public.modbot_cases
+  add column if not exists review_status text,
+  add column if not exists evidence jsonb not null default '[]',
+  add column if not exists moderator_note text,
+  add column if not exists reviewer_id text,
+  add column if not exists reviewer_name text,
+  add column if not exists review_note text,
+  add column if not exists reviewed_at timestamptz,
+  add column if not exists review_channel_id text,
+  add column if not exists review_message_id text,
+  -- Set by the website when the moderator changes a case; the bot refreshes the review post.
+  add column if not exists review_dirty boolean not null default false,
+  add column if not exists undo_result text;
+alter table public.modbot_cases drop constraint if exists modbot_cases_review_status_check;
+alter table public.modbot_cases add constraint modbot_cases_review_status_check
+  check (review_status is null or review_status in ('pending', 'changes_requested', 'approved', 'declined'));
+create index if not exists modbot_cases_review_idx on public.modbot_cases(review_status)
+  where review_status is not null;
+create index if not exists modbot_cases_moderator_idx on public.modbot_cases(moderator_id, created_at desc);
+create index if not exists modbot_cases_dirty_idx on public.modbot_cases(review_dirty) where review_dirty;
+
+commit;
