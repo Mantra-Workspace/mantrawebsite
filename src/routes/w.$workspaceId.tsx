@@ -275,7 +275,7 @@ function WorkspaceSwitcher({ current }: { current: string }) {
           <strong>{ws?.name ?? "Workspace"}</strong>
           <small>
             {ws
-              ? `${roleLabel(ws.my_role)}${ws.my_perms?.admin ? " · can change settings" : ""}`
+              ? `${roleLabel(ws.my_role)}${ws.my_perms?.admin ? ", can change settings" : ""}`
               : "Loading…"}
           </small>
         </span>
@@ -313,7 +313,7 @@ function WorkspaceSwitcher({ current }: { current: string }) {
                     <strong>{w.name}</strong>
                     <small>
                       <span className="ws-menu-role">{roleLabel(w.my_role)}</span>
-                      {" · "}
+                      {", "}
                       {(w.plan ?? "free").replace(/^./, (c) => c.toUpperCase())} plan
                     </small>
                   </span>

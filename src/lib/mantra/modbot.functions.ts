@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { requireSiteRole } from "./access.server";
+import { hasSiteRole, requireSiteRole } from "./access.server";
 import { serviceClient } from "./service.server";
 import type { Evidence } from "./types";
 
@@ -37,6 +37,8 @@ export type Automations = Record<AutomationId, AutomationRule>;
 export interface DiscordRef {
   id: string;
   name: string;
+  /** Only on reviewer roles: who has the role, sent by the bot. */
+  member_ids?: string[];
 }
 /** One server Mantra Moderation looks after, with its own settings. */
 export interface ModBotServer {
@@ -414,5 +416,111 @@ export const updateMyModCase = createServerFn({ method: "POST" })
     if (data.note !== undefined) patch["moderator_note"] = data.note || null;
     const { error } = await db.from("modbot_cases").update(patch).eq("id", c.id);
     if (error) fail(error);
+    return { ok: true };
+  });
+
+// ------------------------------------------------------------------ reviewers
+// Reviewers are people with a reviewer role in that Discord server (the bot sends the
+// members of those roles), plus Mantra site moderators. Nobody reviews their own case.
+
+async function reviewerOf(ctx: Ctx & { supabase: Parameters<typeof hasSiteRole>[0] }) {
+  const [discord, site, servers] = await Promise.all([
+    myDiscordId(ctx),
+    hasSiteRole(ctx.supabase, ctx.userId, "moderator"),
+    serviceClient()
+      .from("modbot_servers")
+      .select("guild_id, name, reviewer_role_ids, discord_roles"),
+  ]);
+  const names = new Map<string, string>();
+  const guilds = new Set<string>();
+  for (const row of (servers.data ?? []) as {
+    guild_id: string;
+    name: string | null;
+    reviewer_role_ids: string[] | null;
+    discord_roles: DiscordRef[] | null;
+  }[]) {
+    names.set(row.guild_id, row.name ?? "Server");
+    const roles = new Set(row.reviewer_role_ids ?? []);
+    const hit = (row.discord_roles ?? []).some(
+      (r) => roles.has(r.id) && !!discord && (r.member_ids ?? []).includes(discord),
+    );
+    if (hit || site) guilds.add(row.guild_id);
+  }
+  return { discord, site, guilds, names };
+}
+
+export type ReviewCase = ModBotCase & { server: string; mine: boolean };
+
+export const listReviewQueue = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    const r = await reviewerOf(context);
+    if (!r.guilds.size) return { reviewer: false, cases: [] as ReviewCase[] };
+    const { data, error } = await serviceClient()
+      .from("modbot_cases")
+      .select("*")
+      .in("guild_id", [...r.guilds])
+      .in("review_status", ["pending", "changes_requested"])
+      .order("created_at", { ascending: true })
+      .limit(100);
+    if (error) fail(error);
+    const rows = await signed((data ?? []) as ModBotCase[]);
+    return {
+      reviewer: true,
+      cases: rows.map((c): ReviewCase => ({
+        ...c,
+        server: r.names.get(c.guild_id ?? "") ?? "Server",
+        mine: !!r.discord && (c as { moderator_id?: string }).moderator_id === r.discord,
+      })),
+    };
+  });
+
+export const reviewModCase = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id: z.string().uuid(),
+      decision: z.enum(["approve", "changes", "decline"]),
+      note: z.string().trim().max(500).optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const r = await reviewerOf(context);
+    const db = serviceClient();
+    const { data: row, error } = await db
+      .from("modbot_cases")
+      .select("id, guild_id, moderator_id, review_status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) fail(error);
+    const c = row as {
+      id: string;
+      guild_id: string | null;
+      moderator_id: string | null;
+      review_status: string;
+    } | null;
+    if (!c || !c.guild_id || !r.guilds.has(c.guild_id))
+      throw new Error("You can't review this case.");
+    if (r.discord && c.moderator_id === r.discord)
+      throw new Error("You can't review your own case.");
+    if (c.review_status !== "pending")
+      throw new Error("Someone already reviewed it, or it's waiting for changes.");
+    if (data.decision === "changes" && !data.note) throw new Error("Say what should change.");
+    const status = { approve: "approved", changes: "changes_requested", decline: "declined" }[
+      data.decision
+    ];
+    const { error: upErr } = await db
+      .from("modbot_cases")
+      .update({
+        review_status: status,
+        review_note: data.note || null,
+        reviewer_id: r.discord,
+        reviewer_name: String(context.user.user_metadata?.["full_name"] ?? "Reviewer"),
+        reviewed_at: new Date().toISOString(),
+        review_dirty: true,
+      })
+      .eq("id", c.id)
+      .eq("review_status", "pending");
+    if (upErr) fail(upErr);
     return { ok: true };
   });
