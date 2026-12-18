@@ -8,10 +8,11 @@ import { CtaSection, PageIntro, useSiteConfig } from "@/components/mantra/market
 import { RobloxIcon, DiscordIcon } from "@/components/mantra/brand";
 import { useReveal } from "@/components/mantra/ui";
 import { listTeam, type TeamMember } from "@/lib/mantra/platform.functions";
-import { socialMeta } from "@/lib/seo";
+import { canonicalLink, socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/mantra")({
   head: () => ({
+    links: [canonicalLink("/mantra")],
     meta: [
       { title: "About | Mantra" },
       {
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/mantra")({
       ...socialMeta(
         "About | Mantra",
         "Mantra is made by byDeer, Milo and Freshway. Meet the team behind it.",
+        "/mantra",
       ),
     ],
   }),

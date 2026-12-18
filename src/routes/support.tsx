@@ -22,7 +22,7 @@ import { Avatar, Empty, ErrorNote, Spinner } from "@/components/mantra/ui";
 import { NewTicketModal, TicketList, TicketThread } from "@/components/mantra/support";
 import { listSupportTickets } from "@/lib/mantra/support.functions";
 import { topicInfo, type SupportTopic } from "@/lib/mantra/support-topics";
-import { socialMeta } from "@/lib/seo";
+import { canonicalLink, socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/support")({
   validateSearch: (search: Record<string, unknown>): { topic?: SupportTopic } =>
@@ -30,10 +30,11 @@ export const Route = createFileRoute("/support")({
       ? { topic: search["topic"] as SupportTopic }
       : {},
   head: () => ({
+    links: [canonicalLink("/support")],
     meta: [
       { title: "Support | Mantra" },
       { name: "description", content: "Get help with Mantra." },
-      ...socialMeta("Support | Mantra", "Get help with Mantra from the Mantra team."),
+      ...socialMeta("Support | Mantra", "Get help with Mantra from the Mantra team.", "/support"),
     ],
   }),
   component: SupportCentral,

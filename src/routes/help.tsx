@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
-import { socialMeta } from "@/lib/seo";
+import { canonicalLink, socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/help")({
   head: () => ({
+    links: [canonicalLink("/help")],
     meta: [
       { title: "Docs | Mantra" },
       {
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/help")({
       ...socialMeta(
         "Docs | Mantra",
         "Set up Mantra: sign-in, the Discord bot, role binds and in-game activity tracking.",
+        "/help",
       ),
     ],
   }),

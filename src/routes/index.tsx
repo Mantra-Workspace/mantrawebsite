@@ -4,10 +4,28 @@ import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { FlowAnimation } from "@/components/mantra/flow";
 import { CtaSection, useCases, usePlanList } from "@/components/mantra/marketing";
 import { useReveal } from "@/components/mantra/ui";
-import { socialMeta } from "@/lib/seo";
+import { canonicalLink, SITE_URL, socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
   head: () => ({
+    links: [canonicalLink("/")],
+    // Structured data: lets Google show Mantra as a named app with its price.
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "Mantra",
+          url: SITE_URL,
+          applicationCategory: "BusinessApplication",
+          operatingSystem: "Web",
+          description:
+            "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        }),
+      },
+    ],
     meta: [
       { title: "Mantra · Staff management for Roblox groups" },
       {
@@ -18,6 +36,7 @@ export const Route = createFileRoute("/")({
       ...socialMeta(
         "Mantra · Discord and Roblox, in one workspace",
         "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
+        "/",
       ),
     ],
   }),

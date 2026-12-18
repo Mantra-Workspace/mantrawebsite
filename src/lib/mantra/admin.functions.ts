@@ -203,6 +203,9 @@ export const adminUsers = createServerFn({ method: "GET" })
         user_metadata?: Record<string, unknown>;
       }[];
       const rows: AdminUser[] = users
+        // Accounts merged into another one at sign-in are empty leftovers: no name, no
+        // provider, nothing they own. They showed up as "Unnamed", so leave them out.
+        .filter((u) => !(u.user_metadata ?? {})["merged_into"])
         .map((u) => {
           const p = profiles.get(u.id);
           const m = u.user_metadata ?? {};
@@ -212,7 +215,12 @@ export const adminUsers = createServerFn({ method: "GET" })
           const siteRole: SiteRole = admins.has(u.id) ? "admin" : (staff.get(u.id) ?? null);
           return {
             id: u.id,
-            display_name: p?.display_name ?? (m["full_name"] as string | undefined) ?? null,
+            display_name:
+              p?.display_name ??
+              [m["full_name"], m["discord_name"], m["roblox_username"], m["roblox_name"]].find(
+                (v): v is string => typeof v === "string" && v.trim() !== "",
+              ) ??
+              null,
             avatar_url: p?.avatar_url ?? (m["avatar_url"] as string | undefined) ?? null,
             roblox_username: p?.roblox_username ?? null,
             plan: (p as { plan?: AdminUser["plan"] } | undefined)?.plan ?? "free",
