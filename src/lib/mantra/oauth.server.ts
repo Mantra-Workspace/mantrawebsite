@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "./public-env.server";
+import { hasPin } from "./pin.server";
 
 // First-party OAuth (Discord + Roblox) and our own signed session cookie.
 // Supabase is used only as the data store (users, profiles, workspaces); Supabase Auth
@@ -554,6 +555,140 @@ async function mergeAccountInto(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Two-step sign-in. Every login needs both Roblox and Discord, then the PIN if the account has
+// one. Until all of that is done the browser only holds a short-lived "pending" cookie, which
+// no server function accepts as a session.
+// ---------------------------------------------------------------------------------------------
+
+const PENDING_COOKIE = "mantra_pending";
+const PENDING_MINUTES = 15;
+
+type PendingLogin =
+  | { step: "second"; first: OAuthProfile; next: string; exp: number }
+  | { step: "pin"; uid: string; provider: Provider; next: string; name: string; exp: number };
+
+export type PendingLoginInfo =
+  | {
+      step: "second";
+      done: Provider;
+      need: Provider;
+      name: string;
+      avatarUrl: string | null;
+      next: string;
+    }
+  | { step: "pin"; name: string; next: string };
+
+async function pendingCookie(value: PendingLogin, request: Request) {
+  return cookie(PENDING_COOKIE, await signPayload(value), PENDING_MINUTES * 60, request);
+}
+
+export function clearPendingCookieHeader(request: Request) {
+  return cookie(PENDING_COOKIE, "", 0, request);
+}
+
+async function readPending(request: Request) {
+  return verifyPayload<PendingLogin>(parseCookies(request)[PENDING_COOKIE]);
+}
+
+/** What the sign-in page should ask for next, if a sign-in is half done. */
+export async function getPendingLogin(request: Request): Promise<PendingLoginInfo | null> {
+  const p = await readPending(request);
+  if (!p) return null;
+  if (p.step === "second") {
+    return {
+      step: "second",
+      done: p.first.provider,
+      need: p.first.provider === "discord" ? "roblox" : "discord",
+      name: p.first.displayName || p.first.username,
+      avatarUrl: p.first.avatarUrl,
+      next: p.next,
+    };
+  }
+  return { step: "pin", name: p.name, next: p.next };
+}
+
+/** The account waiting for its PIN, if the browser is at the PIN step. */
+export async function pendingPinLogin(request: Request) {
+  const p = await readPending(request);
+  return p?.step === "pin" ? p : null;
+}
+
+const label = (p: Provider) => (p === "discord" ? "Discord" : "Roblox");
+
+/**
+ * Both providers are in: find the one account they belong to (or make it), refusing a pair that
+ * is linked to someone else.
+ */
+async function accountForPair(a: OAuthProfile, b: OAuthProfile) {
+  const admin = service();
+  const discord = a.provider === "discord" ? a : b;
+  const roblox = a.provider === "roblox" ? a : b;
+  const byDiscord = await findUserByMetadata(admin, "discord_id", discord.providerId);
+  const byRoblox = await findUserByMetadata(admin, "roblox_id", roblox.providerId);
+  const metaOf = (u: { user_metadata?: Record<string, unknown> | null } | null) =>
+    (u?.user_metadata ?? {}) as Record<string, unknown>;
+  const linkedRoblox = metaOf(byDiscord)["roblox_id"];
+  if (byDiscord && linkedRoblox && String(linkedRoblox) !== roblox.providerId) {
+    const who = metaOf(byDiscord)["roblox_username"];
+    throw new Error(
+      `That Discord account is linked to a different Roblox account${who ? ` (@${String(who)})` : ""}. Log in with that one.`,
+    );
+  }
+  const linkedDiscord = metaOf(byRoblox)["discord_id"];
+  if (byRoblox && linkedDiscord && String(linkedDiscord) !== discord.providerId) {
+    const who = metaOf(byRoblox)["discord_name"];
+    throw new Error(
+      `That Roblox account is linked to a different Discord account${who ? ` (${String(who)})` : ""}. Log in with that one.`,
+    );
+  }
+  // Start from whichever half already has an account, then add the other half to it.
+  const start = byDiscord ? discord : byRoblox ? roblox : a;
+  const other = start === discord ? roblox : discord;
+  const user = await findOrCreateUser(start);
+  await linkProviderToUser(user.id, other);
+  return user.id;
+}
+
+/** Called once a provider has answered during a normal (not linking) sign-in. */
+async function continueLogin(request: Request, profile: OAuthProfile, next: string) {
+  const clearOAuth = cookie(OAUTH_COOKIE, "", 0, request);
+  const pending = await readPending(request);
+  const first = pending?.step === "second" ? pending.first : null;
+  if (!first || first.provider === profile.provider) {
+    // First half. Remember who they are and ask for the other provider.
+    const token = await pendingCookie(
+      { step: "second", first: profile, next, exp: Date.now() + PENDING_MINUTES * 60000 },
+      request,
+    );
+    const q = new URLSearchParams({ step: "connect", next });
+    return redirect(`/auth?${q.toString()}`, [clearOAuth, token]);
+  }
+  const uid = await accountForPair(first, profile);
+  if (await hasPin(uid)) {
+    const token = await pendingCookie(
+      {
+        step: "pin",
+        uid,
+        provider: profile.provider,
+        next,
+        name: first.displayName || first.username,
+        exp: Date.now() + PENDING_MINUTES * 60000,
+      },
+      request,
+    );
+    const q = new URLSearchParams({ step: "pin", next });
+    return redirect(`/auth?${q.toString()}`, [clearOAuth, token]);
+  }
+  return redirect(next, [
+    clearOAuth,
+    clearPendingCookieHeader(request),
+    await sessionCookieHeader(uid, profile.provider, request),
+  ]);
+}
+
+export { label as providerLabel };
+
+// ---------------------------------------------------------------------------------------------
 // Route handlers
 // ---------------------------------------------------------------------------------------------
 
@@ -660,9 +795,7 @@ async function finishOAuth(request: Request, provider: Provider) {
         await sessionCookieHeader(linkUid, session?.provider ?? provider, request),
       ]);
     }
-    const user = await findOrCreateUser(profile);
-    const next = safeNext(stateData.next, "/dashboard");
-    return redirect(next, [clearOAuth, await sessionCookieHeader(user.id, provider, request)]);
+    return await continueLogin(request, profile, safeNext(stateData.next, "/dashboard"));
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Sign-in failed. Try again.");
   }
@@ -678,7 +811,7 @@ export async function handleOAuthRequest(request: Request): Promise<Response | n
     return finishOAuth(request, path.includes("discord") ? "discord" : "roblox");
   }
   if (path === "/auth/logout") {
-    return redirect("/", [clearSessionCookieHeader(request)]);
+    return redirect("/", [clearSessionCookieHeader(request), clearPendingCookieHeader(request)]);
   }
   return null;
 }

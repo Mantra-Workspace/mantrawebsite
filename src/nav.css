@@ -95,7 +95,7 @@
     flex: none;
     border-radius: 999px;
     border: 1px solid var(--m-line-2);
-    background: #fff;
+    background: rgb(var(--tc-ffffff));
     color: var(--m-text);
     cursor: pointer;
   }
@@ -108,7 +108,7 @@
     right: 0;
     top: 100%;
     padding: 4px 20px 14px;
-    background: rgba(252, 252, 252, 0.98);
+    background: rgb(var(--tc-fcfcfc) / 0.98);
     border-top: 1px solid var(--m-line);
     border-bottom: 1px solid var(--m-line);
     box-shadow: 0 18px 30px -22px rgba(0, 0, 0, 0.22);

@@ -51,7 +51,7 @@ function ActionsPage() {
   const [kind, setKind] = useState<ActionKind>("promotion");
   const [filter, setFilter] = useState<"all" | ActionKind>("all");
   const [target, setTarget] = useState("");
-  const manager = can(ws?.my_role, "manager");
+  const manager = !!ws?.my_perms.records;
   const member = staff.data?.find((s) => s.roblox_username.toLowerCase() === target.toLowerCase());
   const list = (actions.data ?? []).filter((a) => filter === "all" || a.kind === filter);
   const ranked = kind === "promotion" || kind === "demotion";

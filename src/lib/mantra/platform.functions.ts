@@ -42,8 +42,8 @@ const DEFAULT_CONFIG: SiteConfig = {
   maintenance_message: "Mantra is getting an update. We'll be back shortly.",
   signups_enabled: true,
   workspace_creation_enabled: true,
-  pro_price: "$1.99",
-  ultra_price: "$4.99",
+  pro_price: "$4.99",
+  ultra_price: "$8.99",
   official_workspace_id: null,
   official: null,
 };

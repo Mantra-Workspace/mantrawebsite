@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, RefreshCw, ShieldCheck } from "lucide-react";
+import { Ban, Check, Pipette, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorNote, Spinner, Toggle } from "@/components/mantra/ui";
 import { getRankRoles, saveRankRoles, type RankRoleRow } from "@/lib/mantra/workspace.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
-import { Checkbox, SaveBar } from "./blocks";
+import { SaveBar } from "./blocks";
 
 const SWATCHES = [
   0x000000, 0xe74c3c, 0xe67e22, 0xf1c40f, 0x2ecc71, 0x1abc9c, 0x3498db, 0x5865f2, 0x9b59b6,
@@ -108,6 +108,16 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
         </div>
       </div>
 
+      <div className="rank-row rank-head" aria-hidden="true">
+        <span>On</span>
+        <span>Rank</span>
+        <span>Discord role name</span>
+        <span>Colour</span>
+        <span title="Discord shows people with this role in their own group in the member list">
+          Own group in list
+        </span>
+        <span>In Discord</span>
+      </div>
       <div className="rank-list">
         {rows.map((r) => {
           const linked = r.discord_role_id ? roleNames.get(r.discord_role_id) : null;
@@ -120,11 +130,8 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
               />
               <span className="rank-num">{r.roblox_rank}</span>
               <div className="rank-name">
-                <span
-                  className="rank-dot"
-                  style={{ background: r.color ? toHex(r.color) : "#99aab5" }}
-                />
                 <input
+                  style={r.color ? { boxShadow: `inset 3px 0 0 ${toHex(r.color)}` } : undefined}
                   value={r.name}
                   maxLength={100}
                   disabled={!r.enabled}
@@ -138,31 +145,43 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
                     key={c}
                     type="button"
                     disabled={!r.enabled}
-                    className={`swatch ${r.color === c ? "is-picked" : ""}`}
-                    style={{ background: c ? toHex(c) : "#99aab5" }}
-                    title={c ? toHex(c) : "Default colour"}
-                    aria-label={c ? `Colour ${toHex(c)}` : "Default colour"}
+                    className={`swatch ${c ? "" : "swatch-none"} ${r.color === c ? "is-picked" : ""}`}
+                    style={c ? { background: toHex(c) } : undefined}
+                    title={c ? toHex(c) : "No colour (Discord's default)"}
+                    aria-label={c ? `Colour ${toHex(c)}` : "No colour"}
                     onClick={() => patch(r.roblox_rank, { color: c })}
                   >
-                    {r.color === c && <Check size={11} />}
+                    {c ? r.color === c && <Check size={11} /> : <Ban size={11} />}
                   </button>
                 ))}
-                <input
-                  type="color"
-                  className="swatch-custom"
-                  disabled={!r.enabled}
-                  value={toHex(r.color)}
-                  aria-label="Custom colour"
-                  onChange={(e) => patch(r.roblox_rank, { color: fromHex(e.target.value) })}
-                />
+                {(() => {
+                  const custom = !!r.color && !SWATCHES.includes(r.color);
+                  return (
+                    <label
+                      className={`swatch swatch-custom ${custom ? "is-picked" : ""}`}
+                      style={custom ? { background: toHex(r.color) } : undefined}
+                      title="Pick any colour"
+                    >
+                      {custom ? <Check size={11} /> : <Pipette size={11} />}
+                      <input
+                        type="color"
+                        disabled={!r.enabled}
+                        value={toHex(r.color)}
+                        aria-label="Pick any colour"
+                        onChange={(e) => patch(r.roblox_rank, { color: fromHex(e.target.value) })}
+                      />
+                    </label>
+                  );
+                })()}
               </div>
-              <span className="rank-hoist" title="Show members with this role separately">
-                <Checkbox
+              <span className="rank-hoist">
+                <Toggle
+                  label={`Give ${r.name || "this role"} its own group in Discord's member list`}
                   checked={r.hoist}
                   disabled={!r.enabled}
                   onChange={(v) => patch(r.roblox_rank, { hoist: v })}
-                  label="Separate"
                 />
+                <small>{r.hoist ? "Own group" : "Mixed in"}</small>
               </span>
               <small className="rank-state muted">
                 {r.enabled ? (linked ? `In Discord as @${linked}` : "Not created yet") : "No role"}

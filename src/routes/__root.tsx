@@ -18,6 +18,7 @@ import { NotificationPopups } from "@/components/mantra/notification-popups";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
+import { THEME_BOOT_SCRIPT, useTheme } from "@/lib/mantra/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -136,10 +137,12 @@ const QUIET_CONSOLE = `(function(){var h=location.hostname;if(h==="localhost"||h
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Production: keep the browser console quiet. Runs before anything else loads. */}
         <script dangerouslySetInnerHTML={{ __html: QUIET_CONSOLE }} />
+        {/* Light, dark or auto theme, set before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
@@ -152,6 +155,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const theme = useTheme();
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -163,7 +167,7 @@ function RootComponent() {
         <ConfirmHost />
         <TermsGate />
         <NotificationPopups />
-        <Toaster theme="light" position="bottom-right" />
+        <Toaster theme={theme.resolved} position="bottom-right" />
       </AuthProvider>
     </QueryClientProvider>
   );

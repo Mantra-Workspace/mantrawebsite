@@ -10,16 +10,31 @@ import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { ErrorNote, Field, PageHeader, Toggle, timeAgo } from "@/components/mantra/ui";
 import { lookupRobloxGroup } from "@/lib/mantra/api.functions";
 import { getSiteSettings } from "@/lib/mantra/setup.functions";
-import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
+import {
+  can,
+  useDeleteRecord,
+  useIsPro,
+  useRecords,
+  useSaveRecord,
+  useWorkspace,
+} from "@/lib/mantra/hooks";
 import { DISCORD_BOT_PERMISSIONS } from "@/lib/mantra/templates";
 import type { BotJob, RoleBind, WorkspaceSummary } from "@/lib/mantra/types";
 import { LinkedServers } from "@/components/mantra/linked-servers";
 import { WorkspaceDraft, useDraftSet } from "@/components/mantra/workspace-draft";
+import {
+  CommandLogSection,
+  CommandRulesSection,
+  CustomCommandsSection,
+  QuotaReportSection,
+} from "@/components/mantra/bot-commands";
 
 export const Route = createFileRoute("/w/$workspaceId/bot")({
-  validateSearch: (search: Record<string, unknown>): { tab?: "members" | "channels" | "safety" } =>
-    ["members", "channels", "safety"].includes(String(search["tab"]))
-      ? { tab: search["tab"] as "members" | "channels" | "safety" }
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { tab?: "members" | "channels" | "commands" | "safety" } =>
+    ["members", "channels", "commands", "safety"].includes(String(search["tab"]))
+      ? { tab: search["tab"] as "members" | "channels" | "commands" | "safety" }
       : {},
   component: BotPage,
 });
@@ -37,12 +52,25 @@ function inviteUrl(clientId: string | null, guildId: string | null) {
   return u.toString();
 }
 
-type BotTab = "setup" | "members" | "channels" | "safety";
-const BOT_TABS: { id: BotTab; label: string }[] = [
-  { id: "setup", label: "Setup" },
-  { id: "members", label: "Members & roles" },
-  { id: "channels", label: "Channels" },
-  { id: "safety", label: "Safety" },
+type BotTab = "setup" | "members" | "channels" | "commands" | "safety";
+const BOT_TABS: { id: BotTab; label: string; text: string }[] = [
+  { id: "setup", label: "Setup", text: "Connect your Discord server and check what's left to do." },
+  {
+    id: "members",
+    label: "Members & roles",
+    text: "How people verify, and which Discord roles each Roblox rank gets.",
+  },
+  {
+    id: "channels",
+    label: "Channels",
+    text: "Where the bot posts welcomes, sessions, announcements and logs.",
+  },
+  {
+    id: "commands",
+    label: "Commands",
+    text: "Who can use each command, a log of every use, and your own custom commands.",
+  },
+  { id: "safety", label: "Safety", text: "Moderation commands and the alt lock." },
 ];
 
 function BotPage() {
@@ -53,7 +81,7 @@ function BotPage() {
   const go = (t: BotTab) =>
     void navigate({ search: t === "setup" ? {} : { tab: t }, replace: true });
   if (!ws) return null;
-  const admin = can(ws.my_role, "admin");
+  const admin = ws.my_perms.admin;
   return (
     <div className="page">
       <PageHeader
@@ -80,6 +108,15 @@ function BotPage() {
           </button>
         ))}
       </div>
+      <p className="tab-explainer">{BOT_TABS.find((t) => t.id === tab)?.text}</p>
+      {tab === "commands" && (
+        <fieldset disabled={!admin} className="bare">
+          <CommandRulesSection ws={ws} />
+          <CommandLogSection ws={ws} />
+          <CustomCommandsSection ws={ws} />
+          <QuotaReportSection ws={ws} />
+        </fieldset>
+      )}
       {tab === "setup" && (
         <>
           <SetupGuide ws={ws} go={go} />
@@ -309,6 +346,26 @@ function Connection({ ws }: { ws: WorkspaceSummary }) {
 
 const NONE = "__none__";
 
+/** Discord roles as dropdown options. Roles with a colour get a dot in that colour. */
+function roleOptions(ws: WorkspaceSummary) {
+  return ws.discord_roles
+    .filter((r) => r.name !== "@everyone")
+    .map((r) => ({
+      value: r.id,
+      label: `@${r.name}`,
+      ...(r.color
+        ? {
+            icon: (
+              <span
+                className="role-dot"
+                style={{ background: `#${r.color.toString(16).padStart(6, "0")}` }}
+              />
+            ),
+          }
+        : {}),
+    }));
+}
+
 function RoleSelect({
   ws,
   value,
@@ -336,23 +393,7 @@ function RoleSelect({
         value={value ?? NONE}
         onChange={(v) => onChange(v === NONE ? null : v)}
         searchable
-        options={[
-          { value: NONE, label: "None" },
-          ...ws.discord_roles.map((r) => ({
-            value: r.id,
-            label: `@${r.name}`,
-            icon: (
-              <span
-                className="role-dot"
-                style={{
-                  background: r.color
-                    ? `#${r.color.toString(16).padStart(6, "0")}`
-                    : "var(--m-dim)",
-                }}
-              />
-            ),
-          })),
-        ]}
+        options={[{ value: NONE, label: "None" }, ...roleOptions(ws)]}
       />
     </div>
   );
@@ -650,41 +691,45 @@ function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
           );
         }}
       >
-        <select
-          aria-label="From rank"
-          value={min}
-          onChange={(e) => setMin(e.target.value)}
-          required
-        >
-          <option value="">From rank…</option>
-          {ranks.map((r) => (
-            <option key={r.id} value={r.rank}>
-              {r.rank} · {r.name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="To rank" value={max} onChange={(e) => setMax(e.target.value)}>
-          <option value="">…to (same)</option>
-          {ranks.map((r) => (
-            <option key={r.id} value={r.rank}>
-              {r.rank} · {r.name}
-            </option>
-          ))}
-        </select>
+        <div className="bind-pick">
+          <Select
+            label="From rank"
+            placeholder="From rank…"
+            value={min || null}
+            onChange={setMin}
+            options={ranks.map((r) => ({
+              value: String(r.rank),
+              label: r.name,
+              hint: `Rank ${r.rank}`,
+            }))}
+          />
+        </div>
+        <div className="bind-pick">
+          <Select
+            label="To rank"
+            placeholder="…to (same rank)"
+            value={max || null}
+            onChange={setMax}
+            options={[
+              { value: "", label: "Same rank only" },
+              ...ranks.map((r) => ({
+                value: String(r.rank),
+                label: r.name,
+                hint: `Rank ${r.rank}`,
+              })),
+            ]}
+          />
+        </div>
         {ws.discord_roles.length ? (
-          <select
-            aria-label="Discord role"
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            required
-          >
-            <option value="">Discord role…</option>
-            {ws.discord_roles.map((r) => (
-              <option key={r.id} value={r.id}>
-                @{r.name}
-              </option>
-            ))}
-          </select>
+          <div className="bind-pick">
+            <Select
+              label="Discord role"
+              placeholder="Discord role…"
+              value={role || null}
+              onChange={setRole}
+              options={roleOptions(ws)}
+            />
+          </div>
         ) : (
           <input
             aria-label="Discord role ID"
@@ -694,7 +739,7 @@ function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
             required
           />
         )}
-        <button className="btn btn-light btn-sm" disabled={save.isPending}>
+        <button className="btn btn-light btn-sm" disabled={save.isPending || !min || !role}>
           <Plus size={14} /> Add bind
         </button>
       </form>
@@ -770,7 +815,7 @@ function MemberSync({ ws }: { ws: WorkspaceSummary }) {
 
 function AltLock({ ws }: { ws: WorkspaceSummary }) {
   const set = useDraftSet();
-  const pro = ws.plan === "pro" || ws.plan === "ultra";
+  const pro = useIsPro(ws);
   return (
     <Section
       title="Alt lock"
@@ -848,14 +893,18 @@ function AltLock({ ws }: { ws: WorkspaceSummary }) {
             <strong>What happens to them</strong>
             <p>Kick sends them a DM with the reason. Hold gives them a role you lock down.</p>
           </div>
-          <select
-            aria-label="Alt lock action"
-            value={ws.alt_action}
-            onChange={(e) => set({ alt_action: e.target.value as "kick" })}
-          >
-            <option value="kick">Kick them</option>
-            <option value="quarantine">Hold them with a role</option>
-          </select>
+          <div className="setting-select">
+            <Select
+              label="Alt lock action"
+              value={ws.alt_action}
+              searchable={false}
+              onChange={(v) => set({ alt_action: v })}
+              options={[
+                { value: "kick", label: "Kick them", hint: "They get a DM saying why" },
+                { value: "quarantine", label: "Hold them with a role", hint: "Lock the role down" },
+              ]}
+            />
+          </div>
         </div>
         {ws.alt_action === "quarantine" && (
           <div className="setting">

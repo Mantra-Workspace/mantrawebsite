@@ -1,13 +1,15 @@
 import { ActivityType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import { checkDatabase, db, forgetGuild, missingTables, workspaceForGuild } from './db.js';
 import { definitions, handleInteraction, syncGuildCommands } from './commands.js';
-import { logTo, refreshGuildCache, sessionCard, syncMany, syncMember } from './sync.js';
+import { logTo, refreshGuildCache, syncMany, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
 import { applyCase, checkAltLock, notifyMember } from './moderation.js';
 import { decryptToken } from './crypto.js';
 import { countMessage, startMessageFlush } from './messages.js';
 import { buildRankRoles } from './rankroles.js';
 import { startPush } from './push.js';
+import { startPlanRefresh } from './plans.js';
+import { sessionPost, startAutomations } from './automations.js';
 
 // One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
 // A workspace's own bot only handles that workspace's server; the main bot stays out of it.
@@ -197,7 +199,7 @@ async function runJob(job, ws, guild, client) {
       if (!s) throw new Error('Session not found.');
       if (!channel?.isTextBased()) throw new Error('Pick a session channel on the Bot page first.');
       const ping = guild.roles.cache.find((r) => r.name === 'Session Ping');
-      await channel.send(msg(sessionCard(s, ws, ping?.id ?? null), { mentions: { roles: ping ? [ping.id] : [] } }));
+      await channel.send(msg(sessionPost(s, ws, ping?.id ?? null), { mentions: { roles: ping ? [ping.id] : [] } }));
       await db.from('sessions').update({ announced: true }).eq('id', s.id);
       return `Posted in #${channel.name}.`;
     }
@@ -223,6 +225,10 @@ async function runJob(job, ws, guild, client) {
     }
     case 'sync_all':
       return `Synced ${await syncAll(guild, ws)} members.`;
+    case 'sync_commands':
+      forgetGuild(guild.id);
+      await syncGuildCommands(guild, ws);
+      return 'Updated the commands in your server. Discord can take a minute to show them.';
     case 'rank_roles': {
       const summary = await buildRankRoles(guild, ws, { reuse: job.payload?.reuse !== false });
       // Re-read the workspace (role sync may have just been switched on), then give everyone their roles.
@@ -277,6 +283,8 @@ async function syncCustomBots() {
 const main = createBot({ token });
 main.once(Events.ClientReady, async () => {
   startMessageFlush();
+  startPlanRefresh();
+  startAutomations(clientFor);
   startPush().catch((e) => console.error('Push:', e.message));
   const dbProblem = await checkDatabase().catch((e) => String(e));
   console.log(dbProblem ? `Database: NOT CONNECTED. ${dbProblem}` : 'Database: connected');

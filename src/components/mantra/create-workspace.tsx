@@ -301,7 +301,7 @@ export function JoinWorkspaceModal({ open, onClose }: { open: boolean; onClose: 
       open={open}
       onClose={onClose}
       title="Join a workspace"
-      description="Ask a workspace admin for its invite code."
+      description="Paste the invite link or type the code a workspace admin sent you. We check your Roblox rank to see if you can join."
     >
       <form
         className="form"
@@ -310,11 +310,11 @@ export function JoinWorkspaceModal({ open, onClose }: { open: boolean; onClose: 
           run.mutate();
         }}
       >
-        <Field label="Invite code">
+        <Field label="Invite link or code">
           <input
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="a1b2c3d4"
+            placeholder="a1b2c3d4 or https://…/join/a1b2c3d4"
             required
             autoFocus
           />

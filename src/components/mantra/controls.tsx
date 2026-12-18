@@ -30,7 +30,7 @@ function useDismiss(open: boolean, close: () => void) {
 export interface SelectOption<V extends string> {
   value: V;
   label: string;
-  hint?: string;
+  hint?: string | undefined;
   icon?: ReactNode;
 }
 
@@ -65,7 +65,8 @@ export function Select<V extends string>({
   const listId = useId();
   const ref = useDismiss(open, () => setOpen(false));
   const current = options.find((o) => o.value === value);
-  const canSearch = searchable ?? options.length > 8;
+  // Every longer list gets a search box, so all dropdowns look and work the same way.
+  const canSearch = searchable ?? options.length >= 4;
   const shown = useMemo(
     () =>
       query ? options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase())) : options,

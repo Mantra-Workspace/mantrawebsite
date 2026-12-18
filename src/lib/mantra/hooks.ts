@@ -10,6 +10,7 @@ import {
   updateWorkspace,
 } from "./api.functions";
 import type { Workspace } from "./types";
+import { getPlanLimits } from "./site.functions";
 
 type Table =
   | "sessions"
@@ -95,4 +96,18 @@ export function useUpdateWorkspace(id: string) {
 export const ROLE_RANK = { owner: 4, admin: 3, manager: 2, staff: 1 } as const;
 export function can(role: keyof typeof ROLE_RANK | undefined, min: keyof typeof ROLE_RANK) {
   return !!role && ROLE_RANK[role] >= ROLE_RANK[min];
+}
+
+/** The workspace's plan row (limits and switches), from the shared plan list. */
+export function usePlanFor(ws: { plan: string } | undefined) {
+  const load = useServerFn(getPlanLimits);
+  const q = useQuery({ queryKey: ["plan-limits"], queryFn: () => load(), staleTime: 30000 });
+  return q.data?.find((p) => p.plan === (ws?.plan ?? "free")) ?? null;
+}
+
+/** Pro or better, counting custom plans by the tier they're based on. */
+export function useIsPro(ws: { plan: string } | undefined) {
+  const p = usePlanFor(ws);
+  const tier = p?.base_tier ?? ws?.plan ?? "free";
+  return tier === "pro" || tier === "ultra";
 }

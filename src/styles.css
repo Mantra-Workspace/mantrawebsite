@@ -8,6 +8,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./theme-vars.css";
 @import "./mantra.css";
 @import "./site.css";
 @import "./flow.css";
@@ -16,6 +17,7 @@
 @import "./pages.css";
 @import "./blocky.css";
 @import "./scroll.css";
+@import "./features.css";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -44,7 +44,7 @@ function AnnouncementsPage() {
   const [open, setOpen] = useState(false);
   const [requireAck, setRequireAck] = useState(false);
   const [toDiscord, setToDiscord] = useState(false);
-  const manager = can(ws?.my_role, "manager");
+  const manager = !!ws?.my_perms.announce;
   const refresh = () => client.invalidateQueries({ queryKey: key });
 
   const post = useMutation({

@@ -1722,7 +1722,7 @@ grant all on public.workspace_integrations to service_role;
 -- ---------------------------------------------------------------------
 alter table public.profiles add column if not exists plan text not null default 'free';
 alter table public.profiles drop constraint if exists profiles_plan_check;
-alter table public.profiles add constraint profiles_plan_check check (plan in ('free', 'pro', 'ultra'));
+alter table public.profiles add constraint profiles_plan_check check (plan ~ '^[a-z0-9-]{2,24}$');
 
 create or replace function public.mantra_workspace_limit(u uuid) returns int
 language plpgsql stable security definer set search_path = public as $$
@@ -1745,5 +1745,179 @@ drop trigger if exists mantra_workspace_plan on public.workspaces;
 create trigger mantra_workspace_plan before insert on public.workspaces
   for each row execute function public.mantra_workspace_plan_from_owner();
 revoke execute on function public.mantra_workspace_plan_from_owner() from public, anon, authenticated;
+
+-- =====================================================================
+-- v3: custom plans, new prices, rank access, invite links, session slots,
+-- command rules and logs, custom commands, account PINs.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- Plans are rows, not a fixed list. Admins can add custom plans (for one group, a deal, a
+-- partner). Every plan has a base tier (free, pro or ultra) that decides tier-gated extras
+-- like API endpoints; its own limits and switches decide everything else.
+-- The pricing page reads this table, so changes in the admin portal show up everywhere.
+-- ---------------------------------------------------------------------
+alter table public.plan_limits drop constraint if exists plan_limits_plan_check;
+alter table public.plan_limits add constraint plan_limits_plan_check check (plan ~ '^[a-z0-9-]{2,24}$');
+alter table public.plan_limits
+  add column if not exists name text,
+  add column if not exists price text,
+  add column if not exists tagline text,
+  add column if not exists base_tier text not null default 'free',
+  add column if not exists is_public boolean not null default true,
+  add column if not exists sort int not null default 100,
+  add column if not exists highlights text[] not null default '{}',
+  add column if not exists session_reminders boolean not null default false,
+  add column if not exists slot_claims boolean not null default false,
+  add column if not exists leaderboard boolean not null default false,
+  add column if not exists custom_commands boolean not null default false,
+  add column if not exists quota_reports boolean not null default false,
+  add column if not exists max_custom_commands int not null default 0;
+alter table public.plan_limits drop constraint if exists plan_limits_base_tier_check;
+alter table public.plan_limits add constraint plan_limits_base_tier_check
+  check (base_tier in ('free', 'pro', 'ultra'));
+
+update public.plan_limits set name = coalesce(name, 'Free'), price = coalesce(price, '$0'),
+  base_tier = 'free', sort = 0,
+  tagline = coalesce(tagline, 'Everything a small team needs to run a group.')
+  where plan = 'free';
+update public.plan_limits set name = coalesce(name, 'Pro'), base_tier = 'pro', sort = 10,
+  price = case when price is null or price in ('', '$1.99') then '$4.99' else price end,
+  tagline = coalesce(tagline, 'For established groups with a bigger staff team.'),
+  session_reminders = true, slot_claims = true, leaderboard = true
+  where plan = 'pro';
+update public.plan_limits set name = coalesce(name, 'Ultra'), base_tier = 'ultra', sort = 20,
+  price = case when price is null or price in ('', '$4.99') then '$8.99' else price end,
+  tagline = coalesce(tagline, 'For the biggest communities on Roblox.'),
+  session_reminders = true, slot_claims = true, leaderboard = true, custom_commands = true,
+  quota_reports = true, max_custom_commands = greatest(max_custom_commands, 25)
+  where plan = 'ultra';
+
+-- Prices used to live in site_settings; keep those in step for anything still reading them.
+alter table public.site_settings alter column pro_price set default '$4.99';
+alter table public.site_settings alter column ultra_price set default '$8.99';
+update public.site_settings set pro_price = '$4.99' where pro_price = '$1.99';
+update public.site_settings set ultra_price = '$8.99' where ultra_price = '$4.99';
+
+-- Workspaces and accounts can be on any plan that exists.
+alter table public.workspaces drop constraint if exists workspaces_plan_check;
+alter table public.workspaces add constraint workspaces_plan_check check (plan ~ '^[a-z0-9-]{2,24}$');
+alter table public.profiles drop constraint if exists profiles_plan_check;
+alter table public.profiles add constraint profiles_plan_check check (plan ~ '^[a-z0-9-]{2,24}$');
+
+-- free 0, pro 1, ultra 2, from the plan's base tier.
+create or replace function public.mantra_plan_tier(p text) returns int
+language sql stable security definer set search_path = public as $$
+  select case coalesce((select base_tier from public.plan_limits where plan = p), p)
+    when 'ultra' then 2 when 'pro' then 1 else 0 end
+$$;
+
+-- ---------------------------------------------------------------------
+-- Rank access: which Roblox ranks may join the workspace and what they can do.
+-- rank_access = { "<rank>": { "role": "none|staff|manager|admin", "perms": { "<perm>": bool } } }
+-- join_min_rank: 0 lets anyone with the invite in; 1+ needs that group rank or higher.
+-- ---------------------------------------------------------------------
+alter table public.workspaces
+  add column if not exists rank_access jsonb not null default '{}'::jsonb,
+  add column if not exists join_min_rank int not null default 0,
+  add column if not exists session_types jsonb not null default '[
+    {"name":"Training","color":"blue","slots":[{"name":"Co-host","count":1},{"name":"Helper","count":2}]},
+    {"name":"Shift","color":"green","slots":[{"name":"Co-host","count":1},{"name":"Helper","count":3}]},
+    {"name":"Interview","color":"violet","slots":[{"name":"Interviewer","count":1}]},
+    {"name":"Meeting","color":"amber","slots":[]},
+    {"name":"Event","color":"red","slots":[{"name":"Helper","count":4}]}
+  ]'::jsonb,
+  add column if not exists session_reminder_minutes int not null default 15,
+  add column if not exists command_rules jsonb not null default '{}'::jsonb,
+  add column if not exists command_log_enabled boolean not null default true,
+  add column if not exists command_log_channel_id text,
+  add column if not exists quota_report_enabled boolean not null default false,
+  add column if not exists quota_report_channel_id text,
+  add column if not exists quota_report_sent_at timestamptz;
+alter table public.workspaces drop constraint if exists workspaces_join_min_rank_check;
+alter table public.workspaces add constraint workspaces_join_min_rank_check
+  check (join_min_rank between 0 and 255);
+
+alter table public.workspace_members
+  add column if not exists roblox_user_id bigint,
+  add column if not exists roblox_rank int,
+  add column if not exists rank_checked_at timestamptz;
+
+-- ---------------------------------------------------------------------
+-- Sessions: any type name the workspace defines, with named slots (co-host, helper...).
+-- slots = [{ "name": "Co-host", "user_id": uuid|null, "member_name": text|null }]
+-- ---------------------------------------------------------------------
+alter table public.sessions drop constraint if exists sessions_kind_check;
+alter table public.sessions add constraint sessions_kind_check check (char_length(kind) between 1 and 40);
+alter table public.sessions
+  add column if not exists slots jsonb not null default '[]'::jsonb,
+  add column if not exists host_user_id uuid,
+  add column if not exists reminded_at timestamptz;
+
+-- ---------------------------------------------------------------------
+-- Bot command rules and the command log.
+-- command_rules = { "<command>": { "enabled": bool, "min_rank": int, "roles": [ids], "log": bool } }
+-- ---------------------------------------------------------------------
+create table if not exists public.command_logs (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  guild_id text,
+  command text not null,
+  options text,
+  user_discord_id text,
+  user_name text,
+  roblox_rank int,
+  channel_id text,
+  allowed boolean not null default true,
+  note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists command_logs_ws_idx on public.command_logs(workspace_id, created_at desc);
+alter table public.command_logs enable row level security;
+grant select on public.command_logs to authenticated;
+grant all on public.command_logs to service_role;
+drop policy if exists command_logs_read on public.command_logs;
+create policy command_logs_read on public.command_logs for select to authenticated
+  using (public.mantra_has_role(workspace_id, 'manager'));
+
+-- Custom slash commands with a fixed reply (Ultra, or any plan with custom_commands).
+create table if not exists public.custom_commands (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  name text not null check (name ~ '^[a-z0-9_-]{1,32}$'),
+  description text not null default 'A command from this server'
+    check (char_length(description) between 1 and 100),
+  response text not null check (char_length(response) between 1 and 2000),
+  ephemeral boolean not null default false,
+  min_rank int not null default 0,
+  created_at timestamptz not null default now(),
+  unique (workspace_id, name)
+);
+alter table public.custom_commands enable row level security;
+grant select on public.custom_commands to authenticated;
+grant all on public.custom_commands to service_role;
+drop policy if exists custom_commands_read on public.custom_commands;
+create policy custom_commands_read on public.custom_commands for select to authenticated
+  using (public.mantra_can_view(workspace_id));
+
+alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
+alter table public.bot_jobs add constraint bot_jobs_kind_check
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands'));
+
+-- ---------------------------------------------------------------------
+-- Account PINs (optional). Only a salted PBKDF2 hash is stored, and only the website
+-- server can read this table.
+-- ---------------------------------------------------------------------
+create table if not exists public.account_pins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  pin_hash text not null,
+  failed_attempts int not null default 0,
+  locked_until timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.account_pins enable row level security;
+revoke all on public.account_pins from anon, authenticated;
+grant all on public.account_pins to service_role;
 
 commit;

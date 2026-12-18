@@ -69,8 +69,13 @@ import {
   adminSaveSiteAnnouncement,
   adminSetMemberLimit,
   adminSetWorkspaceLimit,
+  adminCreatePlan,
+  adminDeletePlan,
   adminUpdatePlanLimits,
   getPlanLimits,
+  PLAN_FEATURES,
+  planLabel,
+  type PlanTier,
   listFeatureRequests,
   reviewFeatureRequest,
   suspendWorkspace,
@@ -78,6 +83,7 @@ import {
   type PlanLimits,
 } from "@/lib/mantra/site.functions";
 import { confirmed, asked } from "@/components/mantra/blocks";
+import { adminResetPin } from "@/lib/mantra/pin.functions";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Mantra Portal" }, { name: "robots", content: "noindex" }] }),
@@ -141,7 +147,6 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   configure: "admin",
 };
 const level = { staff: 1, moderator: 2, admin: 3 } as const;
-const planName = { free: "Free", pro: "Pro", ultra: "Ultra" } as const;
 const tabIcon: Record<Tab, typeof LayoutGrid> = {
   overview: Gauge,
   site: SlidersHorizontal,
@@ -456,18 +461,25 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
       setRole({ data: v }),
     onSuccess: () => {
       toast.success("Role updated.");
-      client.invalidateQueries({ queryKey: ["admin"] });
+      void client.invalidateQueries();
     },
     onError: (e) => toast.error(e.message),
   });
+  const plans = usePlanOptions();
   const setAccountPlan = useServerFn(adminSetAccountPlan);
   const accountPlan = useMutation({
-    mutationFn: (v: { userId: string; plan: "free" | "pro" | "ultra" }) =>
-      setAccountPlan({ data: v }),
+    mutationFn: (v: { userId: string; plan: string }) => setAccountPlan({ data: v }),
     onSuccess: () => {
       toast.success("Plan updated.");
-      client.invalidateQueries({ queryKey: ["admin", "users"] });
+      // Their workspaces change plan too, so refresh everything that shows plans.
+      void client.invalidateQueries();
     },
+    onError: (e) => toast.error(e.message),
+  });
+  const resetPin = useServerFn(adminResetPin);
+  const pinReset = useMutation({
+    mutationFn: (userId: string) => resetPin({ data: { userId } }),
+    onSuccess: () => toast.success("PIN removed. They can set a new one in Settings."),
     onError: (e) => toast.error(e.message),
   });
   const limit = useMutation({
@@ -498,6 +510,7 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
                 <th>Joined</th>
                 <th>Site role</th>
                 {isAdmin && <th>Plan</th>}
+                {isAdmin && <th />}
               </tr>
             </thead>
             <tbody>
@@ -558,20 +571,32 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
                             v === (u.plan ?? "free")
                               ? Promise.resolve(false)
                               : confirmed(
-                                  `Move ${u.display_name ?? "this account"} to ${planName[v]}?`,
+                                  `Move ${u.display_name ?? "this account"} to ${plans.name(v)}?`,
                                   {
                                     body: "Every workspace they own switches to this plan, and new ones start on it.",
-                                    confirmLabel: `Set ${planName[v]}`,
+                                    confirmLabel: `Set ${plans.name(v)}`,
                                   },
                                 )
                           ).then((ok) => ok && accountPlan.mutate({ userId: u.id, plan: v }))
                         }
-                        options={[
-                          { value: "free", label: "Free" },
-                          { value: "pro", label: "Pro" },
-                          { value: "ultra", label: "Ultra" },
-                        ]}
+                        options={plans.options}
                       />
+                    </td>
+                  )}
+                  {isAdmin && (
+                    <td>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        title="For people who forgot their sign-in PIN"
+                        onClick={() =>
+                          void confirmed(`Reset ${u.display_name ?? "this account"}'s PIN?`, {
+                            body: "Their PIN is removed, so they can log in with just Roblox and Discord and set a new one.",
+                            confirmLabel: "Reset PIN",
+                          }).then((ok) => ok && pinReset.mutate(u.id))
+                        }
+                      >
+                        Reset PIN
+                      </button>
                     </td>
                   )}
                 </tr>
@@ -602,13 +627,14 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
     queryKey: ["admin", "workspaces", search],
     queryFn: () => load({ data: { search } }),
   });
+  const plans = usePlanOptions();
   const refresh = (msg: string) => {
     toast.success(msg);
-    client.invalidateQueries({ queryKey: ["admin"] });
+    // Workspace pages, plan tabs and the admin tables all read this: refresh everything.
+    void client.invalidateQueries();
   };
   const plan = useMutation({
-    mutationFn: (v: { workspaceId: string; plan: "free" | "pro" | "ultra" }) =>
-      setPlan({ data: v }),
+    mutationFn: (v: { workspaceId: string; plan: string }) => setPlan({ data: v }),
     onSuccess: () => refresh("Plan updated."),
     onError: (e) => toast.error(e.message),
   });
@@ -700,15 +726,11 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
                           label="Plan"
                           value={w.plan}
                           onChange={(v) => plan.mutate({ workspaceId: w.id, plan: v })}
-                          options={[
-                            { value: "free", label: "Free" },
-                            { value: "pro", label: "Pro" },
-                            { value: "ultra", label: "Ultra" },
-                          ]}
+                          options={plans.options}
                         />
                       </div>
                     ) : (
-                      <span className="chip cap">{w.plan}</span>
+                      <span className="chip">{plans.name(w.plan)}</span>
                     )}
                   </td>
                   <td>
@@ -768,26 +790,42 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
 }
 
 // -------------------------------------------------------------------------------- plans
-const planFlags: [keyof PlanLimits, string][] = [
-  ["custom_invite", "Custom invite codes"],
-  ["auto_flag", "Auto flag"],
-  ["auto_docs", "Live documents"],
-  ["custom_bot_token", "Their own bot"],
-  ["feature_requests", "Feature requests"],
+/** Every plan as dropdown options, for the account and workspace plan pickers. */
+function usePlanOptions() {
+  const load = useServerFn(getPlanLimits);
+  const q = useQuery({ queryKey: ["plan-limits"], queryFn: () => load() });
+  const options = (q.data ?? []).map((p) => ({
+    value: p.plan,
+    label: planLabel(p),
+    hint: p.is_public ? undefined : "Custom, not on the pricing page",
+  }));
+  const name = (id: string) =>
+    planLabel(
+      q.data?.find((p) => p.plan === id),
+      id,
+    );
+  return { options: options.length ? options : fallbackPlans, name };
+}
+const fallbackPlans = [
+  { value: "free", label: "Free", hint: undefined },
+  { value: "pro", label: "Pro", hint: undefined },
+  { value: "ultra", label: "Ultra", hint: undefined },
 ];
 
 function PlansTab() {
   const load = useServerFn(getPlanLimits);
-  const update = useServerFn(adminUpdatePlanLimits);
+  const create = useServerFn(adminCreatePlan);
   const client = useQueryClient();
   const q = useQuery({ queryKey: ["plan-limits"], queryFn: () => load() });
-  const save = useMutation({
-    mutationFn: (v: { plan: PlanLimits["plan"]; values: Partial<PlanLimits> }) =>
-      update({ data: { plan: v.plan, values: v.values as never } }),
+  const [creating, setCreating] = useState(false);
+  const [base, setBase] = useState<PlanTier>("pro");
+  const make = useMutation({
+    mutationFn: (v: { plan: string; name: string; is_public: boolean }) =>
+      create({ data: { ...v, base_tier: base } }),
     onSuccess: () => {
-      toast.success("Plan updated.");
-      client.invalidateQueries({ queryKey: ["plan-limits"] });
-      client.invalidateQueries({ queryKey: ["workspace-plan"] });
+      toast.success("Plan created. Set its limits below.");
+      setCreating(false);
+      void client.invalidateQueries();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -795,71 +833,299 @@ function PlansTab() {
   if (!q.data) return <Spinner />;
   if (!q.data.length)
     return <Empty title="No plans yet" text="Run docs/database.sql to create them." />;
+  return (
+    <div className="portal-stack">
+      <div className="note note-info">
+        <strong>One place for plans</strong>
+        <span>
+          Prices, limits and features you save here show up straight away on the pricing page, in
+          every workspace's Plan tab and in the bot.
+        </span>
+      </div>
+      <div className="toolbar">
+        <button className="btn btn-light btn-sm" onClick={() => setCreating(true)}>
+          <Plus size={14} /> New custom plan
+        </button>
+      </div>
+      <div className="plan-grid">
+        {q.data.map((p) => (
+          <PlanCard key={p.plan} p={p} />
+        ))}
+      </div>
+      <Modal
+        open={creating}
+        onClose={() => setCreating(false)}
+        title="New custom plan"
+        description="Starts as a copy of the plan it's based on. You can change everything after."
+      >
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            make.mutate({
+              plan: String(f.get("plan")).trim().toLowerCase(),
+              name: String(f.get("name")).trim(),
+              is_public: f.get("public") === "on",
+            });
+          }}
+        >
+          <div className="form-row">
+            <Field label="Name">
+              <input name="name" required maxLength={40} placeholder="Freshway Partner" />
+            </Field>
+            <Field label="Plan id" hint="Lowercase letters, numbers and dashes.">
+              <input
+                name="plan"
+                required
+                pattern="[a-z0-9-]{2,24}"
+                maxLength={24}
+                placeholder="freshway-partner"
+              />
+            </Field>
+          </div>
+          <Field label="Based on" block hint="Decides which API endpoints it unlocks.">
+            <Select
+              label="Based on"
+              value={base}
+              onChange={setBase}
+              options={[
+                { value: "free", label: "Free" },
+                { value: "pro", label: "Pro" },
+                { value: "ultra", label: "Ultra" },
+              ]}
+            />
+          </Field>
+          <label className="check-row">
+            <input type="checkbox" name="public" />
+            <span>Show it on the pricing page (leave off for a private deal)</span>
+          </label>
+          <div className="form-actions">
+            <button className="btn btn-light" disabled={make.isPending}>
+              Create plan
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+/** One plan, edited as a draft and saved in one go. */
+function PlanCard({ p }: { p: PlanLimits }) {
+  const update = useServerFn(adminUpdatePlanLimits);
+  const remove = useServerFn(adminDeletePlan);
+  const client = useQueryClient();
+  const [draft, setDraft] = useState<PlanLimits>(p);
+  useEffect(() => setDraft(p), [p]);
+  const builtIn = ["free", "pro", "ultra"].includes(p.plan);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(p);
+  const set = (v: Partial<PlanLimits>) => setDraft((d) => ({ ...d, ...v }));
+  const save = useMutation({
+    mutationFn: () => {
+      const { plan, ...rest } = draft;
+      const values = {
+        name: rest.name?.trim() || planLabel(p),
+        price: rest.price?.trim() || "Ask us",
+        tagline: rest.tagline?.trim() || null,
+        base_tier: rest.base_tier,
+        is_public: rest.is_public,
+        sort: rest.sort,
+        highlights: rest.highlights.map((h) => h.trim()).filter(Boolean),
+        max_workspaces: rest.max_workspaces,
+        max_members: rest.max_members,
+        api_requests_per_day: rest.api_requests_per_day,
+        max_custom_commands: rest.max_custom_commands,
+        ...Object.fromEntries(PLAN_FEATURES.map((f) => [f.key, !!draft[f.key]])),
+      };
+      return update({ data: { plan, values: values as never } });
+    },
+    onSuccess: () => {
+      toast.success(`${planLabel(draft)} saved.`);
+      // Plans feed the pricing page, workspace plan tabs and admin tables: refresh them all.
+      void client.invalidateQueries();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const del = useMutation({
+    mutationFn: () => remove({ data: { plan: p.plan } }),
+    onSuccess: () => {
+      toast.success("Plan deleted. Anyone on it is back on Free.");
+      void client.invalidateQueries();
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const num = (
-    plan: PlanLimits["plan"],
-    key: "max_workspaces" | "max_members" | "api_requests_per_day",
-    value: number | null,
+    key: "max_workspaces" | "max_members" | "api_requests_per_day" | "max_custom_commands",
+    nullable: boolean,
   ) => (
     <input
       className="cell-input"
       type="number"
       min={0}
-      defaultValue={value ?? ""}
-      placeholder="Unlimited"
+      value={draft[key] ?? ""}
+      placeholder={nullable ? "Unlimited" : "0"}
       aria-label={key}
-      onBlur={(e) => {
-        const v = e.target.value === "" ? null : Number(e.target.value);
-        if (v === value) return;
-        if (key === "api_requests_per_day" && v === null) return;
-        save.mutate({ plan, values: { [key]: v } });
-      }}
+      onChange={(e) =>
+        set({
+          [key]:
+            e.target.value === "" ? (nullable ? null : 0) : Math.max(0, Number(e.target.value)),
+        } as Partial<PlanLimits>)
+      }
     />
   );
   return (
-    <div className="plan-grid">
-      {q.data.map((p) => (
-        <section key={p.plan} className="card section-card">
-          <div className="card-head">
-            <h2 className="cap">{p.plan}</h2>
-            <span className="chip chip-plan cap">{p.plan}</span>
+    <section className={`card section-card plan-edit ${dirty ? "is-dirty" : ""}`}>
+      <div className="card-head">
+        <div>
+          <h2>{planLabel(draft)}</h2>
+          <p>
+            <code>{p.plan}</code> · based on {draft.base_tier}
+            {draft.is_public ? "" : " · private"}
+          </p>
+        </div>
+        {!builtIn && (
+          <button
+            className="icon-btn bad"
+            aria-label={`Delete ${planLabel(p)}`}
+            onClick={() =>
+              void confirmed(`Delete ${planLabel(p)}?`, {
+                body: "Workspaces and accounts on it go back to Free.",
+                confirmLabel: "Delete plan",
+                danger: true,
+              }).then((ok) => ok && del.mutate())
+            }
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
+      </div>
+      <div className="form">
+        <div className="form-row">
+          <Field label="Name">
+            <input
+              value={draft.name ?? ""}
+              maxLength={40}
+              onChange={(e) => set({ name: e.target.value })}
+            />
+          </Field>
+          <Field label="Price" hint="Shown as is, for example $4.99">
+            <input
+              value={draft.price ?? ""}
+              maxLength={30}
+              onChange={(e) => set({ price: e.target.value })}
+            />
+          </Field>
+        </div>
+        <Field label="One line about it">
+          <input
+            value={draft.tagline ?? ""}
+            maxLength={160}
+            onChange={(e) => set({ tagline: e.target.value })}
+          />
+        </Field>
+      </div>
+      <div className="settings-list">
+        <div className="setting">
+          <div>
+            <strong>On the pricing page</strong>
+            <p>Off keeps it private, for deals you set up by hand.</p>
           </div>
-          <div className="settings-list">
-            <div className="setting">
-              <div>
-                <strong>Workspaces per person</strong>
-                <p>Empty means unlimited.</p>
-              </div>
-              {num(p.plan, "max_workspaces", p.max_workspaces)}
+          <Toggle
+            label="On the pricing page"
+            checked={draft.is_public}
+            onChange={(v) => set({ is_public: v })}
+          />
+        </div>
+        {!builtIn && (
+          <div className="setting">
+            <div>
+              <strong>Based on</strong>
+              <p>Decides which API endpoints it unlocks.</p>
             </div>
-            <div className="setting">
-              <div>
-                <strong>People per workspace</strong>
-                <p>Invite limit. Empty means unlimited.</p>
-              </div>
-              {num(p.plan, "max_members", p.max_members)}
+            <div className="cell-select">
+              <Select
+                size="sm"
+                label="Based on"
+                value={draft.base_tier}
+                onChange={(v) => set({ base_tier: v })}
+                options={[
+                  { value: "free", label: "Free" },
+                  { value: "pro", label: "Pro" },
+                  { value: "ultra", label: "Ultra" },
+                ]}
+              />
             </div>
-            <div className="setting">
-              <div>
-                <strong>API requests per day</strong>
-              </div>
-              {num(p.plan, "api_requests_per_day", p.api_requests_per_day)}
-            </div>
-            {planFlags.map(([key, label]) => (
-              <div className="setting" key={key}>
-                <div>
-                  <strong>{label}</strong>
-                </div>
-                <Toggle
-                  label={label}
-                  checked={!!p[key]}
-                  onChange={(v) => save.mutate({ plan: p.plan, values: { [key]: v } })}
-                />
-              </div>
-            ))}
           </div>
-        </section>
-      ))}
-    </div>
+        )}
+        <div className="setting">
+          <div>
+            <strong>Workspaces per person</strong>
+            <p>Empty means unlimited.</p>
+          </div>
+          {num("max_workspaces", true)}
+        </div>
+        <div className="setting">
+          <div>
+            <strong>People per workspace</strong>
+            <p>Empty means unlimited.</p>
+          </div>
+          {num("max_members", true)}
+        </div>
+        <div className="setting">
+          <div>
+            <strong>API requests per day</strong>
+          </div>
+          {num("api_requests_per_day", false)}
+        </div>
+        {PLAN_FEATURES.map((f) => (
+          <div className="setting" key={f.key}>
+            <div>
+              <strong>{f.label}</strong>
+              <p>{f.text}</p>
+            </div>
+            <Toggle
+              label={f.label}
+              checked={!!draft[f.key]}
+              onChange={(v) => set({ [f.key]: v } as Partial<PlanLimits>)}
+            />
+          </div>
+        ))}
+        {draft.custom_commands && (
+          <div className="setting">
+            <div>
+              <strong>Custom commands allowed</strong>
+            </div>
+            {num("max_custom_commands", false)}
+          </div>
+        )}
+        <div className="setting setting-stack">
+          <div>
+            <strong>Extra lines on the pricing card</strong>
+            <p>One per line. Limits and switches above are listed for you.</p>
+          </div>
+          <textarea
+            rows={3}
+            value={draft.highlights.join("\n")}
+            onChange={(e) => set({ highlights: e.target.value.split("\n").slice(0, 12) })}
+          />
+        </div>
+      </div>
+      <div className="form-actions">
+        {dirty && (
+          <button className="btn btn-ghost btn-sm" onClick={() => setDraft(p)}>
+            Discard
+          </button>
+        )}
+        <button
+          className="btn btn-light btn-sm"
+          disabled={!dirty || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? "Saving…" : "Save plan"}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -882,7 +1148,7 @@ function RequestsTab() {
       review({ data: v }),
     onSuccess: () => {
       toast.success("Updated. The workspace sees the new status.");
-      client.invalidateQueries({ queryKey: ["feature-requests"] });
+      void client.invalidateQueries();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -945,7 +1211,7 @@ function AnnouncementsTab() {
   const act = useMutation({
     mutationFn: (v: Parameters<typeof save>[0]["data"]) => save({ data: v }),
     onSuccess: () => {
-      client.invalidateQueries({ queryKey: ["site-announcements"] });
+      void client.invalidateQueries();
       setOpen(false);
     },
     onError: (e) => toast.error(e.message),
@@ -1054,8 +1320,7 @@ function ConfigureTab() {
     mutationFn: (v: { discordClientId: string | null; dismiss: boolean }) => update({ data: v }),
     onSuccess: () => {
       toast.success("Saved.");
-      client.invalidateQueries({ queryKey: ["admin", "setup"] });
-      client.invalidateQueries({ queryKey: ["site-settings"] });
+      void client.invalidateQueries();
     },
     onError: (e) => toast.error(e.message),
   });

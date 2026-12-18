@@ -54,7 +54,7 @@ async function authorize(request: Request): Promise<Ctx | Response> {
     ok: boolean;
     error?: string;
     workspace_id?: string;
-    plan?: Plan;
+    plan?: string;
     limit?: number;
     used?: number;
   };
@@ -65,7 +65,18 @@ async function authorize(request: Request): Promise<Ctx | Response> {
       return err(403, "suspended", "This workspace is suspended.");
     return err(401, "invalid_key", "That API key isn't valid or was revoked.");
   }
-  return { ws: r.workspace_id!, plan: r.plan!, db, limit: r.limit!, used: r.used! };
+  // Custom plans unlock endpoints by the tier they are based on.
+  let tier: Plan = r.plan === "pro" || r.plan === "ultra" ? r.plan : "free";
+  if (r.plan && !(r.plan in rank)) {
+    const { data: limits } = await db
+      .from("plan_limits")
+      .select("base_tier")
+      .eq("plan", r.plan)
+      .maybeSingle();
+    const base = (limits as { base_tier?: string } | null)?.base_tier;
+    tier = base === "pro" || base === "ultra" ? base : "free";
+  }
+  return { ws: r.workspace_id!, plan: tier, db, limit: r.limit!, used: r.used! };
 }
 
 const needs = (ctx: Ctx, plan: Plan) =>

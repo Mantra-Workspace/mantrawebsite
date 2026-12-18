@@ -15,11 +15,14 @@ import {
   setCustomBot,
   setInviteCode,
 } from "@/lib/mantra/workspace.functions";
-import { listFeatureRequests, submitFeatureRequest } from "@/lib/mantra/site.functions";
+import {
+  listFeatureRequests,
+  PLAN_FEATURES,
+  planLabel,
+  submitFeatureRequest,
+} from "@/lib/mantra/site.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
 import { confirmed, asked } from "./blocks";
-
-const planName = { free: "Free", pro: "Pro", ultra: "Ultra" } as const;
 
 function Locked({ plan }: { plan: "Pro" | "Ultra" }) {
   return (
@@ -55,23 +58,22 @@ export function PlanSection({ ws }: { ws: WorkspaceSummary }) {
   const q = usePlan(ws.id);
   const d = q.data;
   const l = d?.limits;
-  const features = l
-    ? [
-        ["Custom invite codes", l.custom_invite],
-        ["Auto flag", l.auto_flag],
-        ["Live documents", l.auto_docs],
-        ["Your own bot", l.custom_bot_token],
-        ["Feature requests", l.feature_requests],
-      ]
-    : [];
+  const name = planLabel(l, ws.plan);
   return (
     <section className="card section-card">
       <div className="card-head">
         <div>
-          <h2>Plan</h2>
-          <p>You're on {planName[ws.plan ?? "free"]}.</p>
+          <h2>Your plan: {name}</h2>
+          <p>
+            {l?.price && l.base_tier !== "free"
+              ? `${l.price} a month. `
+              : l?.base_tier === "free"
+                ? "Free forever. "
+                : ""}
+            Here's what it includes and how much of it you're using.
+          </p>
         </div>
-        <span className="chip chip-plan">{planName[ws.plan ?? "free"]}</span>
+        <span className="chip chip-plan">{name}</span>
       </div>
       {q.error ? (
         <ErrorNote error={q.error} />
@@ -85,20 +87,29 @@ export function PlanSection({ ws }: { ws: WorkspaceSummary }) {
               limit={l?.api_requests_per_day ?? null}
             />
           </div>
-          <div className="feature-pills">
-            {features.map(([name, on]) => (
-              <span key={String(name)} className={`chip ${on ? "chip-active" : ""}`}>
-                {on ? <Check size={11} /> : <Lock size={11} />} {name}
-              </span>
-            ))}
+          <div className="plan-features">
+            {PLAN_FEATURES.map((f) => {
+              const on = !!l?.[f.key];
+              return (
+                <div key={f.key} className={`plan-feature ${on ? "is-on" : ""}`}>
+                  {on ? <Check size={14} /> : <Lock size={13} />}
+                  <span>
+                    <strong>{f.label}</strong>
+                    <small>{f.text}</small>
+                  </span>
+                </div>
+              );
+            })}
           </div>
-          <p className="field-hint">
-            Need more people, more workspaces or a different plan?{" "}
-            <Link to="/support" className="link">
-              Ask in Support Central
-            </Link>{" "}
-            and an admin can approve it.
-          </p>
+          <div className="plan-upgrade">
+            <span>Want more room or a locked feature? Compare plans, or ask for a custom one.</span>
+            <Link to="/pricing" className="btn btn-outline btn-sm">
+              Compare plans
+            </Link>
+            <Link to="/support" search={{ topic: "billing" }} className="btn btn-light btn-sm">
+              Upgrade
+            </Link>
+          </div>
         </>
       ) : null}
     </section>
@@ -190,7 +201,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
     },
     onError: (e) => toast.error(e.message),
   });
-  const p = ws.plan ?? "free";
+  const p = plan.data?.limits?.base_tier ?? "free";
   return (
     <section className="card section-card" id="api">
       <div className="card-head">
@@ -199,7 +210,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
           <p>
             Use your workspace from your own tools or Roblox games.{" "}
             {plan.data?.limits &&
-              `${plan.data.limits.api_requests_per_day.toLocaleString()} requests a day on ${planName[p]}.`}
+              `${plan.data.limits.api_requests_per_day.toLocaleString()} requests a day on ${planLabel(plan.data.limits, ws.plan)}.`}
           </p>
         </div>
         <button

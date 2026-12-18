@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, ErrorNote, Field, Modal, Spinner, timeAgo } from "./ui";
+import { Select } from "./controls";
 import {
   getSupportTicket,
   openSupportTicket,
@@ -213,13 +214,16 @@ export function NewTicketModal({
         }}
       >
         <Field label="Topic">
-          <select value={picked} onChange={(e) => setPicked(e.target.value as SupportTopic)}>
-            {SUPPORT_TOPICS.map((t) => (
-              <option key={t} value={t}>
-                {topicInfo[t].label}
-              </option>
-            ))}
-          </select>
+          <Select
+            label="Topic"
+            value={picked}
+            onChange={setPicked}
+            options={SUPPORT_TOPICS.map((t) => ({
+              value: t,
+              label: topicInfo[t].label,
+              hint: topicInfo[t].text,
+            }))}
+          />
         </Field>
         <Field label="Subject">
           <input

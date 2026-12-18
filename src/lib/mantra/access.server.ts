@@ -1,4 +1,5 @@
 import type { MemberRole } from "./types";
+import { permsFor, type Perm, type PermSet, type RankAccess } from "./perms";
 
 // Workspace permission checks for first-party sessions. Those sessions use the Supabase
 // service-role client (row level security is bypassed), so every server function that
@@ -77,4 +78,37 @@ export async function hasSiteRole(supabase: Db, userId: string, min: SiteRoleNam
 export async function requireSiteRole(supabase: Db, userId: string, min: SiteRoleName) {
   if (!(await hasSiteRole(supabase, userId, min)))
     throw new Error("You don't have access to this page.");
+}
+
+// ------------------------------------------------------------ per-rank permissions
+/** What this person can do in the workspace (role defaults plus their Roblox rank's switches). */
+export async function memberPerms(
+  supabase: Db,
+  workspaceId: string,
+  userId: string,
+): Promise<{ role: MemberRole | null; perms: PermSet }> {
+  const { data: ws } = await supabase
+    .from("workspaces")
+    .select("owner_id, rank_access")
+    .eq("id", workspaceId)
+    .maybeSingle();
+  if (!ws) return { role: null, perms: permsFor(null, null, null) };
+  const w = ws as { owner_id: string; rank_access?: RankAccess | null };
+  if (w.owner_id === userId) return { role: "owner", perms: permsFor("owner", null, null) };
+  const { data: member } = await supabase
+    .from("workspace_members")
+    .select("*")
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  const m = member as { role: MemberRole; roblox_rank?: number | null } | null;
+  if (!m) return { role: null, perms: permsFor(null, null, null) };
+  return { role: m.role, perms: permsFor(m.role, m.roblox_rank ?? null, w.rank_access ?? {}) };
+}
+
+export async function requirePerm(supabase: Db, workspaceId: string, userId: string, perm: Perm) {
+  const { role, perms } = await memberPerms(supabase, workspaceId, userId);
+  if (!role) throw new Error("Workspace not found, or you are not a member.");
+  if (!perms[perm]) throw new Error("You don't have permission to do that.");
+  return { role, perms };
 }

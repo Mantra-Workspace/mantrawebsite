@@ -26,6 +26,6 @@ export const topicInfo: Record<SupportTopic, { label: string; text: string }> = 
     label: "Report a group or user",
     text: "Someone is using Mantra to scam or harass people",
   },
-  billing: { label: "Plans", text: "Questions about Pro and Ultra" },
+  billing: { label: "Plans & upgrades", text: "Get Pro or Ultra, or ask for a custom plan" },
   general: { label: "General question", text: "Anything else about Mantra" },
 };
