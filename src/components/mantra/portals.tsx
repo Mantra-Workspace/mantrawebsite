@@ -1,0 +1,281 @@
+import {
+  Activity,
+  Bot,
+  CalendarDays,
+  ClipboardCheck,
+  FileText,
+  Gavel,
+  History,
+  KeyRound,
+  LayoutGrid,
+  Megaphone,
+  MessagesSquare,
+  Plane,
+  Scale,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Terminal,
+  Upload,
+  UserCog,
+  UserSearch,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
+import type { Perm, PermSet } from "@/lib/mantra/perms";
+
+// A workspace is split into portals, so people only see the part they work in:
+// staff do their day to day in the Staff portal, moderators in the Moderation portal,
+// leadership in Management, and admins set things up in Admin.
+
+export type PortalId = "staff" | "moderation" | "management" | "admin";
+export type BadgeKey = "pendingReview" | "needsEvidence" | "pendingAppeals";
+
+export interface PortalPage {
+  to: string;
+  label: string;
+  /** Short, for the sidebar. */
+  hint: string;
+  /** A sentence for the portal's home page. */
+  about: string;
+  icon: LucideIcon;
+  perm?: Perm;
+  badge?: BadgeKey;
+  search?: Record<string, string>;
+}
+
+export interface Portal {
+  id: PortalId;
+  label: string;
+  short: string;
+  text: string;
+  icon: LucideIcon;
+  /** Who sees this portal at all. */
+  visible: (p: PermSet) => boolean;
+  pages: PortalPage[];
+}
+
+export const PORTALS: Portal[] = [
+  {
+    id: "staff",
+    label: "Staff portal",
+    short: "Staff",
+    text: "Your day to day: sessions to sign up for, your activity, time off and team news.",
+    icon: UsersRound,
+    visible: () => true,
+    pages: [
+      {
+        to: "sessions",
+        label: "Sessions",
+        hint: "Shifts, trainings, slots",
+        about: "See what's coming up and sign up as co-host or helper.",
+        icon: CalendarDays,
+      },
+      {
+        to: "activity",
+        label: "Activity",
+        hint: "Points and quota",
+        about: "Your time in game and messages, and how close you are to the weekly goal.",
+        icon: Activity,
+      },
+      {
+        to: "notices",
+        label: "Leave",
+        hint: "Ask for time off",
+        about: "Ask for time off so nobody counts you as inactive while you're away.",
+        icon: Plane,
+      },
+      {
+        to: "staff",
+        label: "Team",
+        hint: "Everyone and their rank",
+        about: "Everyone on staff, their rank and how active they've been this week.",
+        icon: UsersRound,
+      },
+      {
+        to: "announcements",
+        label: "Announcements",
+        hint: "Updates for all staff",
+        about: "Important updates from leadership. Some ask you to confirm you've read them.",
+        icon: Megaphone,
+      },
+      {
+        to: "wall",
+        label: "Wall",
+        hint: "Casual posts",
+        about: "A relaxed place for the team to post and chat.",
+        icon: MessagesSquare,
+      },
+      {
+        to: "documents",
+        label: "Documents",
+        hint: "Handbooks and guides",
+        about: "Handbooks, rules and guides you can come back to any time.",
+        icon: FileText,
+      },
+    ],
+  },
+  {
+    id: "moderation",
+    label: "Moderation portal",
+    short: "Moderation",
+    text: "Punishments in your game and Discord: add evidence, review them, handle appeals and look players up.",
+    icon: ShieldCheck,
+    visible: (p) => p.moderation || p.review,
+    pages: [
+      {
+        to: "my-actions",
+        label: "My actions",
+        hint: "Add evidence",
+        about:
+          "Punishments you gave in the game. Upload a screenshot or clip so they can be approved.",
+        icon: Upload,
+        badge: "needsEvidence",
+      },
+      {
+        to: "review",
+        label: "Review queue",
+        hint: "Approve or decline",
+        about:
+          "Check the evidence on punishments. Approve keeps them, decline undoes them in the game.",
+        icon: ClipboardCheck,
+        perm: "review",
+        badge: "pendingReview",
+      },
+      {
+        to: "appeals",
+        label: "Appeals",
+        hint: "Second looks",
+        about: "Players asking for a punishment to be undone. Read their side, then decide.",
+        icon: Scale,
+        perm: "review",
+        badge: "pendingAppeals",
+      },
+      {
+        to: "players",
+        label: "Player history",
+        hint: "Look anyone up",
+        about: "Everything that ever happened to a player, in your game and your Discord server.",
+        icon: UserSearch,
+        perm: "moderation",
+      },
+      {
+        to: "adonis",
+        label: "In-game commands",
+        hint: "Adonis log and setup",
+        about: "Every Adonis command used in your game, and how they're logged and reviewed.",
+        icon: Terminal,
+        perm: "moderation",
+      },
+      {
+        to: "moderation",
+        label: "Discord cases",
+        hint: "Warns, kicks and bans",
+        about: "Warnings, timeouts, kicks and bans in your Discord server.",
+        icon: ShieldAlert,
+        perm: "moderation",
+      },
+    ],
+  },
+  {
+    id: "management",
+    label: "Management portal",
+    short: "Management",
+    text: "Leadership tools: promotions and warnings, approving time off, and a record of every change.",
+    icon: UserCog,
+    visible: (p) => p.records || p.leave_review || p.admin,
+    pages: [
+      {
+        to: "actions",
+        label: "Promotions & warnings",
+        hint: "Staff records",
+        about: "Promote, demote, warn and note things on a staff member's record.",
+        icon: Gavel,
+        perm: "records",
+      },
+      {
+        to: "notices",
+        label: "Leave approvals",
+        hint: "Approve time off",
+        about: "Approve or decline the time off your staff asked for.",
+        icon: Plane,
+        perm: "leave_review",
+      },
+      {
+        to: "audit",
+        label: "Audit log",
+        hint: "Everything that changed",
+        about: "Who changed what, and when, across the whole workspace.",
+        icon: History,
+        perm: "admin",
+      },
+    ],
+  },
+  {
+    id: "admin",
+    label: "Admin portal",
+    short: "Admin",
+    text: "Set the workspace up: your Roblox group, who can do what, the Discord bot and your plan.",
+    icon: Settings,
+    visible: (p) => p.admin,
+    pages: [
+      {
+        to: "settings",
+        label: "General",
+        hint: "Name, group, quota",
+        about: "Your workspace name and picture, Roblox group, weekly goal and Music Corner.",
+        icon: Settings,
+      },
+      {
+        to: "settings",
+        label: "Roles & access",
+        hint: "Invites and permissions",
+        about: "Invite people, and decide what each Roblox rank can see and do.",
+        icon: KeyRound,
+        search: { tab: "access" },
+      },
+      {
+        to: "settings",
+        label: "Session types",
+        hint: "Shift types and slots",
+        about: "The kinds of sessions you run and their co-host and helper slots.",
+        icon: CalendarDays,
+        search: { tab: "sessions" },
+      },
+      {
+        to: "bot",
+        label: "Discord bot",
+        hint: "Server, roles, commands",
+        about: "Connect your server, give ranks their roles and decide who can use each command.",
+        icon: Bot,
+      },
+      {
+        to: "settings",
+        label: "Plan",
+        hint: "What's included",
+        about: "Your plan, what it includes and how to get more.",
+        icon: LayoutGrid,
+        search: { tab: "plan" },
+      },
+    ],
+  },
+];
+
+/** Portals this person can open, each with only the pages they can use. */
+export function portalsFor(perms: PermSet | undefined) {
+  if (!perms) return [];
+  return PORTALS.filter((p) => p.visible(perms))
+    .map((p) => ({ ...p, pages: p.pages.filter((pg) => !pg.perm || perms[pg.perm]) }))
+    .filter((p) => p.pages.length > 0);
+}
+
+/** Which portal a page belongs to, preferring the one already open. */
+export function portalOfPage(
+  portals: Portal[],
+  page: string,
+  current: PortalId | null,
+): PortalId | null {
+  const open = portals.find((p) => p.id === current);
+  if (open?.pages.some((pg) => pg.to === page)) return open.id;
+  return portals.find((p) => p.pages.some((pg) => pg.to === page))?.id ?? null;
+}

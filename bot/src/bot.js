@@ -9,6 +9,7 @@ import { countMessage, startMessageFlush } from './messages.js';
 import { buildRankRoles } from './rankroles.js';
 import { startPush } from './push.js';
 import { startPlanRefresh } from './plans.js';
+import { syncDiscordStaff } from './staff.js';
 import { sessionPost, startAdonisLogs, startAutomations } from './automations.js';
 
 // One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
@@ -232,6 +233,8 @@ async function runJob(job, ws, guild, client) {
       await logTo(guild, ws, `Case #${c.number}: appeal accepted for <@${c.target_discord_id}>`, [['Result', result]]);
       return result;
     }
+    case 'sync_staff':
+      return syncDiscordStaff(guild, ws);
     case 'sync_commands':
       forgetGuild(guild.id);
       await syncGuildCommands(guild, ws);

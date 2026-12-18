@@ -130,6 +130,8 @@ export const getWorkspace = createServerFn({ method: "GET" })
       adonis_review_enabled: workspace.adonis_review_enabled ?? true,
       adonis_review_commands: workspace.adonis_review_commands ?? [],
       appeals_enabled: workspace.appeals_enabled ?? true,
+      staff_source: workspace.staff_source ?? (workspace.roblox_group_id ? "roblox" : "discord"),
+      staff_role_ids: workspace.staff_role_ids ?? [],
       music_enabled: workspace.music_enabled ?? true,
       music_tracks: workspace.music_tracks ?? [],
       my_role: role,
@@ -188,6 +190,10 @@ export const createWorkspace = createServerFn({ method: "POST" })
       ins = await context.supabase.from("workspaces").insert({ id: newId, ...base });
     }
     if (ins.error) fail(ins.error, "Your workspace could not be created.");
+    // Discord-only groups take their staff list from Discord roles. Ignored on older databases.
+    if (data.kind === "discord") {
+      await context.supabase.from("workspaces").update({ staff_source: "discord" }).eq("id", newId);
+    }
     const { data: row, error } = await context.supabase
       .from("workspaces")
       .select("*")
@@ -282,6 +288,8 @@ const workspacePatch = z
       )
       .max(100),
     appeals_enabled: z.boolean(),
+    staff_source: z.enum(["roblox", "discord", "both"]),
+    staff_role_ids: z.array(snowflake).max(25),
     appeal_message: z.string().trim().max(500).nullable(),
     music_enabled: z.boolean(),
     music_tracks: z
@@ -758,6 +766,7 @@ export const syncRoster = createServerFn({ method: "POST" })
         .from("staff_members")
         .update({ status: "inactive" })
         .eq("workspace_id", data.id)
+        .eq("source", "roblox")
         .lt("synced_at", now)
         .neq("status", "inactive");
     }
@@ -955,7 +964,14 @@ const recordSchemas = {
     discord_role_name: z.string().max(100).nullable(),
   }),
   bot_jobs: z.object({
-    kind: z.enum(["sync_all", "announce_session", "refresh_guild", "mod_action", "sync_commands"]),
+    kind: z.enum([
+      "sync_all",
+      "announce_session",
+      "refresh_guild",
+      "mod_action",
+      "sync_commands",
+      "sync_staff",
+    ]),
     payload: z.record(z.string(), z.unknown()),
   }),
   mod_cases: z.object({

@@ -21,23 +21,47 @@ type Picked = { id: number; name: string; iconUrl: string | null; memberCount: n
  * by running /setup with the bot, so there's no ID to copy here.
  */
 type Kind = "roblox" | "discord" | "both";
-const KINDS: { value: Kind; title: string; text: string }[] = [
+const KINDS: { value: Kind; title: string; text: string; tag?: string }[] = [
   {
     value: "both",
-    title: "Roblox and Discord",
-    text: "Your group's ranks and your server, kept in sync.",
+    title: "Roblox group and Discord server",
+    text: "Ranks become Discord roles, staff verify once, and everything is in one place.",
+    tag: "Recommended",
   },
   {
     value: "roblox",
-    title: "Roblox group",
-    text: "Staff, ranks, sessions and activity from your group.",
+    title: "Just a Roblox group",
+    text: "Staff, ranks, sessions and in-game activity. Add Discord any time.",
   },
   {
     value: "discord",
-    title: "Discord server",
-    text: "Verification, roles and staff tools for a server.",
+    title: "Just a Discord server",
+    text: "Staff come from your Discord roles. Verification, moderation and sessions.",
   },
 ];
+
+/** What a new workspace comes with, shown before it's created. */
+const INCLUDED = [
+  ["Staff portal", "Sessions with co-host and helper slots, activity, leave and the wall"],
+  ["Moderation portal", "Evidence, reviews, appeals and in-game command logs"],
+  ["Management portal", "Promotions, warnings, leave approvals and an audit log"],
+  ["Admin portal", "Roles by rank, invites, the Discord bot and your plan"],
+] as const;
+
+function Steps({ at, kind }: { at: number; kind: Kind | null }) {
+  const steps = kind === "discord" ? ["Type", "Name"] : ["Type", "Group", "Name"];
+  const index = kind === "discord" && at === 2 ? 1 : at;
+  return (
+    <ol className="create-steps" aria-label="Steps">
+      {steps.map((s, i) => (
+        <li key={s} className={i < index ? "is-done" : i === index ? "is-current" : ""}>
+          <span>{i < index ? <Check size={12} strokeWidth={3} /> : i + 1}</span>
+          {s}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [kind, setKind] = useState<Kind | null>(null);
@@ -108,12 +132,13 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
       title={!kind ? "New workspace" : needsGroup ? "Pick your group" : "Name your workspace"}
       description={
         !kind
-          ? "What do you want to run with Mantra? You can connect the other one later."
+          ? "A workspace is your group's home on Mantra. What should it be for? You can add the other one later."
           : needsGroup
-            ? "A workspace has one Roblox group."
-            : "You can change this later in settings."
+            ? "Pick the Roblox group this workspace is for. A workspace has one group."
+            : "Almost done. You can change all of this later in Settings."
       }
     >
+      <Steps at={!kind ? 0 : needsGroup ? 1 : 2} kind={kind} />
       {!kind ? (
         <div className="kind-list">
           {KINDS.map((k, i) => (
@@ -129,7 +154,10 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
                 {k.value !== "roblox" && <DiscordIcon size={18} />}
               </span>
               <span className="kind-text">
-                <strong>{k.title}</strong>
+                <strong>
+                  {k.title}
+                  {k.tag && <span className="chip chip-active">{k.tag}</span>}
+                </strong>
                 <small>{k.text}</small>
               </span>
               <ArrowRight size={16} />
@@ -278,10 +306,22 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
               maxLength={200}
             />
           </Field>
+          <div className="create-included">
+            <span className="side-label">What you get</span>
+            {INCLUDED.map(([title, text]) => (
+              <div key={title} className="create-included-item">
+                <Check size={14} />
+                <span>
+                  <strong>{title}</strong>
+                  <small>{text}</small>
+                </span>
+              </div>
+            ))}
+          </div>
           <p className="field-hint">
             {kind === "roblox"
-              ? "You can add a Discord server any time from the Bot page."
-              : "You'll connect your Discord server next, by inviting the bot and running /setup."}
+              ? "Next: the overview shows a short checklist. You can add a Discord server any time."
+              : "Next: invite the bot to your server and run /setup. The overview walks you through it."}
           </p>
           <div className="form-actions">
             <button

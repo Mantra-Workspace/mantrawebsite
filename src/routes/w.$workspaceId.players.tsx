@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ExternalLink, Lock, Search, UserSearch } from "lucide-react";
+import { BadgeCheck, ExternalLink, Lock, Search, UserSearch } from "lucide-react";
+import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { Empty, ErrorNote, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
 import { PunishmentCard } from "@/components/mantra/punishment-card";
 import { playerHistory } from "@/lib/mantra/moderation.functions";
@@ -94,15 +95,58 @@ function PlayersPage() {
           ) : (
             <>
               <section className="card player-head">
-                <span className="punish-avatar is-big">
-                  {(d.player.robloxName ?? query).slice(0, 1)}
-                </span>
-                <div className="list-grow">
-                  <h2>{d.player.robloxName ?? query}</h2>
-                  <small className="muted">
-                    {d.player.robloxId ? `Roblox ${d.player.robloxId}` : "No Roblox account found"}
-                    {d.player.discordId ? `, Discord ${d.player.discordId}` : ""}
-                  </small>
+                <div className="identity-cards">
+                  {(d.player.robloxId || !d.player.discordId) && (
+                    <div className="identity">
+                      {d.player.robloxAvatar ? (
+                        <img className="identity-pic" src={d.player.robloxAvatar} alt="" />
+                      ) : (
+                        <span className="identity-pic">
+                          <RobloxIcon size={20} />
+                        </span>
+                      )}
+                      <span>
+                        <small className="identity-kind">
+                          <RobloxIcon size={11} /> Roblox
+                        </small>
+                        <strong>
+                          {d.player.robloxName ?? (d.player.robloxId ? "Unknown" : query)}
+                        </strong>
+                        <small className="muted">
+                          {d.player.robloxId
+                            ? `ID ${d.player.robloxId}`
+                            : "No Roblox account found"}
+                        </small>
+                      </span>
+                    </div>
+                  )}
+                  {d.player.discordId && (
+                    <div className="identity">
+                      {d.player.discordAvatar ? (
+                        <img className="identity-pic" src={d.player.discordAvatar} alt="" />
+                      ) : (
+                        <span className="identity-pic is-discord">
+                          <DiscordIcon size={20} />
+                        </span>
+                      )}
+                      <span>
+                        <small className="identity-kind">
+                          <DiscordIcon size={11} /> Discord
+                        </small>
+                        <strong>
+                          {d.player.discordName ? `@${d.player.discordName}` : "Unknown name"}
+                        </strong>
+                        <small className="muted">ID {d.player.discordId}</small>
+                      </span>
+                    </div>
+                  )}
+                  {d.player.verified ? (
+                    <span className="chip chip-active">
+                      <BadgeCheck size={12} /> Verified, both accounts linked
+                    </span>
+                  ) : (
+                    <span className="chip">Not verified with Mantra</span>
+                  )}
                 </div>
                 <div className="player-counts">
                   <span>

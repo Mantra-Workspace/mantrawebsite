@@ -2215,4 +2215,35 @@ values ('evidence', 'evidence', false, 8388608,
 on conflict (id) do update set public = false, file_size_limit = 8388608,
   allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'];
 
+-- =====================================================================
+-- v6: staff from Discord roles (for Discord-only workspaces, or both).
+-- =====================================================================
+-- staff_source: where the Staff list comes from. roblox = group ranks at or above
+-- min_staff_rank; discord = members with one of staff_role_ids; both = everyone from either.
+alter table public.workspaces
+  add column if not exists staff_source text not null default 'roblox',
+  add column if not exists staff_role_ids text[] not null default '{}';
+alter table public.workspaces drop constraint if exists workspaces_staff_source_check;
+alter table public.workspaces add constraint workspaces_staff_source_check
+  check (staff_source in ('roblox', 'discord', 'both'));
+
+-- Discord staff who never linked Roblox have no Roblox ID. Their Discord name goes in
+-- roblox_username so every screen still has a name to show.
+alter table public.staff_members alter column roblox_user_id drop not null;
+alter table public.staff_members
+  add column if not exists discord_id text,
+  add column if not exists discord_username text,
+  add column if not exists discord_avatar text,
+  add column if not exists source text not null default 'roblox';
+alter table public.staff_members drop constraint if exists staff_members_source_check;
+alter table public.staff_members add constraint staff_members_source_check
+  check (source in ('roblox', 'discord'));
+create unique index if not exists staff_members_ws_discord_idx
+  on public.staff_members(workspace_id, discord_id) where discord_id is not null;
+
+alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
+alter table public.bot_jobs add constraint bot_jobs_kind_check
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff'));
+
 commit;

@@ -134,12 +134,37 @@ function Dashboard() {
         ))}
 
         {tab === "workspaces" && list.data && list.data.length === 0 && (
-          <div className="note note-info">
-            <strong>No workspaces yet</strong>
-            <span>
-              Create one for your Roblox group, or join with an invite code from your workspace admin.
-            </span>
-          </div>
+          <section className="card get-started">
+            <h2>Let's get you into a workspace</h2>
+            <p className="muted">
+              A workspace is your group's home on Mantra: staff, sessions, moderation and the bot,
+              all in one place. Which one sounds like you?
+            </p>
+            <div className="get-started-grid">
+              <button className="get-started-option" onClick={() => setCreate(true)}>
+                <span className="ws-new-icon">
+                  <Plus size={20} />
+                </span>
+                <strong>I run a group</strong>
+                <small>
+                  Create a workspace for your Roblox group or Discord server. Takes a minute.
+                </small>
+                <span className="link">
+                  Create a workspace <ArrowUpRight size={14} />
+                </span>
+              </button>
+              <button className="get-started-option" onClick={() => setJoin(true)}>
+                <span className="ws-new-icon ws-new-icon-light">
+                  <KeyRound size={18} />
+                </span>
+                <strong>I'm on a team</strong>
+                <small>Got an invite link or code from your group? Join their workspace.</small>
+                <span className="link">
+                  Join with an invite <ArrowUpRight size={14} />
+                </span>
+              </button>
+            </div>
+          </section>
         )}
 
         {tab === "workspaces" && list.error && (
@@ -170,15 +195,25 @@ function Dashboard() {
                     <span className="ws-icon ws-icon-fallback">{w.name.slice(0, 1)}</span>
                   )}
                   <span className="ws-chips">
-                    {w.plan !== "free" && <span className="chip chip-plan">{w.plan}</span>}
-                    <span className="chip">{w.my_role}</span>
+                    {w.plan !== "free" && (
+                      <span className="chip chip-plan cap">{w.plan.replace(/-/g, " ")}</span>
+                    )}
+                    <span className="chip">
+                      {w.my_role === "owner"
+                        ? "You own it"
+                        : w.my_role === "admin"
+                          ? "Admin"
+                          : w.my_role === "manager"
+                            ? "Manager"
+                            : "Staff"}
+                    </span>
                   </span>
                 </div>
                 <h3>{w.name}</h3>
-                <p>{w.description || w.roblox_group_name || "Roblox community"}</p>
+                <p>{w.description || w.roblox_group_name || "Discord community"}</p>
                 <div className="ws-card-foot">
                   <span className={`ws-conn ${w.roblox_group_id ? "is-on" : ""}`}>
-                    <RobloxIcon size={13} /> Group
+                    <RobloxIcon size={13} /> {w.roblox_group_id ? "Group linked" : "No group"}
                   </span>
                   <span className={`ws-conn ${w.bot_connected_at ? "is-on" : ""}`}>
                     <DiscordIcon size={13} /> {w.bot_connected_at ? "Bot live" : "Bot not set up"}
@@ -193,15 +228,15 @@ function Dashboard() {
                   <span className="ws-new-icon">
                     <Plus size={20} />
                   </span>
-                  <h3>New workspace</h3>
-                  <p>Set one up for another Roblox group.</p>
+                  <h3>Create a workspace</h3>
+                  <p>For your Roblox group or Discord server. Takes a minute.</p>
                 </button>
                 <button className="ws-card ws-new" onClick={() => setJoin(true)}>
                   <span className="ws-new-icon ws-new-icon-light">
                     <KeyRound size={18} />
                   </span>
-                  <h3>Join with a code</h3>
-                  <p>Got an invite from an admin? Enter it here.</p>
+                  <h3>Join a workspace</h3>
+                  <p>Paste the invite link or code your group sent you.</p>
                 </button>
               </>
             )}

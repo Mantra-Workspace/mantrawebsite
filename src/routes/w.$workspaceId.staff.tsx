@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, RefreshCw, Search, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { confirmed } from "@/components/mantra/blocks";
 import { Select } from "@/components/mantra/controls";
@@ -19,13 +19,13 @@ import {
 } from "@/components/mantra/ui";
 import { activitySummary, robloxHeadshots, syncRoster } from "@/lib/mantra/api.functions";
 import {
-  can,
   useDeleteRecord,
+  useUpdateWorkspace,
   useRecords,
   useSaveRecord,
   useWorkspace,
 } from "@/lib/mantra/hooks";
-import type { StaffMember } from "@/lib/mantra/types";
+import type { StaffMember, WorkspaceSummary } from "@/lib/mantra/types";
 import { formatPoints } from "@/lib/mantra/points";
 import { Checkbox } from "@/components/mantra/blocks";
 
@@ -66,7 +66,10 @@ function StaffPage() {
     queryKey: ["activity", workspaceId, 7],
     queryFn: () => loadActivity({ data: { id: workspaceId, days: 7 } }),
   });
-  const ids = (staff.data ?? []).slice(0, 300).map((s) => Number(s.roblox_user_id));
+  const ids = (staff.data ?? [])
+    .filter((s) => s.roblox_user_id)
+    .slice(0, 300)
+    .map((s) => Number(s.roblox_user_id));
   const heads = useQuery({
     queryKey: ["heads", ids.join(",")],
     queryFn: () => loadHeads({ data: { userIds: ids } }),
@@ -74,11 +77,35 @@ function StaffPage() {
     staleTime: 3600000,
   });
 
+  const queueJob = useSaveRecord("bot_jobs", workspaceId);
+  const source = ws?.staff_source ?? "roblox";
+  const fromRoblox = source !== "discord" && !!ws?.roblox_group_id;
+  const fromDiscord = source !== "roblox";
+  /** Syncs from wherever this workspace's staff come from: the Roblox group, Discord roles or both. */
   const runSync = useMutation({
-    mutationFn: () => sync({ data: { id: workspaceId } }),
-    onSuccess: (r) => {
-      toast.success(`Synced ${r.synced} staff across ${r.roles} ranks.`);
-      client.invalidateQueries({ queryKey: ["records", "staff_members", workspaceId] });
+    mutationFn: async () => {
+      const notes: string[] = [];
+      if (fromRoblox) {
+        const r = await sync({ data: { id: workspaceId } });
+        notes.push(`${r.synced} from Roblox`);
+      }
+      if (fromDiscord) {
+        if (!ws?.bot_connected_at) throw new Error("Connect the Discord bot first.");
+        if (!ws.staff_role_ids.length) throw new Error("Pick your Discord staff roles first.");
+        await queueJob.mutateAsync({ values: { kind: "sync_staff", payload: {} } });
+        notes.push("Discord is syncing now (give it a few seconds)");
+      }
+      if (!notes.length) throw new Error("Link a Roblox group or pick Discord staff roles first.");
+      return notes.join(", ");
+    },
+    onSuccess: (msg) => {
+      toast.success(`Synced: ${msg}.`);
+      void client.invalidateQueries({ queryKey: ["records", "staff_members", workspaceId] });
+      setTimeout(
+        () =>
+          void client.invalidateQueries({ queryKey: ["records", "staff_members", workspaceId] }),
+        6000,
+      );
     },
     onError: (e) => toast.error(e.message),
   });
@@ -160,7 +187,13 @@ function StaffPage() {
       <PageHeader
         eyebrow="Staff"
         title="Your team"
-        text={`Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group. Weekly quota: ${quota ? `${formatPoints(quota)} points` : "not set"}.`}
+        text={`${
+          source === "discord"
+            ? "Everyone with one of your Discord staff roles."
+            : source === "both"
+              ? `Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group, plus everyone with a Discord staff role.`
+              : `Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group.`
+        } Weekly quota: ${quota ? `${formatPoints(quota)} points` : "not set"}.`}
         actions={
           <>
             {rows.length > 0 && (
@@ -179,13 +212,21 @@ function StaffPage() {
                   disabled={runSync.isPending}
                 >
                   <RefreshCw size={15} className={runSync.isPending ? "spin" : ""} />{" "}
-                  {runSync.isPending ? "Syncing…" : "Sync from Roblox"}
+                  {runSync.isPending
+                    ? "Syncing…"
+                    : source === "discord"
+                      ? "Sync from Discord"
+                      : source === "both"
+                        ? "Sync staff"
+                        : "Sync from Roblox"}
                 </button>
               </>
             )}
           </>
         }
       />
+
+      {ws && manager && <StaffSource ws={ws} />}
 
       <div className="toolbar">
         <label className="search">
@@ -220,7 +261,11 @@ function StaffPage() {
         <Empty
           icon={<UsersRound size={22} />}
           title="No staff yet"
-          text="Sync your Roblox group to pull in everyone with a staff rank."
+          text={
+            source === "discord"
+              ? "Pick your staff roles above, then sync to pull in everyone who has one."
+              : "Sync to pull in everyone with a staff rank."
+          }
           action={
             manager && (
               <button className="btn btn-light btn-sm" onClick={() => runSync.mutate()}>
@@ -255,11 +300,18 @@ function StaffPage() {
                       <div className="person">
                         <Avatar
                           name={s.roblox_username}
-                          src={heads.data?.[Number(s.roblox_user_id)] ?? null}
+                          src={
+                            (s.roblox_user_id ? heads.data?.[Number(s.roblox_user_id)] : null) ??
+                            s.discord_avatar ??
+                            null
+                          }
                         />
                         <span>
                           <strong>{s.display_name ?? s.roblox_username}</strong>
-                          <small>@{s.roblox_username}</small>
+                          <small>
+                            {s.roblox_user_id ? `@${s.roblox_username}` : "Roblox not linked"}
+                            {s.discord_username ? `, Discord @${s.discord_username}` : ""}
+                          </small>
                         </span>
                       </div>
                     </td>
@@ -312,7 +364,17 @@ function StaffPage() {
         open={!!editing}
         onClose={() => setEditing(null)}
         title={editing?.roblox_username ?? ""}
-        description={editing ? `${editing.rank_name} · Roblox ID ${editing.roblox_user_id}` : ""}
+        description={
+          editing
+            ? [
+                editing.rank_name,
+                editing.roblox_user_id ? `Roblox ID ${editing.roblox_user_id}` : null,
+                editing.discord_username ? `Discord @${editing.discord_username}` : null,
+              ]
+                .filter(Boolean)
+                .join(", ")
+            : ""
+        }
       >
         {editing && (
           <form
@@ -341,11 +403,14 @@ function StaffPage() {
                 className="btn btn-ghost"
                 disabled={remove.isPending || save.isPending}
                 onClick={() =>
-                  void confirmed(`Remove ${editing.display_name ?? editing.roblox_username} from staff?`, {
-                    body: "This deletes their Mantra staff entry, notes and quota progress here. Their Roblox rank and Discord roles stay as they are. They come back if you sync or add them again.",
-                    confirmLabel: "Remove from staff",
-                    danger: true,
-                  }).then(
+                  void confirmed(
+                    `Remove ${editing.display_name ?? editing.roblox_username} from staff?`,
+                    {
+                      body: "This deletes their Mantra staff entry, notes and quota progress here. Their Roblox rank and Discord roles stay as they are. They come back if you sync or add them again.",
+                      confirmLabel: "Remove from staff",
+                      danger: true,
+                    },
+                  ).then(
                     (ok) =>
                       ok &&
                       remove.mutate(editing.id, {
@@ -360,14 +425,16 @@ function StaffPage() {
                 <Trash2 size={14} /> Remove from staff
               </button>
               <span className="grow" />
-              <a
-                className="btn btn-ghost"
-                href={`https://www.roblox.com/users/${editing.roblox_user_id}/profile`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Roblox profile
-              </a>
+              {editing.roblox_user_id && (
+                <a
+                  className="btn btn-ghost"
+                  href={`https://www.roblox.com/users/${editing.roblox_user_id}/profile`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Roblox profile
+                </a>
+              )}
               <button className="btn btn-light" disabled={save.isPending || remove.isPending}>
                 Save
               </button>
@@ -440,5 +507,121 @@ function StatusSelect({ initial }: { initial: StaffMember["status"] }) {
         { value: "inactive", label: "Inactive" },
       ]}
     />
+  );
+}
+
+/** Where the Staff list comes from: Roblox group ranks, Discord roles, or both. */
+function StaffSource({ ws }: { ws: WorkspaceSummary }) {
+  const update = useUpdateWorkspace(ws.id);
+  const [source, setSource] = useState(ws.staff_source);
+  const [roles, setRoles] = useState(ws.staff_role_ids);
+  useEffect(() => {
+    setSource(ws.staff_source);
+    setRoles(ws.staff_role_ids);
+  }, [ws.staff_source, ws.staff_role_ids]);
+  const dirty =
+    source !== ws.staff_source || JSON.stringify(roles) !== JSON.stringify(ws.staff_role_ids);
+  const options = [
+    {
+      value: "roblox" as const,
+      label: "Roblox group ranks",
+      text: ws.roblox_group_id
+        ? `Rank ${ws.min_staff_rank} and up in ${ws.roblox_group_name ?? "your group"}`
+        : "Link a Roblox group in Settings first",
+      disabled: !ws.roblox_group_id,
+    },
+    {
+      value: "discord" as const,
+      label: "Discord roles",
+      text: ws.bot_connected_at ? "Anyone with a staff role you pick" : "Connect the bot first",
+      disabled: !ws.bot_connected_at,
+    },
+    {
+      value: "both" as const,
+      label: "Both",
+      text: "Verified people are matched, so nobody shows twice",
+      disabled: !ws.roblox_group_id || !ws.bot_connected_at,
+    },
+  ];
+  const roleOptions = ws.discord_roles
+    .filter((r) => r.name !== "@everyone" && !roles.includes(r.id))
+    .map((r) => ({ value: r.id, label: `@${r.name}` }));
+  return (
+    <section className="card section-card staff-source">
+      <div className="card-head">
+        <div>
+          <h2>Where your staff come from</h2>
+          <p>Pick what fits your group. You can change it any time.</p>
+        </div>
+      </div>
+      <div className="source-options" role="radiogroup">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={source === o.value}
+            disabled={o.disabled}
+            className={`source-option ${source === o.value ? "is-active" : ""}`}
+            onClick={() => setSource(o.value)}
+          >
+            <strong>{o.label}</strong>
+            <small>{o.text}</small>
+          </button>
+        ))}
+      </div>
+      {source !== "roblox" && (
+        <div className="setting setting-stack">
+          <div>
+            <strong>Discord staff roles</strong>
+            <p>Everyone with one of these is staff. Their highest one becomes their rank.</p>
+          </div>
+          <div className="cmd-roles">
+            {roles.map((id) => (
+              <span key={id} className="chip">
+                @{ws.discord_roles.find((r) => r.id === id)?.name ?? id}
+                <button
+                  type="button"
+                  aria-label="Remove role"
+                  onClick={() => setRoles(roles.filter((x) => x !== id))}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <div className="cmd-who">
+              <Select
+                size="sm"
+                label="Add a staff role"
+                value={null}
+                placeholder="Add a role…"
+                onChange={(v) => setRoles([...roles, v])}
+                options={roleOptions}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+      {dirty && (
+        <div className="form-actions">
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setSource(ws.staff_source);
+              setRoles(ws.staff_role_ids);
+            }}
+          >
+            Reset
+          </button>
+          <button
+            className="btn btn-light btn-sm"
+            disabled={update.isPending}
+            onClick={() => update.mutate({ staff_source: source, staff_role_ids: roles } as never)}
+          >
+            Save
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
