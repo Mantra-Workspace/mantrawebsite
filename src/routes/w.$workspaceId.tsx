@@ -17,7 +17,6 @@ import {
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
-import { Select } from "@/components/mantra/controls";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { getMe } from "@/lib/mantra/admin.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
@@ -98,41 +97,44 @@ function WorkspaceLayout() {
               </span>
             </Link>
             {portals.length > 1 && current && (
-              <div className="portal-select">
-                <span className="side-label">Portal</span>
-                <Select
-                  label="Choose a portal"
-                  value={current.id}
-                  searchable={false}
-                  onChange={(id) => {
-                    // Straight to the portal's first page, no landing page in between.
-                    setPortal(id);
-                    const first = portals.find((p) => p.id === id)?.pages[0];
-                    if (!first) return;
-                    void navigate({
-                      to: `/w/$workspaceId/${first.to}` as "/w/$workspaceId",
-                      params: { workspaceId },
-                      ...(first.search ? { search: first.search as never } : {}),
-                    });
-                  }}
-                  options={portals.map((p) => {
-                    const waiting = p.pages.reduce(
-                      (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
-                      0,
-                    );
-                    return {
-                      value: p.id,
-                      label: waiting ? `${p.label} (${waiting})` : p.label,
-                      hint: waiting ? `${waiting} waiting for you` : p.text,
-                      icon: <p.icon size={16} />,
-                    };
-                  })}
-                />
+              <div className="portal-list" role="group" aria-label="Portals">
+                <span className="side-label">Portals</span>
+                {portals.map((p) => {
+                  const waiting = p.pages.reduce(
+                    (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
+                    0,
+                  );
+                  const on = p.id === current.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`portal-pick ${on ? "is-active" : ""}`}
+                      aria-pressed={on}
+                      title={p.text}
+                      onClick={() => {
+                        // Straight to the portal's first page, no landing page in between.
+                        setPortal(p.id);
+                        const first = p.pages[0];
+                        if (!first) return;
+                        void navigate({
+                          to: `/w/$workspaceId/${first.to}` as "/w/$workspaceId",
+                          params: { workspaceId },
+                          ...(first.search ? { search: first.search as never } : {}),
+                        });
+                      }}
+                    >
+                      <p.icon size={16} />
+                      <span>{p.short}</span>
+                      {waiting > 0 && <span className="side-badge">{waiting}</span>}
+                    </button>
+                  );
+                })}
               </div>
             )}
             {current && (
               <div className="side-portal-pages" key={current.id}>
-                {portals.length <= 1 && <span className="side-label">{current.label}</span>}
+                <span className="side-label">{current.label}</span>
                 {current.pages.map((item) => {
                   const active =
                     sub === item.to && (item.search?.["tab"] ?? null) === (search["tab"] ?? null);

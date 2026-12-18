@@ -652,3 +652,47 @@ html[data-theme="dark"] .mk-brand img {
     animation-delay: 160ms;
   }
 }
+
+/* Portal switcher: a short list in the sidebar instead of a dropdown that overflowed it.
+   One click opens the portal's first page. */
+.portal-list {
+  display: grid;
+  gap: 2px;
+}
+.portal-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--m-muted);
+  font: 500 13.5px var(--m-font);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.portal-pick > span:first-of-type {
+  flex: 1;
+}
+.portal-pick:hover {
+  background: rgb(var(--tc-000000) / 0.05);
+  color: var(--m-text);
+}
+.portal-pick.is-active {
+  background: rgb(var(--tc-000000) / 0.07);
+  color: var(--m-text);
+  font-weight: 600;
+}
+.portal-pick.is-active + .portal-pick,
+.portal-pick + .portal-pick {
+  margin-top: 0;
+}
+.side-portal-pages {
+  padding-top: 6px;
+  border-top: 1px solid var(--m-line);
+}
