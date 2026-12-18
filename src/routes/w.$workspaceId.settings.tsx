@@ -13,6 +13,7 @@ import {
 import { ErrorNote, Field, formatMinutes, PageHeader } from "@/components/mantra/ui";
 import { InviteCard, MembersList, RanksAccess } from "@/components/mantra/access-settings";
 import { SessionTypesEditor } from "@/components/mantra/session-types";
+import { MusicCornerSettings } from "@/components/mantra/music-corner";
 import { deleteWorkspace, rotateCode } from "@/lib/mantra/api.functions";
 import { leaveWorkspace } from "@/lib/mantra/workspace.functions";
 import { useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
@@ -29,7 +30,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
   {
     id: "general",
     label: "General",
-    text: "The basics: your workspace's name and picture, which Roblox group it belongs to, and the weekly activity goal.",
+    text: "The basics: your workspace's name and picture, which Roblox group it belongs to, the weekly activity goal and the Music Corner.",
   },
   {
     id: "access",
@@ -103,6 +104,7 @@ function SettingsPage() {
           <>
             <WorkspacePicture ws={ws} />
             <General ws={ws} />
+            <MusicCornerSettings ws={ws} />
             {ws.my_role === "owner" && <Danger ws={ws} />}
           </>
         )}

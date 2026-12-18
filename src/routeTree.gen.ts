@@ -29,6 +29,7 @@ import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 import { Route as WWorkspaceIdIndexRouteImport } from './routes/w.$workspaceId.index'
 import { Route as WWorkspaceIdActionsRouteImport } from './routes/w.$workspaceId.actions'
 import { Route as WWorkspaceIdActivityRouteImport } from './routes/w.$workspaceId.activity'
+import { Route as WWorkspaceIdAdonisRouteImport } from './routes/w.$workspaceId.adonis'
 import { Route as WWorkspaceIdAnnouncementsRouteImport } from './routes/w.$workspaceId.announcements'
 import { Route as WWorkspaceIdAuditRouteImport } from './routes/w.$workspaceId.audit'
 import { Route as WWorkspaceIdBotRouteImport } from './routes/w.$workspaceId.bot'
@@ -140,6 +141,11 @@ const WWorkspaceIdActivityRoute = WWorkspaceIdActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdAdonisRoute = WWorkspaceIdAdonisRouteImport.update({
+  id: '/adonis',
+  path: '/adonis',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdAnnouncementsRoute =
   WWorkspaceIdAnnouncementsRouteImport.update({
     id: '/announcements',
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/adonis': typeof WWorkspaceIdAdonisRoute
   '/w/$workspaceId/announcements': typeof WWorkspaceIdAnnouncementsRoute
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/adonis': typeof WWorkspaceIdAdonisRoute
   '/w/$workspaceId/announcements': typeof WWorkspaceIdAnnouncementsRoute
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
+  '/w/$workspaceId/adonis': typeof WWorkspaceIdAdonisRoute
   '/w/$workspaceId/announcements': typeof WWorkspaceIdAnnouncementsRoute
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
@@ -310,6 +319,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/adonis'
     | '/w/$workspaceId/announcements'
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
@@ -341,6 +351,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/adonis'
     | '/w/$workspaceId/announcements'
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
@@ -373,6 +384,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
+    | '/w/$workspaceId/adonis'
     | '/w/$workspaceId/announcements'
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
@@ -548,6 +560,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdActivityRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/adonis': {
+      id: '/w/$workspaceId/adonis'
+      path: '/adonis'
+      fullPath: '/w/$workspaceId/adonis'
+      preLoaderRoute: typeof WWorkspaceIdAdonisRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/announcements': {
       id: '/w/$workspaceId/announcements'
       path: '/announcements'
@@ -624,6 +643,7 @@ declare module '@tanstack/react-router' {
 interface WWorkspaceIdRouteChildren {
   WWorkspaceIdActionsRoute: typeof WWorkspaceIdActionsRoute
   WWorkspaceIdActivityRoute: typeof WWorkspaceIdActivityRoute
+  WWorkspaceIdAdonisRoute: typeof WWorkspaceIdAdonisRoute
   WWorkspaceIdAnnouncementsRoute: typeof WWorkspaceIdAnnouncementsRoute
   WWorkspaceIdAuditRoute: typeof WWorkspaceIdAuditRoute
   WWorkspaceIdBotRoute: typeof WWorkspaceIdBotRoute
@@ -640,6 +660,7 @@ interface WWorkspaceIdRouteChildren {
 const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdActionsRoute: WWorkspaceIdActionsRoute,
   WWorkspaceIdActivityRoute: WWorkspaceIdActivityRoute,
+  WWorkspaceIdAdonisRoute: WWorkspaceIdAdonisRoute,
   WWorkspaceIdAnnouncementsRoute: WWorkspaceIdAnnouncementsRoute,
   WWorkspaceIdAuditRoute: WWorkspaceIdAuditRoute,
   WWorkspaceIdBotRoute: WWorkspaceIdBotRoute,

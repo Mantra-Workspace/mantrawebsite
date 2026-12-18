@@ -9,7 +9,7 @@ import { countMessage, startMessageFlush } from './messages.js';
 import { buildRankRoles } from './rankroles.js';
 import { startPush } from './push.js';
 import { startPlanRefresh } from './plans.js';
-import { sessionPost, startAutomations } from './automations.js';
+import { sessionPost, startAdonisLogs, startAutomations } from './automations.js';
 
 // One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
 // A workspace's own bot only handles that workspace's server; the main bot stays out of it.
@@ -285,6 +285,7 @@ main.once(Events.ClientReady, async () => {
   startMessageFlush();
   startPlanRefresh();
   startAutomations(clientFor);
+  startAdonisLogs(clientFor);
   startPush().catch((e) => console.error('Push:', e.message));
   const dbProblem = await checkDatabase().catch((e) => String(e));
   console.log(dbProblem ? `Database: NOT CONNECTED. ${dbProblem}` : 'Database: connected');

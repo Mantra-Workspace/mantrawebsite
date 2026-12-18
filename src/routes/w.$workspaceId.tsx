@@ -12,6 +12,7 @@ import {
   Gavel,
   History,
   ShieldAlert,
+  Terminal,
   Home,
   Megaphone,
   Menu,
@@ -74,7 +75,13 @@ const nav: { section: string; items: NavItem[] }[] = [
   {
     section: "Safety",
     items: [
-      { to: "moderation", label: "Moderation", hint: "Warns, kicks and bans", icon: ShieldAlert },
+      {
+        to: "moderation",
+        label: "Moderation",
+        hint: "Discord warns, kicks and bans",
+        icon: ShieldAlert,
+      },
+      { to: "adonis", label: "In-game commands", hint: "Adonis admin logs", icon: Terminal },
     ],
   },
   {

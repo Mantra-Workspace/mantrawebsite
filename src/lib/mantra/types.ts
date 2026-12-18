@@ -76,6 +76,12 @@ export interface Workspace {
   command_log_channel_id: string | null;
   quota_report_enabled: boolean;
   quota_report_channel_id: string | null;
+  adonis_enabled: boolean;
+  adonis_channel_id: string | null;
+  adonis_min_rank: number;
+  adonis_commands: string[];
+  music_enabled: boolean;
+  music_tracks: MusicTrack[];
   created_at: string;
   updated_at: string;
 }
@@ -115,6 +121,30 @@ export const DEFAULT_SESSION_TYPES: SessionType[] = [
   { name: "Meeting", color: "amber", slots: [] },
   { name: "Event", color: "red", slots: [{ name: "Helper", count: 4 }] },
 ];
+
+/** A song in the workspace's Music Corner. */
+export interface MusicTrack {
+  title: string;
+  artist: string;
+  url: string | null;
+  line: string | null;
+  cover: string | null;
+}
+
+/** One Adonis admin command run in the game. */
+export interface AdonisLog {
+  id: number;
+  roblox_user_id: number;
+  roblox_username: string;
+  roblox_rank: number | null;
+  admin_level: number | null;
+  command: string;
+  args: string | null;
+  message: string | null;
+  server_id: string | null;
+  created_at: string;
+  posted_at: string | null;
+}
 
 /** Per-command bot rules: who may use it and whether it is logged. */
 export interface CommandRule {

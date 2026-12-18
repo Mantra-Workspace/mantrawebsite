@@ -251,3 +251,50 @@ export function startAutomations(clientFor) {
   setInterval(weekly, 15 * 60_000);
   weekly();
 }
+
+// ------------------------------------------------------------------ Adonis (in-game) commands
+
+/** Posts new Adonis commands from the game to Discord, following the workspace's filters. */
+async function postAdonisLogs(clientFor) {
+  const { data } = await db
+    .from('adonis_logs')
+    .select('*, workspace:workspaces(*)')
+    .is('posted_at', null)
+    .order('created_at')
+    .limit(50);
+  for (const l of data ?? []) {
+    const ws = l.workspace;
+    // Mark it first, so a slow or failed send never posts twice.
+    const { data: claimed } = await db.from('adonis_logs').update({ posted_at: new Date().toISOString() }).eq('id', l.id).is('posted_at', null).select('id');
+    if (!claimed?.length || !ws || ws.suspended_at || !ws.adonis_enabled) continue;
+    if (ws.adonis_min_rank && (l.roblox_rank ?? 0) < ws.adonis_min_rank) continue;
+    if (ws.adonis_commands?.length && !ws.adonis_commands.includes(l.command)) continue;
+    const guild = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '');
+    const channelId = ws.adonis_channel_id ?? ws.command_log_channel_id ?? ws.log_channel_id;
+    const channel = channelId ? guild?.channels.cache.get(channelId) : null;
+    if (!channel?.isTextBased()) continue;
+    await channel
+      .send(
+        msg(
+          card({
+            eyebrow: 'In-game command · Adonis',
+            body: `**:${l.command}** by **${l.roblox_username}**\n-# <t:${Math.floor(Date.parse(l.created_at) / 1000)}:f>`,
+            details: [
+              ['Player', `[${l.roblox_username}](https://www.roblox.com/users/${l.roblox_user_id}/profile)${l.roblox_rank != null ? ` · rank ${l.roblox_rank}` : ''}`],
+              ...(l.args ? [['With', l.args.slice(0, 300)]] : []),
+              ...(l.place_id ? [['Game', `[Open](https://www.roblox.com/games/${l.place_id})`]] : []),
+            ],
+            footer: ws.name,
+            color: /ban|kick|kill|shutdown/.test(l.command) ? Color.bad : Color.dark,
+          }),
+        ),
+      )
+      .catch(() => {});
+  }
+}
+
+export function startAdonisLogs(clientFor) {
+  const tick = () => postAdonisLogs(clientFor).catch((e) => console.error('adonis logs', e));
+  setInterval(tick, 10_000);
+  tick();
+}
