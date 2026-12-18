@@ -4,10 +4,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  ArrowLeft,
   CalendarDays,
   Check,
   ChevronsUpDown,
   Home,
+  LayoutGrid,
   Menu,
   Plus,
   UsersRound,
@@ -77,6 +79,10 @@ function WorkspaceLayout() {
       <SiteNav />
       <div className={`app ${mobile ? "nav-open" : ""}`}>
         <aside className="side">
+          <Link to="/" className="side-home" title="Back to the Mantra home page">
+            <ArrowLeft size={14} />
+            <span>Mantra home</span>
+          </Link>
           <WorkspaceSwitcher current={workspaceId} />
           <WorkspaceSearchButton workspaceId={workspaceId} />
           <nav className="side-nav">
@@ -99,10 +105,14 @@ function WorkspaceLayout() {
                   value={current.id}
                   searchable={false}
                   onChange={(id) => {
+                    // Straight to the portal's first page, no landing page in between.
                     setPortal(id);
+                    const first = portals.find((p) => p.id === id)?.pages[0];
+                    if (!first) return;
                     void navigate({
-                      to: "/w/$workspaceId/portal/$portal",
-                      params: { workspaceId, portal: id },
+                      to: `/w/$workspaceId/${first.to}` as "/w/$workspaceId",
+                      params: { workspaceId },
+                      ...(first.search ? { search: first.search as never } : {}),
                     });
                   }}
                   options={portals.map((p) => {
@@ -121,14 +131,8 @@ function WorkspaceLayout() {
               </div>
             )}
             {current && (
-              <div>
-                <Link
-                  to="/w/$workspaceId/portal/$portal"
-                  params={{ workspaceId, portal: current.id }}
-                  className={`side-label side-label-link ${sub === "portal" ? "is-active" : ""}`}
-                >
-                  {current.label}
-                </Link>
+              <div className="side-portal-pages" key={current.id}>
+                {portals.length <= 1 && <span className="side-label">{current.label}</span>}
                 {current.pages.map((item) => {
                   const active =
                     sub === item.to && (item.search?.["tab"] ?? null) === (search["tab"] ?? null);
@@ -242,13 +246,24 @@ function WorkspaceSwitcher({ current }: { current: string }) {
   useEffect(() => {
     const close = (e: MouseEvent) =>
       ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
   }, []);
   const ws = list.data?.find((w) => w.id === current);
   return (
     <div className="switcher" ref={ref}>
-      <button className="switcher-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button
+        className="switcher-btn"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        title="Switch workspace"
+      >
         {(ws?.icon_url ?? ws?.roblox_group_icon) ? (
           <img src={ws?.icon_url ?? ws?.roblox_group_icon ?? ""} alt="" />
         ) : (
@@ -256,38 +271,76 @@ function WorkspaceSwitcher({ current }: { current: string }) {
         )}
         <span className="switcher-text">
           <strong>{ws?.name ?? "Workspace"}</strong>
-          <small>{ws ? `${ws.my_role}${ws.my_perms?.admin ? " · can configure" : ""}` : "…"}</small>
+          <small>
+            {ws
+              ? `${roleLabel(ws.my_role)}${ws.my_perms?.admin ? " · can change settings" : ""}`
+              : "Loading…"}
+          </small>
         </span>
         <ChevronsUpDown size={14} />
       </button>
       {open && (
-        <div className="menu menu-wide">
-          {list.data?.map((w) => (
-            <Link
-              key={w.id}
-              to="/w/$workspaceId"
-              params={{ workspaceId: w.id }}
-              className="menu-item"
-              onClick={() => setOpen(false)}
-            >
-              {(w.icon_url ?? w.roblox_group_icon) ? (
-                <img
-                  className="switcher-thumb"
-                  src={w.icon_url ?? w.roblox_group_icon ?? ""}
-                  alt=""
-                />
-              ) : (
-                <span className="switcher-fallback sm">{w.name.slice(0, 1)}</span>
-              )}
-              <span className="menu-grow">{w.name}</span>
-              {w.id === current && <Check size={14} />}
+        <div className="menu menu-wide ws-menu" role="menu">
+          <div className="ws-menu-head">
+            <strong>Your workspaces</strong>
+            <small>Each workspace is one Roblox group. Pick one to open it.</small>
+          </div>
+          <div className="ws-menu-list">
+            {list.isPending && <p className="ws-menu-empty">Loading…</p>}
+            {list.data?.map((w) => {
+              const here = w.id === current;
+              return (
+                <Link
+                  key={w.id}
+                  to="/w/$workspaceId"
+                  params={{ workspaceId: w.id }}
+                  className={`ws-menu-item ${here ? "is-current" : ""}`}
+                  onClick={() => setOpen(false)}
+                  role="menuitem"
+                >
+                  {(w.icon_url ?? w.roblox_group_icon) ? (
+                    <img
+                      className="switcher-thumb"
+                      src={w.icon_url ?? w.roblox_group_icon ?? ""}
+                      alt=""
+                    />
+                  ) : (
+                    <span className="switcher-fallback sm">{w.name.slice(0, 1)}</span>
+                  )}
+                  <span className="ws-menu-text">
+                    <strong>{w.name}</strong>
+                    <small>
+                      <span className="ws-menu-role">{roleLabel(w.my_role)}</span>
+                      {" · "}
+                      {(w.plan ?? "free").replace(/^./, (c) => c.toUpperCase())} plan
+                    </small>
+                  </span>
+                  {here ? (
+                    <span className="ws-menu-here">
+                      <Check size={13} /> Open
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </div>
+          <div className="ws-menu-foot">
+            <Link to="/dashboard" className="menu-item" onClick={() => setOpen(false)}>
+              <LayoutGrid size={15} /> See all workspaces
             </Link>
-          ))}
-          <Link to="/dashboard" className="menu-item" onClick={() => setOpen(false)}>
-            <Plus size={15} /> New or join workspace
-          </Link>
+            <Link to="/dashboard" className="menu-item" onClick={() => setOpen(false)}>
+              <Plus size={15} /> Create or join a workspace
+            </Link>
+            <Link to="/" className="menu-item" onClick={() => setOpen(false)}>
+              <Home size={15} /> Mantra home page
+            </Link>
+          </div>
         </div>
       )}
     </div>
   );
+}
+
+function roleLabel(role: string) {
+  return role.charAt(0).toUpperCase() + role.slice(1);
 }

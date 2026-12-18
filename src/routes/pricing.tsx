@@ -8,10 +8,11 @@ import { CtaSection, FaqSection, PageIntro, PricingSection } from "@/components/
 import { ErrorNote, Field, Modal } from "@/components/mantra/ui";
 import { submitPlanInquiry } from "@/lib/mantra/support.functions";
 import { useReveal } from "@/components/mantra/ui";
-import { socialMeta } from "@/lib/seo";
+import { canonicalLink, socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
+    links: [canonicalLink("/pricing")],
     meta: [
       { title: "Pricing | Mantra" },
       {
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/pricing")({
       ...socialMeta(
         "Pricing | Mantra",
         "Mantra is free to start. Pro and Ultra add room for bigger teams.",
+        "/pricing",
       ),
     ],
   }),
@@ -30,13 +32,7 @@ export const Route = createFileRoute("/pricing")({
 type PlanName = "pro" | "ultra";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function InquiryModal({
-  plan,
-  onClose,
-}: {
-  plan: PlanName | null;
-  onClose: () => void;
-}) {
+function InquiryModal({ plan, onClose }: { plan: PlanName | null; onClose: () => void }) {
   const submit = useServerFn(submitPlanInquiry);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

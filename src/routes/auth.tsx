@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { socialMeta } from "@/lib/seo";
+import { canonicalLink, socialMeta } from "@/lib/seo";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
@@ -46,6 +46,7 @@ export const Route = createFileRoute("/auth")({
     return out;
   },
   head: () => ({
+    links: [canonicalLink("/auth")],
     meta: [
       { title: "Log In or Sign Up | Mantra" },
       {
@@ -55,6 +56,7 @@ export const Route = createFileRoute("/auth")({
       ...socialMeta(
         "Log In or Sign Up | Mantra",
         "Log in or create your Mantra account with Roblox and Discord.",
+        "/auth",
       ),
     ],
   }),

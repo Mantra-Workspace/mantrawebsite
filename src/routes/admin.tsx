@@ -531,7 +531,8 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
                       <Avatar name={u.display_name ?? "?"} src={u.avatar_url} />
                       <span>
                         <strong>
-                          {u.display_name ?? "Unnamed"}
+                          {u.display_name ??
+                            (u.roblox_username ? `@${u.roblox_username}` : "No name yet")}
                           {u.id === myId ? " (you)" : ""}
                         </strong>
                         <small>
@@ -1339,8 +1340,8 @@ function InquiriesTab() {
   return (
     <div className="page-wide">
       <p className="muted">
-        People who asked about Pro or Ultra on the pricing page. Reply by email, then set the
-        status here.
+        People who asked about Pro or Ultra on the pricing page. Reply by email, then set the status
+        here.
       </p>
       {q.error ? (
         <ErrorNote error={q.error} />
@@ -1378,9 +1379,7 @@ function InquiriesTab() {
                     { value: "replied", label: "Replied" },
                     { value: "closed", label: "Closed" },
                   ]}
-                  onChange={(v) =>
-                    act.mutate({ id: r.id, status: v as PlanInquiry["status"] })
-                  }
+                  onChange={(v) => act.mutate({ id: r.id, status: v as PlanInquiry["status"] })}
                 />
               </div>
               {r.group_name && <p className="muted">Group: {r.group_name}</p>}

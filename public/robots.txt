@@ -1,14 +1,11 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# Mantra's public pages are open to every search engine. Signed-in pages
+# (workspaces, dashboard, settings, admin) carry a noindex tag of their own.
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /w/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /settings
+
+Sitemap: https://mantra.bydeer.dev/sitemap.xml

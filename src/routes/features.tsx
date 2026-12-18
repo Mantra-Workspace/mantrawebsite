@@ -9,10 +9,11 @@ import {
   PageIntro,
 } from "@/components/mantra/marketing";
 import { useReveal } from "@/components/mantra/ui";
-import { socialMeta } from "@/lib/seo";
+import { canonicalLink, socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/features")({
   head: () => ({
+    links: [canonicalLink("/features")],
     meta: [
       { title: "Features | Mantra" },
       {
@@ -20,7 +21,11 @@ export const Route = createFileRoute("/features")({
         content:
           "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups.",
       },
-      ...socialMeta("Features | Mantra", "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups."),
+      ...socialMeta(
+        "Features | Mantra",
+        "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups.",
+        "/features",
+      ),
     ],
   }),
   component: FeaturesPage,
