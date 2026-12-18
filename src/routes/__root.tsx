@@ -60,6 +60,19 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             Go home
           </a>
         </div>
+        {/* What broke and where, so it can be reported. No secrets: just the message and page. */}
+        <details className="mt-6 text-left text-xs text-muted-foreground">
+          <summary className="cursor-pointer">Details for support</summary>
+          <pre className="mt-2 overflow-auto whitespace-pre-wrap rounded-md border border-input p-3">
+            {`${typeof window === "undefined" ? "" : window.location.pathname}\n${
+              error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+            }${
+              error instanceof Error && error.stack
+                ? `\n${error.stack.split("\n").slice(1, 6).join("\n")}`
+                : ""
+            }`}
+          </pre>
+        </details>
       </div>
     </div>
   );
