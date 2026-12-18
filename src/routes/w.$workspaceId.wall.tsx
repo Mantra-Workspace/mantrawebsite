@@ -9,7 +9,7 @@ import type { WallPost } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/wall")({
-  head: () => ({ meta: [{ title: "Wall · Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Wall | Mantra" }, { name: "robots", content: "noindex" }] }),
   component: WallPage,
 });
 

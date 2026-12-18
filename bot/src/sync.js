@@ -111,7 +111,7 @@ export function sessionCard(s, ws, ping = null) {
   const start = Math.floor(new Date(s.starts_at).getTime() / 1000);
   const kind = s.kind[0].toUpperCase() + s.kind.slice(1);
   return card({
-    eyebrow: `Session · ${kind}`,
+    eyebrow: `${kind} session`,
     title: s.title,
     size: 'lg',
     footer: ws.name,

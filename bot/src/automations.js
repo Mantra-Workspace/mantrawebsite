@@ -44,12 +44,12 @@ const medal = (i) => ['🥇', '🥈', '🥉'][i] ?? `\`${String(i + 1).padStart(
 export function leaderboardCard(ws, list) {
   const top = list.filter((p) => p.points > 0).slice(0, 10);
   return card({
-    eyebrow: 'Leaderboard · last 7 days',
-    title: `Most active in ${ws.name}`,
+    eyebrow: 'Leaderboard',
+    title: 'Most active this week',
     size: 'lg',
     thumbnail: ws.icon_url ?? ws.roblox_group_icon,
     body: top.length
-      ? top.map((p, i) => `${medal(i)} **${p.name}** · ${p.points.toLocaleString('en-US')} points`).join('\n')
+      ? top.map((p, i) => `${medal(i)} **${p.name}**, ${p.points.toLocaleString('en-US')} points`).join('\n')
       : 'Nobody has any points yet this week.',
     footer: ws.name,
     color: Color.brand,
@@ -61,11 +61,11 @@ export function leaderboardCard(ws, list) {
 /** The session card, with claim buttons for each kind of open slot when the plan has them. */
 export function sessionPost(s, ws, ping = null) {
   const slots = s.slots ?? [];
-  const lines = slots.map((x) => `**${x.name}** · ${x.member_name ?? 'open'}`);
+  const lines = slots.map((x) => `**${x.name}:** ${x.member_name ?? 'open'}`);
   if (lines.length) {
     // sessionCard has no slot section; add one as a note so it stays one card.
     return card({
-      eyebrow: `Session · ${s.kind}`,
+      eyebrow: `${s.kind[0].toUpperCase()}${s.kind.slice(1)} session`,
       title: s.title,
       size: 'lg',
       footer: ws.name,
@@ -76,8 +76,8 @@ export function sessionPost(s, ws, ping = null) {
         ['In', `<t:${Math.floor(Date.parse(s.starts_at) / 1000)}:R>`],
         ['Length', `${s.duration_minutes} minutes`],
         ['Host', s.host_name || 'To be announced'],
+        ['Slots', lines.join('\n')],
       ],
-      note: lines.join('\n'),
       buttons: hasFeature(ws, 'slot_claims') ? slotButtons(s) : [],
     });
   }
@@ -220,7 +220,7 @@ async function sendQuotaReports(clientFor) {
     const met = list.filter((p) => quota === 0 || p.points >= quota);
     const missed = list.filter((p) => quota > 0 && p.points < quota && !p.loa);
     const onLeave = list.filter((p) => quota > 0 && p.points < quota && p.loa);
-    const fmt = (arr) => arr.slice(0, 25).map((p) => `${p.name} · ${p.points.toLocaleString('en-US')}`).join('\n') || 'Nobody';
+    const fmt = (arr) => arr.slice(0, 25).map((p) => `${p.name}: ${p.points.toLocaleString('en-US')}`).join('\n') || 'Nobody';
     await channel
       .send(
         msg(
@@ -277,10 +277,10 @@ async function postAdonisLogs(clientFor) {
       .send(
         msg(
           card({
-            eyebrow: 'In-game command · Adonis',
+            eyebrow: 'Adonis command',
             body: `**:${l.command}** by **${l.roblox_username}**\n-# <t:${Math.floor(Date.parse(l.created_at) / 1000)}:f>`,
             details: [
-              ['Player', `[${l.roblox_username}](https://www.roblox.com/users/${l.roblox_user_id}/profile)${l.roblox_rank != null ? ` · rank ${l.roblox_rank}` : ''}`],
+              ['Player', `[${l.roblox_username}](https://www.roblox.com/users/${l.roblox_user_id}/profile)${l.roblox_rank != null ? ` (rank ${l.roblox_rank})` : ''}`],
               ...(l.args ? [['With', l.args.slice(0, 300)]] : []),
               ...(l.place_id ? [['Game', `[Open](https://www.roblox.com/games/${l.place_id})`]] : []),
             ],

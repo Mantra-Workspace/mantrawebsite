@@ -14,13 +14,13 @@ import { socialMeta } from "@/lib/seo";
 export const Route = createFileRoute("/features")({
   head: () => ({
     meta: [
-      { title: "Features · Mantra" },
+      { title: "Features | Mantra" },
       {
         name: "description",
         content:
           "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups.",
       },
-      ...socialMeta("Features · Mantra", "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups."),
+      ...socialMeta("Features | Mantra", "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups."),
     ],
   }),
   component: FeaturesPage,

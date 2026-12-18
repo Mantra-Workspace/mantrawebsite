@@ -1,0 +1,299 @@
+import { useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  Check,
+  ExternalLink,
+  FileVideo,
+  Link2,
+  Paperclip,
+  RotateCcw,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { timeAgo } from "./ui";
+import { asked } from "./blocks";
+import { addEvidence, decidePunishment, removeEvidence } from "@/lib/mantra/moderation.functions";
+import type { AdonisLog, ReviewStatus } from "@/lib/mantra/types";
+
+export const REVIEW_LABEL: Record<ReviewStatus, [string, string]> = {
+  none: ["Logged", ""],
+  needs_evidence: ["Needs evidence", "chip-pending"],
+  pending: ["Waiting for review", "chip-shift"],
+  approved: ["Approved", "chip-active"],
+  declined: ["Declined", "chip-denied"],
+};
+
+const UNDO_COMMAND: Record<string, string> = {
+  ban: "unban",
+  pban: "unban",
+  permban: "unban",
+  serverban: "unban",
+  tempban: "untimeban",
+  timeban: "untimeban",
+  gameban: "ungameban",
+  mute: "unmute",
+  silence: "unmute",
+  jail: "unjail",
+};
+
+function readFile(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new Error("That file couldn't be read."));
+    r.readAsDataURL(file);
+  });
+}
+
+/** One in-game punishment: who did what to whom, the evidence, and the decision. */
+export function PunishmentCard({
+  workspaceId,
+  log,
+  canEdit,
+  canReview,
+  invalidate,
+}: {
+  workspaceId: string;
+  log: AdonisLog;
+  /** Can add or remove evidence (the moderator, or a reviewer). */
+  canEdit: boolean;
+  /** Can approve or decline. */
+  canReview: boolean;
+  /** Query keys to refresh after a change. */
+  invalidate: unknown[][];
+}) {
+  const client = useQueryClient();
+  const add = useServerFn(addEvidence);
+  const remove = useServerFn(removeEvidence);
+  const decide = useServerFn(decidePunishment);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [link, setLink] = useState("");
+  const refresh = () => {
+    for (const key of invalidate) void client.invalidateQueries({ queryKey: key });
+  };
+  const upload = useMutation({
+    mutationFn: (v: { link?: string; file?: { name: string; dataUrl: string } }) =>
+      add({ data: { id: workspaceId, logId: log.id, ...v } }),
+    onSuccess: (r) => {
+      toast.success(
+        r.status === "pending" ? "Evidence added. It's now waiting for review." : "Evidence added.",
+      );
+      setLink("");
+      refresh();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const drop = useMutation({
+    mutationFn: (index: number) => remove({ data: { id: workspaceId, logId: log.id, index } }),
+    onSuccess: refresh,
+    onError: (e) => toast.error(e.message),
+  });
+  const decision = useMutation({
+    mutationFn: (v: { decision: "approve" | "decline"; note?: string }) =>
+      decide({ data: { id: workspaceId, logId: log.id, ...v } }),
+    onSuccess: (r) => {
+      toast.success(r.message);
+      refresh();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const status = log.review_status ?? "none";
+  const [label, chip] = REVIEW_LABEL[status];
+  const open = status === "needs_evidence" || status === "pending";
+  const evidence = log.evidence ?? [];
+  const undo = UNDO_COMMAND[log.command];
+
+  return (
+    <article className={`card punish-card is-${status}`}>
+      <div className="punish-head">
+        <span className="punish-avatar">{(log.target_username ?? "?").slice(0, 1)}</span>
+        <div className="list-grow">
+          <div className="punish-title">
+            <strong>{log.target_username ?? "Unknown player"}</strong>
+            <span className="chip chip-cmd">:{log.command}</span>
+            {status !== "none" && <span className={`chip ${chip}`}>{label}</span>}
+          </div>
+          <small className="muted">
+            {log.target_user_id ? `ID ${log.target_user_id}, ` : ""}by {log.roblox_username}
+            {log.roblox_rank != null ? ` (rank ${log.roblox_rank})` : ""}
+          </small>
+        </div>
+        <small className="muted" title={new Date(log.created_at).toLocaleString()}>
+          {timeAgo(log.created_at)}
+        </small>
+      </div>
+
+      {log.args && <p className="punish-args">{log.args}</p>}
+
+      {(evidence.length > 0 || log.evidence_note) && (
+        <div className="evidence">
+          {log.evidence_note && <p className="evidence-note">{log.evidence_note}</p>}
+          <div className="evidence-grid">
+            {evidence.map((e, i) => (
+              <div key={`${e.url}${i}`} className="evidence-item">
+                {e.kind === "link" ? (
+                  <a href={e.url} target="_blank" rel="noreferrer" className="evidence-link">
+                    <Link2 size={14} /> {e.name} <ExternalLink size={12} />
+                  </a>
+                ) : e.type?.startsWith("video/") ? (
+                  <a href={e.url} target="_blank" rel="noreferrer" className="evidence-thumb">
+                    <FileVideo size={22} />
+                    <span>{e.name}</span>
+                  </a>
+                ) : (
+                  <a href={e.url} target="_blank" rel="noreferrer" className="evidence-thumb">
+                    <img src={e.url} alt={e.name} loading="lazy" />
+                  </a>
+                )}
+                {canEdit && open && (
+                  <button
+                    type="button"
+                    className="evidence-remove"
+                    aria-label={`Remove ${e.name}`}
+                    onClick={() => drop.mutate(i)}
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {canEdit && open && (
+        <div className="evidence-add">
+          <input
+            ref={fileRef}
+            type="file"
+            hidden
+            accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              if (file.size > 8 * 1048576) {
+                toast.error("Pick a file under 8 MB.");
+                return;
+              }
+              upload.mutate({ file: { name: file.name, dataUrl: await readFile(file) } });
+            }}
+          />
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            disabled={upload.isPending}
+            onClick={() => fileRef.current?.click()}
+          >
+            <Upload size={14} /> {upload.isPending ? "Uploading…" : "Upload screenshot or clip"}
+          </button>
+          <form
+            className="evidence-link-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (link.trim()) upload.mutate({ link: link.trim() });
+            }}
+          >
+            <Paperclip size={14} />
+            <input
+              value={link}
+              placeholder="Or paste a link (YouTube, Medal, Imgur…)"
+              aria-label="Evidence link"
+              onChange={(e) => setLink(e.target.value)}
+            />
+            <button className="btn btn-ghost btn-sm" disabled={!link.trim() || upload.isPending}>
+              Add
+            </button>
+          </form>
+        </div>
+      )}
+
+      {(log.reviewed_by_name || log.reversal_status !== "none") && (
+        <div className="punish-outcome">
+          {log.reviewed_by_name && (
+            <span>
+              {status === "approved" ? "Approved" : "Declined"} by{" "}
+              <strong>{log.reviewed_by_name}</strong>
+              {log.reviewed_at ? `, ${timeAgo(log.reviewed_at)}` : ""}
+              {log.review_note ? `: "${log.review_note}"` : ""}
+            </span>
+          )}
+          {log.reversal_status === "queued" && (
+            <span className="muted">
+              <RotateCcw size={13} /> Waiting for a game server to undo it (within a minute of
+              someone being online).
+            </span>
+          )}
+          {log.reversal_status === "done" && (
+            <span className="ok">
+              <Check size={13} /> Undone in the game. {log.reversal_result}
+            </span>
+          )}
+          {log.reversal_status === "failed" && (
+            <span className="bad">
+              Couldn't undo it automatically ({log.reversal_result}). Run{" "}
+              <code>
+                :{undo ?? "unban"} {log.target_username}
+              </code>{" "}
+              in the game.
+            </span>
+          )}
+          {log.reversal_status === "not_needed" && (
+            <span className="muted">Nothing to undo in the game for a :{log.command}.</span>
+          )}
+        </div>
+      )}
+
+      {canReview && open && (
+        <div className="punish-actions">
+          {status === "needs_evidence" && (
+            <small className="muted">
+              Waiting for evidence from {log.roblox_username}. You can decline without it.
+            </small>
+          )}
+          <button
+            type="button"
+            className="btn btn-outline btn-sm bad-text"
+            disabled={decision.isPending}
+            onClick={() =>
+              void asked("Decline this action?", {
+                body: undo
+                  ? `It gets undone in the game (:${undo} ${log.target_username ?? ""}). Tell the moderator why.`
+                  : "It's marked as declined. Tell the moderator why.",
+                confirmLabel: "Decline and undo",
+                danger: true,
+                input: { placeholder: "Why? (optional)", multiline: true, maxLength: 500 },
+              }).then((note) => note !== null && decision.mutate({ decision: "decline", note }))
+            }
+          >
+            <X size={14} /> Decline
+          </button>
+          <button
+            type="button"
+            className="btn btn-light btn-sm"
+            disabled={decision.isPending || !evidence.length}
+            title={evidence.length ? undefined : "Needs evidence first"}
+            onClick={() =>
+              void asked("Approve this action?", {
+                body: "It stays in place. Add a note if you like.",
+                confirmLabel: "Approve",
+                input: { placeholder: "Note (optional)", maxLength: 500 },
+              }).then((note) => note !== null && decision.mutate({ decision: "approve", note }))
+            }
+          >
+            <Check size={14} /> Approve
+          </button>
+        </div>
+      )}
+      {canEdit && !open && evidence.length === 0 && status === "none" && (
+        <small className="muted">
+          <Trash2 size={12} /> Not a reviewed command.
+        </small>
+      )}
+    </article>
+  );
+}

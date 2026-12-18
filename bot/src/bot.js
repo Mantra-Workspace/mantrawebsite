@@ -3,7 +3,7 @@ import { checkDatabase, db, forgetGuild, missingTables, workspaceForGuild } from
 import { definitions, handleInteraction, syncGuildCommands } from './commands.js';
 import { logTo, refreshGuildCache, syncMany, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
-import { applyCase, checkAltLock, notifyMember } from './moderation.js';
+import { applyCase, checkAltLock, notifyMember, reverseCase } from './moderation.js';
 import { decryptToken } from './crypto.js';
 import { countMessage, startMessageFlush } from './messages.js';
 import { buildRankRoles } from './rankroles.js';
@@ -220,11 +220,18 @@ async function runJob(job, ws, guild, client) {
       const user = modCase.target_discord_id ? await client.users.fetch(modCase.target_discord_id).catch(() => null) : null;
       if (user && modCase.kind !== 'unban') await notifyMember(user, ws, modCase);
       const result = await applyCase(guild, modCase);
-      await logTo(guild, ws, `Case #${modCase.number} · ${modCase.kind} <@${modCase.target_discord_id}> from the dashboard`, [['Reason', modCase.reason], ['Moderator', modCase.moderator_name ?? 'Staff']]);
+      await logTo(guild, ws, `Case #${modCase.number}: ${modCase.kind} for <@${modCase.target_discord_id}>, from the dashboard`, [['Reason', modCase.reason], ['Moderator', modCase.moderator_name ?? 'Staff']]);
       return result;
     }
     case 'sync_all':
       return `Synced ${await syncAll(guild, ws)} members.`;
+    case 'reverse_case': {
+      const { data: c } = await db.from('mod_cases').select('*').eq('id', job.payload.case_id).eq('workspace_id', ws.id).single();
+      if (!c) throw new Error('Case not found.');
+      const result = await reverseCase(guild, c);
+      await logTo(guild, ws, `Case #${c.number}: appeal accepted for <@${c.target_discord_id}>`, [['Result', result]]);
+      return result;
+    }
     case 'sync_commands':
       forgetGuild(guild.id);
       await syncGuildCommands(guild, ws);

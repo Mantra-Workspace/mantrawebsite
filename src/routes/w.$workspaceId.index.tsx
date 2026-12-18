@@ -17,6 +17,7 @@ import { useMantraAuth } from "@/components/mantra/auth-context";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { PERMS, type Perm } from "@/lib/mantra/perms";
 import { activitySummary } from "@/lib/mantra/api.functions";
+import { moderationSummary } from "@/lib/mantra/moderation.functions";
 import { formatPoints } from "@/lib/mantra/points";
 import { useRecords, useWorkspace } from "@/lib/mantra/hooks";
 import type { Notice, Session, StaffAction, StaffMember, WallPost } from "@/lib/mantra/types";
@@ -24,7 +25,7 @@ import type { Notice, Session, StaffAction, StaffMember, WallPost } from "@/lib/
 export const Route = createFileRoute("/w/$workspaceId/")({
   head: () => ({
     meta: [
-      { title: "Overview · Mantra" },
+      { title: "Overview | Mantra" },
       { name: "description", content: "Your workspace at a glance." },
       { name: "robots", content: "noindex" },
     ],
@@ -211,6 +212,8 @@ function Overview() {
         </div>
       )}
 
+      {ws && <AttentionCard workspaceId={workspaceId} />}
+
       {ws && <MusicCornerCard ws={ws} />}
 
       <div className="stat-grid">
@@ -392,5 +395,50 @@ function Overview() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Moderation work waiting on this person: evidence to add, punishments and appeals to review. */
+function AttentionCard({ workspaceId }: { workspaceId: string }) {
+  const load = useServerFn(moderationSummary);
+  const q = useQuery({
+    queryKey: ["mod-summary", workspaceId],
+    queryFn: () => load({ data: { id: workspaceId } }),
+  });
+  const d = q.data;
+  if (!d) return null;
+  const items = [
+    {
+      n: d.needsEvidence,
+      label: "of your punishments need evidence",
+      to: "my-actions",
+    },
+    { n: d.pendingReview, label: "punishments waiting for review", to: "review" },
+    { n: d.pendingAppeals, label: "appeals waiting for a decision", to: "appeals" },
+  ].filter((i) => i.n > 0);
+  if (!items.length) return null;
+  return (
+    <section className="card attention-card">
+      <div className="card-head">
+        <div>
+          <h2>Needs your attention</h2>
+          <p>Moderation work that's waiting on you.</p>
+        </div>
+      </div>
+      <div className="attention-list">
+        {items.map((i) => (
+          <Link
+            key={i.to}
+            to={`/w/$workspaceId/${i.to}` as "/w/$workspaceId"}
+            params={{ workspaceId }}
+            className="attention-item"
+          >
+            <strong>{i.n}</strong>
+            <span>{i.label}</span>
+            <ArrowRight size={14} />
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

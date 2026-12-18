@@ -12,6 +12,10 @@ import {
   Gavel,
   History,
   ShieldAlert,
+  ClipboardCheck,
+  Upload,
+  Scale,
+  UserSearch,
   Terminal,
   Home,
   Megaphone,
@@ -27,13 +31,15 @@ import { SiteNav } from "@/components/mantra/site-chrome";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { getMe } from "@/lib/mantra/admin.functions";
+import { moderationSummary } from "@/lib/mantra/moderation.functions";
+import type { Perm } from "@/lib/mantra/perms";
 import { can, useWorkspace } from "@/lib/mantra/hooks";
 import { WorkspaceSearchButton } from "@/components/mantra/workspace-search";
 
 export const Route = createFileRoute("/w/$workspaceId")({
   head: () => ({
     meta: [
-      { title: "Workspace · Mantra" },
+      { title: "Workspace | Mantra" },
       { name: "description", content: "Manage your Roblox community with Mantra." },
       { name: "robots", content: "noindex" },
     ],
@@ -41,7 +47,16 @@ export const Route = createFileRoute("/w/$workspaceId")({
   component: WorkspaceLayout,
 });
 
-type NavItem = { to: string; label: string; hint: string; icon: typeof Home };
+type NavItem = {
+  to: string;
+  label: string;
+  hint: string;
+  icon: typeof Home;
+  /** Only shown to people with this permission. */
+  perm?: Perm;
+  /** Which count from the moderation summary to show as a badge. */
+  badge?: "pendingReview" | "needsEvidence" | "pendingAppeals";
+};
 /** Grouped by what people come to do, each with a short hint so it's clear what's inside. */
 const nav: { section: string; items: NavItem[] }[] = [
   {
@@ -73,15 +88,51 @@ const nav: { section: string; items: NavItem[] }[] = [
     ],
   },
   {
-    section: "Safety",
+    section: "Moderation",
     items: [
       {
+        to: "review",
+        label: "Review queue",
+        hint: "Approve or decline punishments",
+        icon: ClipboardCheck,
+        perm: "review",
+        badge: "pendingReview",
+      },
+      {
+        to: "my-actions",
+        label: "My actions",
+        hint: "Add evidence to your punishments",
+        icon: Upload,
+        badge: "needsEvidence",
+      },
+      {
+        to: "appeals",
+        label: "Appeals",
+        hint: "Players asking for a second look",
+        icon: Scale,
+        perm: "review",
+        badge: "pendingAppeals",
+      },
+      {
+        to: "players",
+        label: "Player history",
+        hint: "Look anyone up",
+        icon: UserSearch,
+        perm: "moderation",
+      },
+      {
+        to: "adonis",
+        label: "In-game commands",
+        hint: "Adonis log and setup",
+        icon: Terminal,
+        perm: "moderation",
+      },
+      {
         to: "moderation",
-        label: "Moderation",
-        hint: "Discord warns, kicks and bans",
+        label: "Discord cases",
+        hint: "Warns, kicks and bans",
         icon: ShieldAlert,
       },
-      { to: "adonis", label: "In-game commands", hint: "Adonis admin logs", icon: Terminal },
     ],
   },
   {
@@ -102,6 +153,13 @@ function WorkspaceLayout() {
   const loadMe = useServerFn(getMe);
   const me = useQuery({ queryKey: ["me", user?.id], queryFn: () => loadMe(), enabled: !!user });
   const siteMod = me.data?.siteRole === "admin" || me.data?.siteRole === "moderator";
+  const loadSummary = useServerFn(moderationSummary);
+  const summary = useQuery({
+    queryKey: ["mod-summary", workspaceId],
+    queryFn: () => loadSummary({ data: { id: workspaceId } }),
+    enabled: !!user && !!ws.data,
+    refetchInterval: 60000,
+  });
   const [mobile, setMobile] = useState(false);
 
   useEffect(() => {
@@ -123,24 +181,29 @@ function WorkspaceLayout() {
             {nav.map((group) => (
               <div key={group.section}>
                 {group.section && <span className="side-label">{group.section}</span>}
-                {group.items.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={
-                      (item.to
-                        ? `/w/$workspaceId/${item.to}`
-                        : "/w/$workspaceId") as "/w/$workspaceId"
-                    }
-                    params={{ workspaceId }}
-                    className={`side-item ${sub === item.to ? "is-active" : ""}`}
-                  >
-                    <item.icon size={17} />
-                    <span className="side-item-text">
-                      <span>{item.label}</span>
-                      <small>{item.hint}</small>
-                    </span>
-                  </Link>
-                ))}
+                {group.items
+                  .filter((item) => !item.perm || ws.data?.my_perms?.[item.perm])
+                  .map((item) => (
+                    <Link
+                      key={item.to}
+                      to={
+                        (item.to
+                          ? `/w/$workspaceId/${item.to}`
+                          : "/w/$workspaceId") as "/w/$workspaceId"
+                      }
+                      params={{ workspaceId }}
+                      className={`side-item ${sub === item.to ? "is-active" : ""}`}
+                    >
+                      <item.icon size={17} />
+                      <span className="side-item-text">
+                        <span>{item.label}</span>
+                        <small>{item.hint}</small>
+                      </span>
+                      {item.badge && (summary.data?.[item.badge] ?? 0) > 0 && (
+                        <span className="side-badge">{summary.data?.[item.badge]}</span>
+                      )}
+                    </Link>
+                  ))}
               </div>
             ))}
           </nav>

@@ -14,16 +14,13 @@ import {
 // Every bot message is one Components V2 container, laid out the same way:
 //
 //   small label (eyebrow)                         [thumbnail]
-//   Title (large for posts, medium for replies)
+//   Title (medium heading for posts, bold for replies)
 //   body text
-//   ·· space ··
-//   Label   value          <- compact detail lines
-//   Label   value
-//   ·· space ··
+//   ----------- thin divider
+//   Label: value           <- compact detail lines
+//   ----------- thin divider
 //   note / image / buttons
-//   Powered by Mantra · context · time
-//
-// Spacing uses invisible separators (no divider lines).
+//   workspace name, time   <- small footer
 
 // Discord's own palette, so cards sit naturally in the app.
 export const Color = {
@@ -38,17 +35,16 @@ export const Color = {
 
 const MAX = 3900;
 const text = (content) => new TextDisplayBuilder().setContent(String(content).slice(0, MAX));
-const space = (large = false) =>
-  new SeparatorBuilder().setDivider(false).setSpacing(large ? SeparatorSpacingSize.Large : SeparatorSpacingSize.Small);
-const EM = ' ';
+/** A thin line between sections, or just a small gap with line = false. */
+const space = (line = true) => new SeparatorBuilder().setDivider(line).setSpacing(SeparatorSpacingSize.Small);
 
-/** Detail lines: bold label, a wide space, then the value. Long values go under the label. */
+/** Detail lines: "Label: value". Long values go on their own line under the label. */
 function detailLines(details) {
   return details
     .filter(([, value]) => value !== null && value !== undefined && value !== '')
     .map(([label, value]) => {
       const v = String(value);
-      return v.length > 60 || v.includes('\n') ? `**${label}**\n${v}` : `**${label}**${EM}${v}`;
+      return v.length > 60 || v.includes('\n') ? `**${label}**\n${v}` : `**${label}:** ${v}`;
     })
     .join('\n');
 }
@@ -72,7 +68,7 @@ export function card({ eyebrow, title, size = 'md', body, color = Color.brand, t
   const c = new ContainerBuilder().setAccentColor(color);
   const heading = [
     eyebrow ? `-# ${eyebrow}` : null,
-    title ? `${size === 'lg' ? '##' : '###'} ${title}` : null,
+    title ? (size === 'lg' ? `### ${title}` : `**${title}**`) : null,
     body || null,
   ]
     .filter(Boolean)
@@ -99,12 +95,14 @@ export function card({ eyebrow, title, size = 'md', body, color = Color.brand, t
     c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(image)));
   }
   if (buttons?.length) {
-    c.addSeparatorComponents(space());
+    c.addSeparatorComponents(space(false));
     c.addActionRowComponents(new ActionRowBuilder().addComponents(...buttons.slice(0, 5)));
   }
-  const foot = ['Powered by Mantra', footer, time ? `<t:${Math.floor(Date.now() / 1000)}:R>` : null].filter(Boolean).join(' · ');
-  c.addSeparatorComponents(space());
-  c.addTextDisplayComponents(text(`-# ${foot}`));
+  const foot = [footer, time ? `<t:${Math.floor(Date.now() / 1000)}:R>` : null].filter(Boolean).join(', ');
+  if (foot) {
+    c.addSeparatorComponents(space());
+    c.addTextDisplayComponents(text(`-# ${foot}`));
+  }
   return c;
 }
 

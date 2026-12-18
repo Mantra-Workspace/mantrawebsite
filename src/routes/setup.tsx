@@ -14,7 +14,7 @@ import { signInWith, type Provider } from "@/lib/mantra/oauth";
 
 export const Route = createFileRoute("/setup")({
   head: () => ({
-    meta: [{ title: "Setup · Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Setup | Mantra" }, { name: "robots", content: "noindex" }],
   }),
   component: SetupPage,
 });

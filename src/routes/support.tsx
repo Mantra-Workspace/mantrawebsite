@@ -31,9 +31,9 @@ export const Route = createFileRoute("/support")({
       : {},
   head: () => ({
     meta: [
-      { title: "Support · Mantra" },
+      { title: "Support | Mantra" },
       { name: "description", content: "Get help with Mantra." },
-      ...socialMeta("Support · Mantra", "Get help with Mantra from the Mantra team."),
+      ...socialMeta("Support | Mantra", "Get help with Mantra from the Mantra team."),
     ],
   }),
   component: SupportCentral,

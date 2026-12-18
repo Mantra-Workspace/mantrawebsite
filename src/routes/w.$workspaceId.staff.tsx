@@ -30,7 +30,7 @@ import { formatPoints } from "@/lib/mantra/points";
 import { Checkbox } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/staff")({
-  head: () => ({ meta: [{ title: "Staff · Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Staff | Mantra" }, { name: "robots", content: "noindex" }] }),
   component: StaffPage,
 });
 

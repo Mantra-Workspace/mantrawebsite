@@ -11,7 +11,7 @@ import type { MantraDocument, Session, StaffMember } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/documents")({
-  head: () => ({ meta: [{ title: "Documents · Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Documents | Mantra" }, { name: "robots", content: "noindex" }] }),
   component: DocumentsPage,
 });
 

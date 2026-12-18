@@ -59,7 +59,7 @@ export function NotificationPopups() {
             <span className="popup-tag">
               <span className="style-dot" />
               {n.kind === "broadcast"
-                ? `${STYLE_LABEL[n.style ?? "info"]} · Mantra`
+                ? `${STYLE_LABEL[n.style ?? "info"]} from Mantra`
                 : "New in your inbox"}
             </span>
             <strong>{n.title}</strong>

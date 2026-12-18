@@ -36,9 +36,9 @@ import { socialMeta } from "@/lib/seo";
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
-      { title: "Settings · Mantra" },
+      { title: "Settings | Mantra" },
       { name: "robots", content: "noindex" },
-      ...socialMeta("Settings · Mantra", "Your Mantra account settings."),
+      ...socialMeta("Settings | Mantra", "Your Mantra account settings."),
     ],
   }),
   component: SettingsPage,

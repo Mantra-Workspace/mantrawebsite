@@ -40,7 +40,7 @@ import { useDisplayName } from "@/components/mantra/user-menu";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/sessions")({
-  head: () => ({ meta: [{ title: "Sessions · Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Sessions | Mantra" }, { name: "robots", content: "noindex" }] }),
   component: SessionsPage,
 });
 
