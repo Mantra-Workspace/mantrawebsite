@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Paperclip, Send, ShieldCheck, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { SiteNav } from "@/components/mantra/site-chrome";
@@ -9,8 +9,11 @@ import { useMantraAuth } from "@/components/mantra/auth-context";
 import { Empty, ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
 import {
   listMyModCases,
+  listReviewQueue,
+  reviewModCase,
   updateMyModCase,
   type ModBotCase,
+  type ReviewCase,
   type ReviewStatus,
 } from "@/lib/mantra/modbot.functions";
 
@@ -72,6 +75,21 @@ function ModCasesPage() {
       document.getElementById(`case-${focus}`)?.scrollIntoView({ block: "center" });
   }, [focus, q.data]);
 
+  const loadQueue = useServerFn(listReviewQueue);
+  const queue = useQuery({
+    queryKey: ["mod-review-queue", user?.id],
+    queryFn: () => loadQueue(),
+    enabled: !!user,
+  });
+  const [tab, setTab] = useState<"mine" | "review">("mine");
+  const queued = useMemo(() => queue.data?.cases ?? [], [queue.data]);
+  const waiting = queued.filter((c) => c.review_status === "pending" && !c.mine).length;
+  // A Case link from Discord opens the tab the case is in.
+  useEffect(() => {
+    if (focus && queued.some((c) => c.id === focus) && !q.data?.cases.some((c) => c.id === focus))
+      setTab("review");
+  }, [focus, queued, q.data]);
+
   const cases = q.data?.cases ?? [];
   const todo = cases.filter(
     (c) =>
@@ -85,14 +103,52 @@ function ModCasesPage() {
       <main className="dash-main">
         <div className="portal-title">
           <span className="eyebrow">Mantra Moderation</span>
-          <h1>Your cases</h1>
+          <h1>{tab === "mine" ? "Your cases" : "Review queue"}</h1>
           <p className="muted">
-            Punishments you gave with Mantra Moderation. Add a screenshot or clip so a reviewer can
-            approve them.
-            {todo ? ` ${todo} need${todo === 1 ? "s" : ""} something from you.` : ""}
+            {tab === "mine"
+              ? `Punishments you gave. Add a screenshot or clip so a reviewer can approve them.${
+                  todo ? ` ${todo} need${todo === 1 ? "s" : ""} something from you.` : ""
+                }`
+              : "Check the evidence, then approve it, ask for changes or decline it. Declining undoes the punishment in Discord."}
           </p>
         </div>
-        {!ready || (user && q.isPending) ? (
+        {queue.data?.reviewer && (
+          <div className="segmented" role="tablist">
+            <button
+              role="tab"
+              aria-selected={tab === "mine"}
+              className={tab === "mine" ? "is-active" : ""}
+              onClick={() => setTab("mine")}
+            >
+              Your cases
+            </button>
+            <button
+              role="tab"
+              aria-selected={tab === "review"}
+              className={tab === "review" ? "is-active" : ""}
+              onClick={() => setTab("review")}
+            >
+              Review queue{waiting ? ` (${waiting})` : ""}
+            </button>
+          </div>
+        )}
+        {tab === "review" ? (
+          queue.error ? (
+            <ErrorNote error={queue.error} />
+          ) : queued.length === 0 ? (
+            <Empty
+              icon={<ShieldCheck size={22} />}
+              title="Nothing to review"
+              text="New cases show up here, and your reviewer role gets pinged in Discord."
+            />
+          ) : (
+            <div className="modcase-list">
+              {queued.map((c) => (
+                <ReviewCard key={c.id} c={c} focused={c.id === focus} />
+              ))}
+            </div>
+          )
+        ) : !ready || (user && q.isPending) ? (
           <Spinner />
         ) : q.error ? (
           <ErrorNote error={q.error} />
@@ -148,10 +204,10 @@ function CaseCard({ c, focused }: { c: ModBotCase; focused: boolean }) {
       <div className="modcase-head">
         <div className="list-grow">
           <strong>
-            Case #{c.number} · {WORD[c.action] ?? c.action} {c.user_name ?? c.user_id}
+            Case {c.number}: {WORD[c.action] ?? c.action} {c.user_name ?? c.user_id}
           </strong>
           <small>
-            {c.reason ?? "No reason given"} · {timeAgo(c.created_at)}
+            {c.reason ?? "No reason given"}, {timeAgo(c.created_at)}
           </small>
         </div>
         {status ? (
@@ -263,6 +319,140 @@ function CaseCard({ c, focused }: { c: ModBotCase; focused: boolean }) {
             >
               <Send size={14} /> Send back for review
             </button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** A case in the review queue: the evidence and the three decisions. */
+function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
+  const review = useServerFn(reviewModCase);
+  const client = useQueryClient();
+  const [asking, setAsking] = useState<"changes" | "decline" | null>(null);
+  const [note, setNote] = useState("");
+  const act = useMutation({
+    mutationFn: (v: { decision: "approve" | "changes" | "decline"; note?: string }) =>
+      review({ data: { id: c.id, ...v } }),
+    onSuccess: async (_r, v) => {
+      await client.invalidateQueries({ queryKey: ["mod-review-queue"] });
+      toast.success(
+        v.decision === "approve"
+          ? "Approved."
+          : v.decision === "changes"
+            ? "Sent back to the moderator."
+            : "Declined. The bot is undoing it.",
+      );
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const status = c.review_status ? STATUS[c.review_status] : null;
+  const evidence = c.evidence ?? [];
+  const pending = c.review_status === "pending";
+
+  return (
+    <article id={`case-${c.id}`} className={`card modcase ${focused ? "is-focused" : ""}`}>
+      <div className="modcase-head">
+        <div className="list-grow">
+          <strong>
+            Case {c.number}: {WORD[c.action] ?? c.action} {c.user_name ?? c.user_id}
+          </strong>
+          <small>
+            {c.reason ?? "No reason given"}, by {c.moderator_name ?? "a moderator"} in {c.server},{" "}
+            {timeAgo(c.created_at)}
+          </small>
+        </div>
+        {status && <span className={`modcase-status tone-${status.tone}`}>{status.text}</span>}
+      </div>
+
+      {evidence.length ? (
+        <div className="modcase-evidence">
+          {evidence.map((e, i) => (
+            <span key={`${e.name}${i}`} className="chip">
+              <a href={e.url} target="_blank" rel="noreferrer">
+                {e.name}
+              </a>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">No evidence yet.</p>
+      )}
+      {c.moderator_note && <p className="muted">Moderator's note: {c.moderator_note}</p>}
+      {c.review_status === "changes_requested" && (
+        <p className="muted">Waiting for the moderator to update it.</p>
+      )}
+
+      {pending && c.mine && <p className="muted">This is your case, so someone else reviews it.</p>}
+      {pending && !c.mine && (
+        <div className="modcase-edit">
+          {asking ? (
+            <>
+              <textarea
+                rows={2}
+                maxLength={500}
+                autoFocus
+                value={note}
+                placeholder={
+                  asking === "changes"
+                    ? "What should they change?"
+                    : "Why? The moderator sees this."
+                }
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <div className="modcase-row">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${asking === "decline" ? "btn-danger" : "btn-light"}`}
+                  disabled={act.isPending || (asking === "changes" && !note.trim())}
+                  onClick={() =>
+                    act.mutate(
+                      note.trim() ? { decision: asking, note: note.trim() } : { decision: asking },
+                    )
+                  }
+                >
+                  {asking === "changes" ? "Send back" : "Decline and undo"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setAsking(null);
+                    setNote("");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="modcase-row">
+              <button
+                type="button"
+                className="btn btn-light btn-sm"
+                disabled={act.isPending}
+                onClick={() => act.mutate({ decision: "approve" })}
+              >
+                Approve
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={act.isPending}
+                onClick={() => setAsking("changes")}
+              >
+                Request changes
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm modcase-decline"
+                disabled={act.isPending}
+                onClick={() => setAsking("decline")}
+              >
+                Decline
+              </button>
+            </div>
           )}
         </div>
       )}

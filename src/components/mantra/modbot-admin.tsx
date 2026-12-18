@@ -192,7 +192,7 @@ export function ModBotTab() {
             {servers.length
               ? `In ${servers.length} server${servers.length === 1 ? "" : "s"}`
               : "Not in any server yet"}
-            {bot.last_seen ? ` · last check-in ${timeAgo(bot.last_seen)}` : ""}
+            {bot.last_seen ? `, last check-in ${timeAgo(bot.last_seen)}` : ""}
           </small>
         </div>
         {invite && (
@@ -241,7 +241,7 @@ export function ModBotTab() {
                 <strong>{x.name ?? x.guild_id}</strong>
                 <small>
                   {x.is_main ? "Main server" : x.enabled ? "On" : "Paused"}
-                  {x.member_count ? ` · ${x.member_count} members` : ""}
+                  {x.member_count ? `, ${x.member_count} members` : ""}
                 </small>
               </span>
             </button>
@@ -535,14 +535,14 @@ function ServerSettings({
                 )}
                 <div className="list-grow">
                   <strong>
-                    #{c.number} {c.user_name ?? c.user_id}
+                    Case {c.number}: {c.user_name ?? c.user_id}
                   </strong>
                   <small>
-                    {c.reason ?? "No reason"} ·{" "}
+                    {c.reason ?? "No reason"},{" "}
                     {c.source === "automation"
                       ? `caught by ${c.automation ?? "an automation"}`
                       : `by ${c.moderator_name ?? "a moderator"}`}{" "}
-                    · {timeAgo(c.created_at)}
+                    {timeAgo(c.created_at)}
                   </small>
                 </div>
               </div>
@@ -827,11 +827,11 @@ export function UpdatesTab() {
                 <div className="list-grow">
                   <strong>{u.title}</strong>
                   <small>
-                    {KINDS.find((k) => k.value === u.kind)?.label} ·{" "}
+                    {KINDS.find((k) => k.value === u.kind)?.label},{" "}
                     {u.posted_at
                       ? `posted ${timeAgo(u.posted_at)}`
                       : `saved ${timeAgo(u.created_at)}`}
-                    {u.error ? ` · ${u.error}` : ""}
+                    {u.error ? `, ${u.error}` : ""}
                   </small>
                 </div>
                 <span className={`chip modbot-status-${u.status}`}>{STATUS[u.status]}</span>
@@ -911,7 +911,7 @@ function DiscordPreview({
           <span className="dc-kind">{label}</span>
           <p className="dc-body">{body.trim() || "What changed, in a sentence or two."}</p>
           <span className="dc-button">Open Mantra</span>
-          <span className="dc-foot">Mantra updates · Today</span>
+          <span className="dc-foot">Powered by Mantra</span>
         </div>
       </div>
     </div>
