@@ -17,7 +17,16 @@ import { formatPoints } from "@/lib/mantra/points";
 import { useRecords, useWorkspace } from "@/lib/mantra/hooks";
 import type { Notice, Session, StaffAction, StaffMember, WallPost } from "@/lib/mantra/types";
 
-export const Route = createFileRoute("/w/$workspaceId/")({ component: Overview });
+export const Route = createFileRoute("/w/$workspaceId/")({
+  head: () => ({
+    meta: [
+      { title: "Overview · Mantra" },
+      { name: "description", content: "Your workspace at a glance." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: Overview,
+});
 
 function Overview() {
   const { workspaceId } = Route.useParams();

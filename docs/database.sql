@@ -1747,3 +1747,25 @@ create trigger mantra_workspace_plan before insert on public.workspaces
 revoke execute on function public.mantra_workspace_plan_from_owner() from public, anon, authenticated;
 
 commit;
+
+-- ---------------------------------------------------------------------
+-- Public plan inquiries (pricing page). Visitors can ask about Pro or
+-- Ultra without an account. Written only by the server (service role).
+-- ---------------------------------------------------------------------
+begin;
+
+create table if not exists public.plan_inquiries (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 80),
+  email text not null check (char_length(email) between 3 and 160),
+  group_name text,
+  plan text not null check (plan in ('pro', 'ultra')),
+  message text not null check (char_length(message) between 5 and 2000),
+  status text not null default 'new' check (status in ('new', 'replied', 'closed')),
+  created_at timestamptz not null default now()
+);
+create index if not exists plan_inquiries_created_idx on public.plan_inquiries(created_at desc);
+alter table public.plan_inquiries enable row level security;
+grant all on public.plan_inquiries to service_role;
+
+commit;

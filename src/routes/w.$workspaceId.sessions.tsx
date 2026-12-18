@@ -17,7 +17,10 @@ import type { Session, SessionKind, WorkspaceSummary } from "@/lib/mantra/types"
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { confirmed } from "@/components/mantra/blocks";
 
-export const Route = createFileRoute("/w/$workspaceId/sessions")({ component: SessionsPage });
+export const Route = createFileRoute("/w/$workspaceId/sessions")({
+  head: () => ({ meta: [{ title: "Sessions · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: SessionsPage,
+});
 
 const kinds: { value: SessionKind; label: string }[] = [
   { value: "training", label: "Training" },
@@ -135,7 +138,24 @@ function SessionsPage() {
         <Empty
           icon={<CalendarDays size={22} />}
           title={tab === "upcoming" ? "Nothing scheduled" : "No past sessions"}
-          text="Trainings, shifts and interviews you schedule show up here."
+          text={
+            tab === "upcoming"
+              ? manager
+                ? "Schedule your first training, shift or event. It shows up here and can be posted to Discord."
+                : "When a manager schedules a training, shift or event, it shows up here."
+              : "Finished sessions show up here once their time has passed."
+          }
+          action={
+            tab === "upcoming" && manager ? (
+              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+                <Plus size={14} /> Schedule a session
+              </button>
+            ) : tab === "upcoming" ? (
+              <button className="btn btn-outline btn-sm" onClick={() => setTab("calendar")}>
+                Open calendar
+              </button>
+            ) : undefined
+          }
         />
       ) : (
         <div className="session-grid">

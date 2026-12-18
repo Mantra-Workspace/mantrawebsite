@@ -373,12 +373,20 @@ export function PricingSection({ head = true }: { head?: boolean }) {
             </ul>
             {p.name === "Free" ? (
               <Link to="/auth" className="btn btn-light btn-block">
-                Get started
+                Sign Up
               </Link>
             ) : (
-              <Link to="/support" className="btn btn-outline btn-block">
+              <button
+                type="button"
+                className="btn btn-outline btn-block"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent("mantra:plan-inquiry", { detail: { plan: p.name } }),
+                  )
+                }
+              >
                 Ask about {p.name}
-              </Link>
+              </button>
             )}
           </article>
         ))}
@@ -438,7 +446,7 @@ export function CtaSection() {
       <p>Free to start. Upgrade when your team grows.</p>
       <div className="hero-actions">
         <Link to="/auth" className="btn btn-light btn-lg">
-          Get started <ArrowRight size={16} />
+          Sign Up <ArrowRight size={16} />
         </Link>
         <Link to="/features" className="btn btn-ghost btn-lg">
           See features

@@ -9,16 +9,14 @@ import { useMantraAuth } from "@/components/mantra/auth-context";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
 import { getMyVerification, verifySelf } from "@/lib/mantra/api.functions";
 import { linkProvider, signInWith, type Provider } from "@/lib/mantra/oauth";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/verify")({
   head: () => ({
     meta: [
-      { title: "Mantra Verify" },
+      { title: "Verify · Mantra" },
       { name: "description", content: "Link your Discord and Roblox accounts." },
-      { property: "og:title", content: "Verify with Mantra" },
-      { property: "og:description", content: "Link your Discord and Roblox accounts." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...socialMeta("Verify · Mantra", "Link your Discord and Roblox accounts."),
     ],
   }),
   component: Verify,

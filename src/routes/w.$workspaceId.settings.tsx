@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Check, Copy, KeyRound, RefreshCw, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   ApiSection,
@@ -19,6 +19,7 @@ import {
   rotateCode,
   setMemberRole,
 } from "@/lib/mantra/api.functions";
+import { leaveWorkspace } from "@/lib/mantra/workspace.functions";
 import { can, useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { QuotaMode, WorkspaceSummary } from "@/lib/mantra/types";
 import { Select } from "@/components/mantra/controls";
@@ -45,6 +46,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
 ];
 
 export const Route = createFileRoute("/w/$workspaceId/settings")({
+  head: () => ({ meta: [{ title: "Settings · Mantra" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { tab?: SettingsTab } =>
     ["people", "connections", "plan"].includes(String(search["tab"]))
       ? { tab: search["tab"] as SettingsTab }
@@ -88,30 +90,33 @@ function SettingsPage() {
           <span>Only admins can change settings.</span>
         </div>
       )}
-      <fieldset disabled={!admin} className="bare">
-        {tab === "general" && (
-          <>
-            <WorkspacePicture ws={ws} />
-            <General ws={ws} />
-            {ws.my_role === "owner" && <Danger ws={ws} />}
-          </>
-        )}
-        {tab === "people" && <Team ws={ws} />}
-        {tab === "connections" && (
-          <>
-            <GameTracking ws={ws} />
-            <TrelloSection ws={ws} />
-            <ApiSection ws={ws} />
-          </>
-        )}
-        {tab === "plan" && (
-          <>
-            <PlanSection ws={ws} />
-            <CustomBotSection ws={ws} />
-            <FeatureRequestsSection ws={ws} />
-          </>
-        )}
-      </fieldset>
+      {tab === "people" ? (
+        <Team ws={ws} admin={admin} />
+      ) : (
+        <fieldset disabled={!admin} className="bare">
+          {tab === "general" && (
+            <>
+              <WorkspacePicture ws={ws} />
+              <General ws={ws} />
+              {ws.my_role === "owner" && <Danger ws={ws} />}
+            </>
+          )}
+          {tab === "connections" && (
+            <>
+              <GameTracking ws={ws} />
+              <TrelloSection ws={ws} />
+              <ApiSection ws={ws} />
+            </>
+          )}
+          {tab === "plan" && (
+            <>
+              <PlanSection ws={ws} />
+              <CustomBotSection ws={ws} />
+              <FeatureRequestsSection ws={ws} />
+            </>
+          )}
+        </fieldset>
+      )}
     </div>
   );
 }
@@ -245,11 +250,13 @@ function CopyField({ value, label }: { value: string; label: string }) {
   );
 }
 
-function Team({ ws }: { ws: WorkspaceSummary }) {
+function Team({ ws, admin }: { ws: WorkspaceSummary; admin: boolean }) {
   const { user } = useMantraAuth();
   const load = useServerFn(listMembers);
   const setRole = useServerFn(setMemberRole);
   const rotate = useServerFn(rotateCode);
+  const leave = useServerFn(leaveWorkspace);
+  const navigate = useNavigate();
   const client = useQueryClient();
   const members = useQuery({
     queryKey: ["members", ws.id],
@@ -258,14 +265,61 @@ function Team({ ws }: { ws: WorkspaceSummary }) {
   const change = useMutation({
     mutationFn: (v: { userId: string; role: "admin" | "manager" | "staff" | null }) =>
       setRole({ data: { id: ws.id, ...v } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["members", ws.id] }),
+    onSuccess: () => {
+      toast.success("Role updated.");
+      client.invalidateQueries({ queryKey: ["members", ws.id] });
+      client.invalidateQueries({ queryKey: ["workspace", ws.id] });
+    },
     onError: (e) => toast.error(e.message),
   });
   const newInvite = useMutation({
     mutationFn: () => rotate({ data: { id: ws.id, kind: "invite" } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["workspace", ws.id] }),
+    onSuccess: () => {
+      toast.success("New invite code created. The old code no longer works.");
+      client.invalidateQueries({ queryKey: ["workspace", ws.id] });
+    },
     onError: (e) => toast.error(e.message),
   });
+  const leaveRun = useMutation({
+    mutationFn: () => leave({ data: { id: ws.id } }),
+    onSuccess: () => {
+      toast.success(`You left ${ws.name}.`);
+      client.invalidateQueries({ queryKey: ["workspaces"] });
+      void navigate({ to: "/dashboard" });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const adminCount = (members.data ?? []).filter(
+    (m) => m.role === "admin" || m.role === "owner",
+  ).length;
+
+  function changeRole(
+    m: { user_id: string; display_name: string | null; role: string },
+    next: "admin" | "manager" | "staff" | null,
+  ) {
+    const who = m.display_name ?? "this member";
+    if (next === null) {
+      void confirmed(`Remove ${who}?`, {
+        body: "They lose access to the workspace. Their posts and records stay.",
+        confirmLabel: "Remove",
+        danger: true,
+      }).then((ok) => ok && change.mutate({ userId: m.user_id, role: null }));
+      return;
+    }
+    if (m.role === "admin" && next !== "admin") {
+      if (adminCount <= 1) {
+        toast.error("Keep at least one admin. Make someone else an admin first.");
+        return;
+      }
+      void confirmed(`Make ${who} ${next}?`, {
+        body: "They lose admin access to workspace settings, people and billing.",
+        confirmLabel: "Change role",
+      }).then((ok) => ok && change.mutate({ userId: m.user_id, role: next }));
+      return;
+    }
+    change.mutate({ userId: m.user_id, role: next });
+  }
+
   return (
     <section className="card section-card">
       <div className="card-head">
@@ -274,23 +328,36 @@ function Team({ ws }: { ws: WorkspaceSummary }) {
           <p>People who can open this dashboard. Share the invite code to add someone as staff.</p>
         </div>
       </div>
-      <div className="invite-row">
-        <span className="muted">Invite code</span>
-        {ws.invite_code ? (
-          <CopyField value={ws.invite_code} label="invite code" />
-        ) : (
-          <span className="muted">None</span>
-        )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => newInvite.mutate()}
-          disabled={newInvite.isPending}
-        >
-          <RefreshCw size={13} /> New code
-        </button>
-      </div>
-      <InviteCodeEditor ws={ws} />
+      {admin && (
+        <>
+          <div className="invite-row">
+            <span className="muted">Invite code</span>
+            {ws.invite_code ? (
+              <CopyField value={ws.invite_code} label="invite code" />
+            ) : (
+              <span className="muted">None</span>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                if (!ws.invite_code) {
+                  newInvite.mutate();
+                  return;
+                }
+                void confirmed("Generate a new invite code?", {
+                  body: "The old code stops working. Anyone who has not joined yet will need the new code.",
+                  confirmLabel: "New code",
+                }).then((ok) => ok && newInvite.mutate());
+              }}
+              disabled={newInvite.isPending}
+            >
+              <RefreshCw size={13} /> New code
+            </button>
+          </div>
+          <InviteCodeEditor ws={ws} />
+        </>
+      )}
       {members.error ? (
         <ErrorNote error={members.error} />
       ) : (
@@ -303,16 +370,26 @@ function Team({ ws }: { ws: WorkspaceSummary }) {
                   {m.display_name ?? "Unnamed member"}
                   {m.user_id === user?.id ? " (you)" : ""}
                 </strong>
+                <small>
+                  {m.role === "owner"
+                    ? "Owner · full control, can delete the workspace"
+                    : m.role === "admin"
+                      ? "Admin · settings, people, bot and billing"
+                      : m.role === "manager"
+                        ? "Manager · sessions, leave, staff record and documents"
+                        : "Staff · view, post on the wall, request leave"}
+                </small>
               </div>
-              {m.role === "owner" || m.user_id === user?.id ? (
+              {m.role === "owner" || m.user_id === user?.id || !admin ? (
                 <span className="chip">{m.role}</span>
               ) : (
                 <>
                   <select
-                    aria-label="Role"
+                    aria-label={`Role for ${m.display_name ?? "member"}`}
                     value={m.role}
+                    disabled={change.isPending}
                     onChange={(e) =>
-                      change.mutate({ userId: m.user_id, role: e.target.value as "admin" })
+                      changeRole(m, e.target.value as "admin" | "manager" | "staff")
                     }
                   >
                     <option value="admin">admin</option>
@@ -322,14 +399,9 @@ function Team({ ws }: { ws: WorkspaceSummary }) {
                   <button
                     type="button"
                     className="icon-btn"
-                    aria-label="Remove"
-                    onClick={() =>
-                      void confirmed("Remove this member?", {
-                        body: "They lose access to the workspace.",
-                        confirmLabel: "Remove",
-                        danger: true,
-                      }).then((ok) => ok && change.mutate({ userId: m.user_id, role: null }))
-                    }
+                    aria-label={`Remove ${m.display_name ?? "member"}`}
+                    disabled={change.isPending}
+                    onClick={() => changeRole(m, null)}
                   >
                     <Trash2 size={14} />
                   </button>
@@ -343,6 +415,30 @@ function Team({ ws }: { ws: WorkspaceSummary }) {
         Admins configure everything. Managers run sessions, notices, staff records and documents.
         Staff can view, post on the wall and request notices.
       </p>
+      {ws.my_role !== "owner" && (
+        <div className="leave-row">
+          <div className="list-grow">
+            <strong>Leave workspace</strong>
+            <p className="muted">
+              You lose access until an admin invites you again. Your posts and records stay.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            disabled={leaveRun.isPending}
+            onClick={() =>
+              void confirmed(`Leave ${ws.name}?`, {
+                body: "You lose access to this workspace until someone invites you again.",
+                confirmLabel: "Leave",
+                danger: true,
+              }).then((ok) => ok && leaveRun.mutate())
+            }
+          >
+            <LogOut size={14} /> {leaveRun.isPending ? "Leaving…" : "Leave workspace"}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

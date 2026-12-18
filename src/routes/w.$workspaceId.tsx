@@ -10,6 +10,7 @@ import {
   ChevronsUpDown,
   FileText,
   Gavel,
+  History,
   ShieldAlert,
   Home,
   Megaphone,
@@ -26,11 +27,12 @@ import { ErrorNote, Spinner } from "@/components/mantra/ui";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { getMe } from "@/lib/mantra/admin.functions";
 import { can, useWorkspace } from "@/lib/mantra/hooks";
+import { WorkspaceSearchButton } from "@/components/mantra/workspace-search";
 
 export const Route = createFileRoute("/w/$workspaceId")({
   head: () => ({
     meta: [
-      { title: "Mantra Workspace" },
+      { title: "Workspace · Mantra" },
       { name: "description", content: "Manage your Roblox community with Mantra." },
       { name: "robots", content: "noindex" },
     ],
@@ -53,6 +55,7 @@ const nav: { section: string; items: NavItem[] }[] = [
       { to: "sessions", label: "Sessions", hint: "Trainings and shifts", icon: CalendarDays },
       { to: "notices", label: "Leave requests", hint: "Time off to approve", icon: Plane },
       { to: "actions", label: "Promotions & warnings", hint: "Everyone's record", icon: Gavel },
+      { to: "audit", label: "Audit log", hint: "Everything that changed", icon: History },
     ],
   },
   {
@@ -108,6 +111,7 @@ function WorkspaceLayout() {
       <div className={`app ${mobile ? "nav-open" : ""}`}>
         <aside className="side">
           <WorkspaceSwitcher current={workspaceId} />
+          <WorkspaceSearchButton workspaceId={workspaceId} />
           <nav className="side-nav">
             {nav.map((group) => (
               <div key={group.section}>

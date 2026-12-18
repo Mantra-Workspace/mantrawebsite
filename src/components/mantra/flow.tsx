@@ -355,12 +355,21 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
   const dotBase = wait + DOT_BASE_MS;
   const delay = (ms: number): CSSProperties => ({ animationDelay: `${wait + ms}ms` });
 
+  // A click, tap or the Skip button jumps straight to the finished diagram.
+  function skip() {
+    if (phase !== "merge" && !merging) return;
+    setMerging(false);
+    setPhase("done");
+  }
+
   return (
+    <div className="hf-wrap">
     <div
       ref={rootRef}
-      className={`hf hf-phase-${phase} ${compact ? "hf-compact" : ""}`}
+      className={`hf hf-phase-${phase} ${merging ? "is-intro" : ""} ${compact ? "hf-compact" : ""}`}
       role="img"
       aria-label="Roblox and Discord sync with Mantra, which runs sessions, promotions, activity and quota"
+      onClick={skip}
     >
       {phase !== "pending" && (
         <>
@@ -450,6 +459,12 @@ export function FlowAnimation({ compact = false }: { compact?: boolean }) {
           ))}
         </>
       )}
+    </div>
+    {merging && (
+      <button type="button" className="hf-skip" onClick={skip}>
+        Skip intro
+      </button>
+    )}
     </div>
   );
 }

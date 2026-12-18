@@ -20,7 +20,10 @@ import {
   QUOTA_MODES,
 } from "@/lib/mantra/points";
 
-export const Route = createFileRoute("/w/$workspaceId/activity")({ component: ActivityPage });
+export const Route = createFileRoute("/w/$workspaceId/activity")({
+  head: () => ({ meta: [{ title: "Activity · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: ActivityPage,
+});
 
 function ActivityPage() {
   const { workspaceId } = Route.useParams();
