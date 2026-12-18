@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { SUPPORT_TOPICS, type SupportTopic } from "./support-topics";
 import { hasSiteRole, requireSiteRole } from "./access.server";
+import { serviceClient } from "./service.server";
 
 // Website support (Support Central). Row level security decides who sees what:
 // people see their own tickets, site admins see everyone's. Whether a reply counts as
@@ -47,6 +48,41 @@ function whoAmI(user: { user_metadata?: Record<string, unknown> }) {
     avatar: ((m["avatar_url"] ?? m["picture"]) as string | undefined) ?? null,
   };
 }
+
+/**
+ * Public plan inquiry (pricing page). Works without an account: the visitor leaves a
+ * name and email and the Mantra team replies. Stored server-side, so no login is needed.
+ */
+export const submitPlanInquiry = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      name: z.string().trim().min(2, "Enter your name.").max(80),
+      email: z.string().trim().email("Enter a valid email address.").max(160),
+      groupName: z.string().trim().max(120).optional(),
+      plan: z.enum(["pro", "ultra"]),
+      message: z.string().trim().min(5, "Tell us a little about your group.").max(2000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { error } = await serviceClient()
+      .from("plan_inquiries")
+      .insert({
+        name: data.name,
+        email: data.email,
+        group_name: data.groupName || null,
+        plan: data.plan,
+        message: data.message,
+      });
+    if (error) {
+      const code = error.code ?? "";
+      if (code === "42P01" || code === "PGRST205" || code === "PGRST204" || code === "42703")
+        throw new Error(
+          "The inquiry form isn't ready yet. Log in and open a ticket in Support Central instead.",
+        );
+      throw new Error("Your message could not be sent. Try again in a moment.");
+    }
+    return { ok: true };
+  });
 
 export const listSupportTickets = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])

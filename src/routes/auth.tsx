@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import { socialMeta } from "@/lib/seo";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
@@ -21,24 +21,41 @@ import { signInWith, type Provider } from "@/lib/mantra/oauth";
 import { getSetupStatus } from "@/lib/mantra/setup.functions";
 import { cancelLogin, getLoginState, submitLoginPin } from "@/lib/mantra/session.functions";
 
+/** Only same-site paths are safe to redirect to after login. */
+function safeNext(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return undefined;
+  return value;
+}
+
+type AuthSearch = {
+  next?: string;
+  mode?: "login" | "signup";
+  step?: "connect" | "pin";
+  error?: string;
+};
+
 export const Route = createFileRoute("/auth")({
-  validateSearch: z.object({
-    next: z.string().startsWith("/").optional(),
-    mode: z.enum(["login", "signup"]).optional(),
-    step: z.enum(["connect", "pin"]).optional(),
-    error: z.string().optional(),
-  }),
+  validateSearch: (search: Record<string, unknown>): AuthSearch => {
+    const out: AuthSearch = {};
+    const next = safeNext(search["next"]);
+    if (next) out.next = next;
+    if (search["mode"] === "signup" || search["mode"] === "login") out.mode = search["mode"];
+    if (search["step"] === "connect" || search["step"] === "pin") out.step = search["step"];
+    if (typeof search["error"] === "string" && search["error"]) out.error = search["error"];
+    return out;
+  },
   head: () => ({
     meta: [
-      { title: "Mantra" },
+      { title: "Log In or Sign Up · Mantra" },
       {
         name: "description",
         content: "Log in or create your Mantra account with Roblox and Discord.",
       },
-      { property: "og:title", content: "Mantra" },
-      { property: "og:description", content: "Log in or create your Mantra account." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...socialMeta(
+        "Log In or Sign Up · Mantra",
+        "Log in or create your Mantra account with Roblox and Discord.",
+      ),
     ],
   }),
   component: Auth,

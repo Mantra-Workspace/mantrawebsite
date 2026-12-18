@@ -192,18 +192,27 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
                 <div className="input-with-btn">
                   <input
                     value={groupId}
-                    onChange={(e) => setGroupId(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => {
+                      setGroupId(e.target.value.replace(/\D/g, ""));
+                      find.reset();
+                    }}
                     inputMode="numeric"
                     placeholder="12345678"
                     autoFocus
                     required
+                    aria-invalid={!!find.error}
+                    aria-describedby={find.error ? "group-id-error" : undefined}
                   />
                   <button className="btn btn-light btn-sm" disabled={!groupId || find.isPending}>
                     <Search size={14} /> {find.isPending ? "Looking…" : "Find"}
                   </button>
                 </div>
+                {find.error && (
+                  <p id="group-id-error" className="auth__field-error" role="alert">
+                    {find.error.message}
+                  </p>
+                )}
               </Field>
-              {find.error && <ErrorNote error={find.error} />}
               {showList === false && manual && (
                 <button type="button" className="text-link" onClick={() => setManual(false)}>
                   Back to my groups
@@ -245,12 +254,22 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
           <Field label="Workspace name">
             <input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                save.reset();
+              }}
               minLength={2}
               maxLength={60}
               required
               autoFocus
+              aria-invalid={!!save.error}
+              aria-describedby={save.error ? "workspace-name-error" : undefined}
             />
+            {save.error && (
+              <p id="workspace-name-error" className="auth__field-error" role="alert">
+                {save.error.message}
+              </p>
+            )}
           </Field>
           <Field label="Description" hint="Optional. Your team sees this.">
             <input
@@ -264,7 +283,6 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
               ? "You can add a Discord server any time from the Bot page."
               : "You'll connect your Discord server next, by inviting the bot and running /setup."}
           </p>
-          {save.error && <ErrorNote error={save.error} />}
           <div className="form-actions">
             <button
               type="button"
@@ -313,13 +331,22 @@ export function JoinWorkspaceModal({ open, onClose }: { open: boolean; onClose: 
         <Field label="Invite link or code">
           <input
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => {
+              setCode(e.target.value);
+              run.reset();
+            }}
             placeholder="a1b2c3d4 or https://…/join/a1b2c3d4"
             required
             autoFocus
+            aria-invalid={!!run.error}
+            aria-describedby={run.error ? "join-code-error" : undefined}
           />
+          {run.error && (
+            <p id="join-code-error" className="auth__field-error" role="alert">
+              {run.error.message}
+            </p>
+          )}
         </Field>
-        {run.error && <ErrorNote error={run.error} />}
         <div className="form-actions">
           <button className="btn btn-light" disabled={run.isPending}>
             {run.isPending ? "Joining…" : "Join workspace"}

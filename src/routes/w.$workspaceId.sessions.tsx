@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   CalendarDays,
+  CalendarPlus,
   Clock,
   Crown,
   Megaphone,
@@ -38,7 +39,10 @@ import type {
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { confirmed } from "@/components/mantra/blocks";
 
-export const Route = createFileRoute("/w/$workspaceId/sessions")({ component: SessionsPage });
+export const Route = createFileRoute("/w/$workspaceId/sessions")({
+  head: () => ({ meta: [{ title: "Sessions · Mantra" }, { name: "robots", content: "noindex" }] }),
+  component: SessionsPage,
+});
 
 const statuses = [
   { value: "scheduled", label: "Scheduled" },
@@ -230,7 +234,22 @@ function SessionsPage() {
           text={
             tab === "mine"
               ? "Sessions you host or have a slot on show up here."
-              : "Shifts, trainings and events you schedule show up here."
+              : tab === "upcoming"
+                ? planner
+                  ? "Schedule your first training, shift or event. It shows up here and can be posted to Discord."
+                  : "When a manager schedules a training, shift or event, it shows up here."
+                : "Finished sessions show up here once their time has passed."
+          }
+          action={
+            tab === "upcoming" && planner ? (
+              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+                <Plus size={14} /> Schedule a session
+              </button>
+            ) : tab === "upcoming" || tab === "mine" ? (
+              <button className="btn btn-outline btn-sm" onClick={() => setTab("calendar")}>
+                Open calendar
+              </button>
+            ) : undefined
           }
         />
       ) : (
@@ -253,6 +272,54 @@ function SessionsPage() {
       )}
     </div>
   );
+}
+
+function icsStamp(d: Date) {
+  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+function icsText(v: string) {
+  return v
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+/** Downloads a calendar invite (.ics) for this session. Works in Apple, Google and Outlook calendars. */
+function downloadIcs(s: Session) {
+  const start = new Date(s.starts_at);
+  const end = new Date(start.getTime() + s.duration_minutes * 60000);
+  const summary = `${s.kind[0]!.toUpperCase()}${s.kind.slice(1)}: ${s.title}`;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Mantra//Sessions//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${s.id}@mantra`,
+    `DTSTAMP:${icsStamp(new Date())}`,
+    `DTSTART:${icsStamp(start)}`,
+    `DTEND:${icsStamp(end)}`,
+    `SUMMARY:${icsText(summary)}`,
+    ...(s.description ? [`DESCRIPTION:${icsText(s.description)}`] : []),
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${s.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "session"}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast.success("Calendar file downloaded.");
 }
 
 function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }) {
@@ -387,8 +454,17 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
         </ul>
       )}
 
-      {planner && (
-        <div className="session-actions">
+      <div className="session-actions">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          title="Download an .ics file for your calendar"
+          onClick={() => downloadIcs(s)}
+        >
+          <CalendarPlus size={14} /> Add to calendar
+        </button>
+        {planner && (
+          <>
           <Select
             size="sm"
             label="Session status"
@@ -425,8 +501,9 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
           >
             <Trash2 size={15} />
           </button>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </article>
   );
 }

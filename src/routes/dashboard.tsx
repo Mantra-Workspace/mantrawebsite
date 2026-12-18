@@ -22,16 +22,15 @@ import { ErrorNote } from "@/components/mantra/ui";
 import { LinkAccounts } from "@/components/mantra/link-accounts";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { getSiteAnnouncements } from "@/lib/mantra/site.functions";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
-      { title: "Mantra Workspace" },
+      { title: "Workspaces · Mantra" },
       { name: "description", content: "Your Mantra workspaces." },
-      { property: "og:title", content: "Mantra workspaces" },
-      { property: "og:description", content: "Your Mantra workspaces." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "noindex" },
+      ...socialMeta("Workspaces · Mantra", "Your Mantra workspaces."),
     ],
   }),
   validateSearch: (search: Record<string, unknown>): { tab?: DashTab } =>
@@ -133,6 +132,15 @@ function Dashboard() {
             </div>
           </div>
         ))}
+
+        {tab === "workspaces" && list.data && list.data.length === 0 && (
+          <div className="note note-info">
+            <strong>No workspaces yet</strong>
+            <span>
+              Create one for your Roblox group, or join with an invite code from your workspace admin.
+            </span>
+          </div>
+        )}
 
         {tab === "workspaces" && list.error && (
           <div className="dash-error">

@@ -8,6 +8,7 @@ import { CtaSection, PageIntro, useSiteConfig } from "@/components/mantra/market
 import { RobloxIcon, DiscordIcon } from "@/components/mantra/brand";
 import { useReveal } from "@/components/mantra/ui";
 import { listTeam, type TeamMember } from "@/lib/mantra/platform.functions";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/mantra")({
   head: () => ({
@@ -17,10 +18,32 @@ export const Route = createFileRoute("/mantra")({
         name: "description",
         content: "Mantra is made by byDeer, Milo and Freshway. Meet the team behind it.",
       },
+      ...socialMeta(
+        "About · Mantra",
+        "Mantra is made by byDeer, Milo and Freshway. Meet the team behind it.",
+      ),
     ],
   }),
   component: MantraPage,
 });
+
+const FOUNDING_TEAM = [
+  {
+    name: "byDeer",
+    role: "Founding group",
+    bio: "Built the original staff tools for their own Roblox group and helped shape Mantra's activity and quota system.",
+  },
+  {
+    name: "Milo",
+    role: "Founding group",
+    bio: "Helped design the staff workflows and the Discord bot, and tests every release with a real team.",
+  },
+  {
+    name: "Freshway",
+    role: "Founding group",
+    bio: "Brings the community side: support, onboarding and keeping the brand sharp across the site.",
+  },
+];
 
 function MantraPage() {
   const ref = useReveal<HTMLDivElement>();
@@ -97,7 +120,27 @@ function MantraPage() {
             {rest.length > 0 && <TeamGrid people={rest} />}
           </>
         ) : (
-          <p className="muted center">The team page is being set up.</p>
+          <div className="team-grid">
+            {FOUNDING_TEAM.map((p, i) => (
+              <article
+                key={p.name}
+                className="team-card reveal"
+                style={{ animationDelay: `${i * 60}ms` }}
+              >
+                <div className="team-photo">
+                  <span>{p.name.slice(0, 1)}</span>
+                </div>
+                <h3>
+                  {p.name}
+                  <span className="team-founder" title="Founder">
+                    <Crown size={12} /> Founder
+                  </span>
+                </h3>
+                <span className="team-role">{p.role}</span>
+                <p>{p.bio}</p>
+              </article>
+            ))}
+          </div>
         )}
       </section>
 

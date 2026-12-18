@@ -1,19 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
+import { socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/help")({
   head: () => ({
     meta: [
-      { title: "Mantra Docs" },
+      { title: "Docs · Mantra" },
       {
         name: "description",
         content:
           "Set up Mantra: sign-in, the Discord bot, role binds and in-game activity tracking.",
       },
-      { property: "og:title", content: "Mantra documentation" },
-      { property: "og:description", content: "Everything you need to get your workspace running." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      ...socialMeta(
+        "Docs · Mantra",
+        "Set up Mantra: sign-in, the Discord bot, role binds and in-game activity tracking.",
+      ),
     ],
   }),
   component: Help,
