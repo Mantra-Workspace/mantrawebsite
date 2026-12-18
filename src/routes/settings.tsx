@@ -2,7 +2,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Bell, BellOff, FileText, LifeBuoy, LogOut } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  FileText,
+  KeyRound,
+  LifeBuoy,
+  LogOut,
+  Monitor,
+  Moon,
+  Sun,
+} from "lucide-react";
 import { toast } from "sonner";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
@@ -18,6 +28,9 @@ import {
 } from "@/lib/mantra/platform.functions";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/mantra/push";
 import { signOut } from "@/lib/mantra/oauth";
+import { PinInput } from "@/components/mantra/pin-input";
+import { getPinStatus, removeAccountPin, setAccountPin } from "@/lib/mantra/pin.functions";
+import { useTheme, type ThemeChoice } from "@/lib/mantra/theme";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings · Mantra" }, { name: "robots", content: "noindex" }] }),
@@ -47,7 +60,9 @@ function SettingsPage() {
           <div>
             <span className="eyebrow">Your account</span>
             <h1>Settings</h1>
-            <p>How you sign in, what you hear about, and the terms you agreed to.</p>
+            <p>
+              How you sign in, how Mantra looks, what you hear about, and the terms you agreed to.
+            </p>
           </div>
         </header>
 
@@ -76,6 +91,10 @@ function SettingsPage() {
               <h2 className="settings-title">Linked accounts</h2>
               <VerificationPanel />
             </section>
+
+            <Appearance />
+
+            <PinSettings />
 
             <Notifications prefs={q.data.prefs} />
 
@@ -242,6 +261,160 @@ function Notifications({ prefs }: { prefs: NotificationPrefs }) {
             hint={p.hint}
           />
         ))}
+      </div>
+    </section>
+  );
+}
+
+const THEMES: { value: ThemeChoice; label: string; text: string; icon: typeof Sun }[] = [
+  { value: "light", label: "Light", text: "Always light", icon: Sun },
+  { value: "dark", label: "Dark", text: "Always dark", icon: Moon },
+  { value: "auto", label: "Auto", text: "Follows your device", icon: Monitor },
+];
+
+function Appearance() {
+  const theme = useTheme();
+  return (
+    <section className="settings-group">
+      <h2 className="settings-title">Appearance</h2>
+      <div className="card theme-picker" role="radiogroup" aria-label="Theme">
+        {THEMES.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            role="radio"
+            aria-checked={theme.choice === t.value}
+            className={`theme-option ${theme.choice === t.value ? "is-active" : ""}`}
+            onClick={() => theme.set(t.value)}
+          >
+            <span className={`theme-swatch theme-swatch-${t.value}`} aria-hidden="true">
+              <t.icon size={16} />
+            </span>
+            <strong>{t.label}</strong>
+            <small>{t.text}</small>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Optional sign-in PIN for workspace owners and the Mantra team. */
+function PinSettings() {
+  const load = useServerFn(getPinStatus);
+  const save = useServerFn(setAccountPin);
+  const drop = useServerFn(removeAccountPin);
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: ["pin-status"], queryFn: () => load() });
+  const [editing, setEditing] = useState<"set" | "remove" | null>(null);
+  const [current, setCurrent] = useState("");
+  const [pin, setPin] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const reset = () => {
+    setEditing(null);
+    setCurrent("");
+    setPin("");
+    setConfirm("");
+  };
+  const done = (msg: string) => {
+    toast.success(msg);
+    reset();
+    void client.invalidateQueries({ queryKey: ["pin-status"] });
+  };
+  const setM = useMutation({
+    mutationFn: () => save({ data: { pin, ...(q.data?.hasPin ? { current } : {}) } }),
+    onSuccess: () => done("PIN saved. You'll enter it every time you log in."),
+    onError: (e) => toast.error(e.message),
+  });
+  const removeM = useMutation({
+    mutationFn: () => drop({ data: { current } }),
+    onSuccess: () => done("PIN removed."),
+    onError: (e) => toast.error(e.message),
+  });
+  if (q.error) return null;
+  if (!q.data) return null;
+  const s = q.data;
+  const who = s.siteRole
+    ? `As Mantra ${s.siteRole}${s.owner ? " and a workspace owner" : ""}`
+    : "As a workspace owner";
+  return (
+    <section className="settings-group">
+      <h2 className="settings-title">Sign-in PIN</h2>
+      <div className="card pin-card">
+        <div className="pin-head">
+          <span className={`push-icon ${s.hasPin ? "is-on" : ""}`}>
+            <KeyRound size={22} />
+          </span>
+          <div className="list-grow">
+            <strong>{s.hasPin ? "PIN is on" : "PIN is off"}</strong>
+            <p>
+              {s.eligible
+                ? `${who}, you can add a PIN. After logging in with Roblox and Discord you'll also type it, so someone who gets into those accounts still can't open yours. It's optional.`
+                : "PINs are for workspace owners and the Mantra team. Create a workspace to use one."}
+            </p>
+          </div>
+          {s.eligible && !editing && (
+            <div className="row-actions">
+              {s.hasPin && (
+                <button className="btn btn-ghost btn-sm" onClick={() => setEditing("remove")}>
+                  Remove
+                </button>
+              )}
+              <button className="btn btn-light btn-sm" onClick={() => setEditing("set")}>
+                {s.hasPin ? "Change PIN" : "Add a PIN"}
+              </button>
+            </div>
+          )}
+        </div>
+        {editing && (
+          <form
+            className="pin-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (editing === "remove") return removeM.mutate();
+              if (pin !== confirm) return toast.error("The two new PINs don't match.");
+              setM.mutate();
+            }}
+          >
+            {s.hasPin && (
+              <div className="pin-field">
+                <span>Current PIN</span>
+                <PinInput value={current} onChange={setCurrent} label="Current PIN" autoFocus />
+              </div>
+            )}
+            {editing === "set" && (
+              <>
+                <div className="pin-field">
+                  <span>New PIN</span>
+                  <PinInput value={pin} onChange={setPin} label="New PIN" autoFocus={!s.hasPin} />
+                </div>
+                <div className="pin-field">
+                  <span>Type it again</span>
+                  <PinInput value={confirm} onChange={setConfirm} label="Confirm new PIN" />
+                </div>
+                <small className="muted">
+                  Avoid easy ones like 1234 or 0000. Five wrong tries lock PIN entry for 15 minutes.
+                </small>
+              </>
+            )}
+            <div className="form-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+                Cancel
+              </button>
+              <button
+                className={`btn btn-sm ${editing === "remove" ? "btn-danger" : "btn-light"}`}
+                disabled={
+                  setM.isPending ||
+                  removeM.isPending ||
+                  (s.hasPin && current.length < 4) ||
+                  (editing === "set" && (pin.length < 4 || confirm.length < 4))
+                }
+              >
+                {editing === "remove" ? "Remove PIN" : "Save PIN"}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </section>
   );

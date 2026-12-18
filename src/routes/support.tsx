@@ -24,6 +24,10 @@ import { listSupportTickets } from "@/lib/mantra/support.functions";
 import { topicInfo, type SupportTopic } from "@/lib/mantra/support-topics";
 
 export const Route = createFileRoute("/support")({
+  validateSearch: (search: Record<string, unknown>): { topic?: SupportTopic } =>
+    typeof search["topic"] === "string" && search["topic"] in topicInfo
+      ? { topic: search["topic"] as SupportTopic }
+      : {},
   head: () => ({
     meta: [
       { title: "Mantra Support" },
@@ -59,7 +63,8 @@ function SupportCentral() {
   });
   const [tab, setTab] = useState<"active" | "finished">("active");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [newTopic, setNewTopic] = useState<SupportTopic | null>(null);
+  const asked = Route.useSearch().topic ?? null;
+  const [newTopic, setNewTopic] = useState<SupportTopic | null>(asked);
 
   const all = list.data ?? [];
   const active = all.filter((t) => t.status !== "closed");
@@ -85,15 +90,7 @@ function SupportCentral() {
                 )}
                 <div>
                   <span className="eyebrow">Support Central</span>
-                  <h1>
-                    {user ? (
-                      <>
-                        Hey, {name.split(" ")[0]}
-                      </>
-                    ) : (
-                      "How can we help?"
-                    )}
-                  </h1>
+                  <h1>{user ? <>Hey, {name.split(" ")[0]}</> : "How can we help?"}</h1>
                   <p>Pick a topic below and the Mantra team will take it from there.</p>
                 </div>
                 {user && (
@@ -208,7 +205,7 @@ function SupportCentral() {
       </main>
       <SiteFooter />
       <NewTicketModal
-        open={!!newTopic}
+        open={!!newTopic && !!user}
         topic={newTopic ?? "general"}
         onClose={() => setNewTopic(null)}
         onCreated={setOpenId}

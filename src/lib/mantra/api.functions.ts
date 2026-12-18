@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { requireRole, workspaceRole, hasSiteRole } from "./access.server";
+import { hasSiteRole, memberPerms, requirePerm, requireRole } from "./access.server";
+import { permsFor, roleForRank, type Perm, type RankAccess } from "./perms";
+import { serviceClient } from "./service.server";
 import {
   fetchHeadshots,
   fetchRobloxGroup,
@@ -10,6 +12,7 @@ import {
 } from "./roblox.server";
 import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from "./points";
 import { trelloCard } from "./trello.server";
+import { DEFAULT_SESSION_TYPES } from "./types";
 import type {
   ActivityLog,
   MemberRole,
@@ -54,7 +57,7 @@ export const listMyWorkspaces = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("workspace_members")
-      .select("role, workspace:workspaces(*)")
+      .select("*, workspace:workspaces(*)")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
     if (error) {
@@ -64,13 +67,26 @@ export const listMyWorkspaces = createServerFn({ method: "GET" })
         .select("*")
         .eq("owner_id", context.userId);
       if (owned.error) fail(owned.error, "Your workspaces could not be loaded.");
-      return (owned.data as Workspace[]).map((w) => ({ ...w, my_role: "owner" as const }));
+      return (owned.data as Workspace[]).map((w) => ({
+        ...w,
+        my_role: "owner" as const,
+        my_rank: null,
+        my_perms: permsFor("owner", null, null),
+      }));
     }
-    return (data as unknown as { role: MemberRole; workspace: Workspace | null }[])
+    return (
+      data as unknown as {
+        role: MemberRole;
+        roblox_rank?: number | null;
+        workspace: Workspace | null;
+      }[]
+    )
       .filter((r) => r.workspace)
       .map((r) => ({
         ...(r.workspace as Workspace),
         my_role: r.role,
+        my_rank: r.roblox_rank ?? null,
+        my_perms: permsFor(r.role, r.roblox_rank ?? null, r.workspace?.rank_access ?? {}),
       })) satisfies WorkspaceSummary[];
   });
 
@@ -88,22 +104,29 @@ export const getWorkspace = createServerFn({ method: "GET" })
     const workspace = ws as Workspace;
     const member = await context.supabase
       .from("workspace_members")
-      .select("role")
+      .select("*")
       .eq("workspace_id", data.id)
       .eq("user_id", context.userId)
       .maybeSingle();
+    const m = member.data as { role: MemberRole; roblox_rank?: number | null } | null;
     const role: MemberRole | null =
-      workspace.owner_id === context.userId
-        ? "owner"
-        : member.data
-          ? (member.data as { role: MemberRole }).role
-          : null;
+      workspace.owner_id === context.userId ? "owner" : m ? m.role : null;
     if (!role) throw new Error("Workspace not found, or you are not a member.");
     return {
       ...workspace,
       discord_roles: workspace.discord_roles ?? [],
       discord_channels: workspace.discord_channels ?? [],
+      rank_access: workspace.rank_access ?? {},
+      join_min_rank: workspace.join_min_rank ?? 0,
+      session_types: workspace.session_types?.length
+        ? workspace.session_types
+        : DEFAULT_SESSION_TYPES,
+      session_reminder_minutes: workspace.session_reminder_minutes ?? 15,
+      command_rules: workspace.command_rules ?? {},
+      command_log_enabled: workspace.command_log_enabled ?? true,
       my_role: role,
+      my_rank: m?.roblox_rank ?? null,
+      my_perms: permsFor(role, m?.roblox_rank ?? null, (workspace.rank_access ?? {}) as RankAccess),
     } as WorkspaceSummary;
   });
 
@@ -166,6 +189,29 @@ export const createWorkspace = createServerFn({ method: "POST" })
     return (row ?? { id: newId, ...base }) as Workspace;
   });
 
+const rankRule = z.object({
+  role: z.enum(["none", "staff", "manager", "admin"]),
+  perms: z.record(z.string(), z.boolean()).optional(),
+});
+const sessionTypeSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  color: z.enum(["blue", "green", "violet", "amber", "red", "grey"]),
+  slots: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(30),
+        count: z.number().int().min(1).max(20),
+      }),
+    )
+    .max(8),
+});
+const commandRule = z.object({
+  enabled: z.boolean().optional(),
+  min_rank: z.number().int().min(0).max(255).optional(),
+  roles: z.array(snowflake).max(25).optional(),
+  log: z.boolean().optional(),
+});
+
 const workspacePatch = z
   .object({
     name: z.string().trim().min(2).max(60),
@@ -196,6 +242,15 @@ const workspacePatch = z
     auto_flag_enabled: z.boolean(),
     flag_words: z.array(z.string().trim().min(2).max(40)).max(50),
     announce_channel_id: snowflake.nullable(),
+    rank_access: z.record(z.string().regex(/^\d{1,3}$/), rankRule),
+    join_min_rank: z.number().int().min(0).max(255),
+    session_types: z.array(sessionTypeSchema).min(1).max(20),
+    session_reminder_minutes: z.number().int().min(0).max(1440),
+    command_rules: z.record(z.string().regex(/^[a-z0-9_-]{1,32}$/), commandRule),
+    command_log_enabled: z.boolean(),
+    command_log_channel_id: snowflake.nullable(),
+    quota_report_enabled: z.boolean(),
+    quota_report_channel_id: snowflake.nullable(),
   })
   .partial();
 
@@ -203,7 +258,7 @@ export const updateWorkspace = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id, patch: workspacePatch }))
   .handler(async ({ context, data }) => {
-    await requireRole(context.supabase, data.id, context.userId, "admin");
+    await requirePerm(context.supabase, data.id, context.userId, "admin");
     const patch: Record<string, unknown> = { ...data.patch };
     if (data.patch.roblox_group_id) {
       const group = await fetchRobloxGroup(data.patch.roblox_group_id);
@@ -233,39 +288,234 @@ export const deleteWorkspace = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Turns "abc123", "/join/abc123" or a full invite link into the code. */
+function inviteCodeFrom(input: string) {
+  const t = input.trim();
+  const m = /\/join\/([a-z0-9-]{4,32})/i.exec(t);
+  return (m?.[1] ?? t).toLowerCase();
+}
+
+/** Someone's rank in a Roblox group (0 when they aren't in it). */
+async function robloxRankIn(groupId: string, robloxUserId: string) {
+  const groups = await fetchUserGroups(robloxUserId);
+  const g = groups.find((x) => String(x.id) === String(groupId));
+  return { rank: g?.rank ?? 0, roleName: g?.roleName ?? "Guest" };
+}
+
+type InviteWorkspace = {
+  id: string;
+  name: string;
+  icon_url: string | null;
+  roblox_group_id: string | null;
+  roblox_group_name: string | null;
+  roblox_group_icon: string | null;
+  rank_access: RankAccess | null;
+  join_min_rank: number | null;
+  suspended_at: string | null;
+};
+
+/** Checks the person's Roblox rank against the workspace's join rules. */
+async function joinCheck(ws: InviteWorkspace, robloxUserId: string | null) {
+  const access = ws.rank_access ?? {};
+  const min = ws.join_min_rank ?? 0;
+  const ruled = Object.keys(access).length > 0;
+  if (!ws.roblox_group_id || (!min && !ruled)) {
+    return { ok: true as const, role: "staff" as const, rank: null, roleName: null };
+  }
+  if (!robloxUserId) {
+    return {
+      ok: false as const,
+      reason: "Link your Roblox account first, so we can check your rank in the group.",
+      rank: null,
+      roleName: null,
+    };
+  }
+  const { rank, roleName } = await robloxRankIn(ws.roblox_group_id, robloxUserId);
+  const group = ws.roblox_group_name ?? "the group";
+  if (rank < min) {
+    const need = (await fetchRobloxGroup(ws.roblox_group_id).catch(() => null))?.roles.find(
+      (r) => r.rank >= min,
+    );
+    return {
+      ok: false as const,
+      reason:
+        rank === 0
+          ? `You need to be in ${group} to join this workspace.`
+          : `You're ${roleName} in ${group}. This workspace needs ${need?.name ?? `rank ${min}`} or higher.`,
+      rank,
+      roleName,
+    };
+  }
+  const role = roleForRank(rank, access);
+  if (role === "none") {
+    return {
+      ok: false as const,
+      reason: `Your rank in ${group} (${roleName}) doesn't have access to this workspace.`,
+      rank,
+      roleName,
+    };
+  }
+  return { ok: true as const, role, rank, roleName };
+}
+
+const robloxIdOf = (user: { user_metadata?: Record<string, unknown> }) => {
+  const v = user.user_metadata?.["roblox_id"];
+  return typeof v === "string" || typeof v === "number" ? String(v) : null;
+};
+
+/** What an invite link opens, and whether the signed-in person's rank lets them in. */
+export const previewInvite = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ code: z.string().trim().min(4).max(200) }))
+  .handler(async ({ context, data }) => {
+    const code = inviteCodeFrom(data.code);
+    const { data: row } = await serviceClient()
+      .from("workspaces")
+      .select("*")
+      .eq("invite_code", code)
+      .maybeSingle();
+    if (!row) return { found: false as const };
+    const ws = row as InviteWorkspace;
+    const { data: mine } = await context.supabase
+      .from("workspace_members")
+      .select("role")
+      .eq("workspace_id", ws.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const check = ws.suspended_at
+      ? { ok: false as const, reason: "This workspace is suspended.", rank: null, roleName: null }
+      : await joinCheck(ws, robloxIdOf(context.user)).catch(() => ({
+          ok: false as const,
+          reason: "We couldn't reach Roblox to check your rank. Try again in a minute.",
+          rank: null,
+          roleName: null,
+        }));
+    return {
+      found: true as const,
+      id: ws.id,
+      name: ws.name,
+      icon: ws.icon_url ?? ws.roblox_group_icon,
+      group: ws.roblox_group_name,
+      member: !!mine,
+      ...check,
+    };
+  });
+
 export const joinWorkspace = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
-  .inputValidator(z.object({ code: z.string().trim().min(4).max(32) }))
+  .inputValidator(z.object({ code: z.string().trim().min(4).max(200) }))
   .handler(async ({ context, data }) => {
-    // The database function checks suspensions and the plan's member limit. It knows who is
-    // joining through mantra_uid(); the plain insert below is only for databases that
-    // haven't been updated yet.
-    const rpc = await context.supabase.rpc("mantra_join_workspace", { p_code: data.code });
-    if (!rpc.error) return { id: rpc.data as string };
-    if (context.session !== "cookie" || !/sign in first/i.test(rpc.error.message ?? ""))
-      fail(rpc.error, "That invite code did not work.");
-    if (context.session === "cookie") {
-      const code = data.code.toLowerCase().trim();
-      const { data: ws, error } = await context.supabase
-        .from("workspaces")
-        .select("id")
-        .eq("invite_code", code)
-        .maybeSingle();
-      if (error) fail(error, "That invite code did not work.");
-      if (!ws) throw new Error("That invite code did not work.");
-      const wsId = (ws as { id: string }).id;
-      const ins = await context.supabase
-        .from("workspace_members")
-        .insert({ workspace_id: wsId, user_id: context.userId, role: "staff" });
-      if (ins.error && ins.error.code !== "23505")
-        fail(ins.error, "That invite code did not work.");
-      return { id: wsId };
-    }
-    const { data: wsId, error } = await context.supabase.rpc("mantra_join_workspace", {
-      p_code: data.code,
+    const code = inviteCodeFrom(data.code);
+    const svc = serviceClient();
+    const { data: row, error: findError } = await svc
+      .from("workspaces")
+      .select("*")
+      .eq("invite_code", code)
+      .maybeSingle();
+    if (findError) fail(findError, "That invite code did not work.");
+    if (!row) throw new Error("That invite code did not work.");
+    const ws = row as InviteWorkspace;
+    const { data: mine } = await svc
+      .from("workspace_members")
+      .select("role")
+      .eq("workspace_id", ws.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (mine) return { id: ws.id };
+    const robloxId = robloxIdOf(context.user);
+    const check = await joinCheck(ws, robloxId);
+    if (!check.ok) throw new Error(check.reason);
+    // The database checks suspensions and the plan's member limit.
+    const rpc = await serviceClient(context.userId).rpc("mantra_join_workspace", {
+      p_code: code,
     });
-    if (error) fail(error, "That invite code did not work.");
-    return { id: wsId as string };
+    if (rpc.error) fail(rpc.error, "That invite code did not work.");
+    const patch: Record<string, unknown> = { role: check.role };
+    if (check.rank !== null) {
+      patch["roblox_rank"] = check.rank;
+      patch["roblox_user_id"] = robloxId ? Number(robloxId) : null;
+      patch["rank_checked_at"] = new Date().toISOString();
+    }
+    await svc
+      .from("workspace_members")
+      .update(patch)
+      .eq("workspace_id", ws.id)
+      .eq("user_id", context.userId)
+      .neq("role", "owner");
+    return { id: ws.id };
+  });
+
+/**
+ * Re-checks everyone's Roblox rank and applies the rank access rules: roles follow ranks, and
+ * (when remove is on) people whose rank has no access are taken out.
+ */
+export const syncMemberAccess = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, remove: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    await requirePerm(context.supabase, data.id, context.userId, "admin");
+    const svc = serviceClient();
+    const { data: row } = await svc.from("workspaces").select("*").eq("id", data.id).single();
+    const ws = row as InviteWorkspace & { owner_id: string };
+    if (!ws.roblox_group_id) throw new Error("Link a Roblox group first.");
+    const { data: members } = await svc
+      .from("workspace_members")
+      .select("user_id, role")
+      .eq("workspace_id", data.id);
+    const list = ((members ?? []) as { user_id: string; role: MemberRole }[]).filter(
+      (m) => m.role !== "owner" && m.user_id !== ws.owner_id,
+    );
+    const { data: links } = await svc
+      .from("verified_accounts")
+      .select("user_id, roblox_user_id")
+      .in(
+        "user_id",
+        list.map((m) => m.user_id),
+      );
+    const robloxOf = new Map(
+      ((links ?? []) as { user_id: string; roblox_user_id: number }[]).map((l) => [
+        l.user_id,
+        String(l.roblox_user_id),
+      ]),
+    );
+    let changed = 0;
+    let removed = 0;
+    let skipped = 0;
+    const queue = [...list];
+    const work = async () => {
+      for (let m = queue.shift(); m; m = queue.shift()) {
+        const rid = robloxOf.get(m.user_id);
+        if (!rid) {
+          skipped++;
+          continue;
+        }
+        const check = await joinCheck(ws, rid).catch(() => null);
+        if (!check) {
+          skipped++;
+          continue;
+        }
+        const q = svc.from("workspace_members");
+        if (!check.ok) {
+          if (data.remove) {
+            await q.delete().eq("workspace_id", data.id).eq("user_id", m.user_id);
+            removed++;
+          }
+          continue;
+        }
+        const patch: Record<string, unknown> = {
+          roblox_rank: check.rank,
+          roblox_user_id: Number(rid),
+          rank_checked_at: new Date().toISOString(),
+        };
+        if (check.role !== m.role) {
+          patch["role"] = check.role;
+          changed++;
+        }
+        await q.update(patch).eq("workspace_id", data.id).eq("user_id", m.user_id);
+      }
+    };
+    await Promise.all([work(), work(), work(), work()]);
+    return { checked: list.length, changed, removed, skipped };
   });
 
 export const rotateCode = createServerFn({ method: "POST" })
@@ -311,25 +561,32 @@ export const listMembers = createServerFn({ method: "GET" })
     await requireRole(context.supabase, data.id, context.userId, "staff");
     const { data: rows, error } = await context.supabase
       .from("workspace_members")
-      .select("workspace_id, user_id, role, created_at")
+      .select("*")
       .eq("workspace_id", data.id)
       .order("created_at");
     if (error) fail(error, "Members could not be loaded.");
     const members = rows as Omit<WorkspaceMember, "display_name" | "avatar_url">[];
     const { data: profiles } = await context.supabase
       .from("profiles")
-      .select("id, display_name, avatar_url")
+      .select("*")
       .in(
         "id",
         members.map((m) => m.user_id),
       );
-    const byId = new Map(
-      (profiles ?? []).map(
-        (p: { id: string; display_name: string | null; avatar_url: string | null }) => [p.id, p],
-      ),
-    );
+    type P = {
+      id: string;
+      display_name: string | null;
+      avatar_url: string | null;
+      roblox_username?: string | null;
+    };
+    const byId = new Map(((profiles ?? []) as P[]).map((p) => [p.id, p]));
     return members.map((m) => ({
-      ...m,
+      workspace_id: m.workspace_id,
+      user_id: m.user_id,
+      role: m.role,
+      created_at: m.created_at,
+      roblox_rank: m.roblox_rank ?? null,
+      roblox_username: byId.get(m.user_id)?.roblox_username ?? null,
       display_name: byId.get(m.user_id)?.display_name ?? null,
       avatar_url: byId.get(m.user_id)?.avatar_url ?? null,
     })) satisfies WorkspaceMember[];
@@ -341,7 +598,7 @@ export const setMemberRole = createServerFn({ method: "POST" })
     z.object({ id, userId: id, role: z.enum(["admin", "manager", "staff"]).nullable() }),
   )
   .handler(async ({ context, data }) => {
-    await requireRole(context.supabase, data.id, context.userId, "admin");
+    await requirePerm(context.supabase, data.id, context.userId, "admin");
     const q = context.supabase.from("workspace_members");
     const { error } =
       data.role === null
@@ -596,12 +853,22 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const recordSchemas = {
   sessions: z.object({
     title: z.string().trim().min(2).max(80),
-    kind: z.enum(["training", "shift", "interview", "meeting", "event"]),
+    kind: z.string().trim().min(1).max(40),
     starts_at: iso,
     duration_minutes: z.number().int().min(5).max(720),
     host_name: z.string().trim().max(40).nullable(),
     description: z.string().trim().max(1000).nullable(),
     status: z.enum(["scheduled", "live", "completed", "cancelled"]),
+    host_user_id: z.string().uuid().nullable(),
+    slots: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(30),
+          user_id: z.string().uuid().nullable(),
+          member_name: z.string().trim().max(60).nullable(),
+        }),
+      )
+      .max(30),
   }),
   notices: z.object({
     member_name: z.string().trim().min(2).max(40),
@@ -644,7 +911,7 @@ const recordSchemas = {
     discord_role_name: z.string().max(100).nullable(),
   }),
   bot_jobs: z.object({
-    kind: z.enum(["sync_all", "announce_session", "refresh_guild", "mod_action"]),
+    kind: z.enum(["sync_all", "announce_session", "refresh_guild", "mod_action", "sync_commands"]),
     payload: z.record(z.string(), z.unknown()),
   }),
   mod_cases: z.object({
@@ -679,6 +946,33 @@ const orderBy: Record<RecordTable, { column: string; ascending: boolean }> = {
   mod_cases: { column: "created_at", ascending: false },
 };
 
+/** Which permission writing to a table needs. Creating leave and wall posts is open to staff. */
+function writePerm(table: RecordTable, creating: boolean, values: Record<string, unknown>): Perm {
+  switch (table) {
+    case "sessions":
+      return "sessions";
+    case "notices":
+      return creating ? "leave_request" : "leave_review";
+    case "wall_posts":
+      return creating ? "wall" : "announce";
+    case "staff_actions":
+    case "staff_members":
+      return "records";
+    case "documents":
+      return "documents";
+    case "mod_cases":
+      return "moderation";
+    case "bot_jobs":
+      return values["kind"] === "announce_session"
+        ? "sessions"
+        : values["kind"] === "mod_action"
+          ? "moderation"
+          : "admin";
+    default:
+      return "admin";
+  }
+}
+
 export const listRecords = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(
@@ -712,23 +1006,12 @@ export const saveRecord = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    const writeRole: Record<RecordTable, "staff" | "manager" | "admin"> = {
-      staff_members: "manager",
-      sessions: "manager",
-      staff_actions: "manager",
-      documents: "manager",
-      role_binds: "admin",
-      bot_jobs: "manager",
-      mod_cases: "manager",
-      notices: "manager",
-      wall_posts: "manager",
-    };
-    const creating = !data.recordId;
-    if (creating && (data.table === "notices" || data.table === "wall_posts")) {
-      await requireRole(context.supabase, data.workspaceId, context.userId, "staff");
-    } else {
-      await requireRole(context.supabase, data.workspaceId, context.userId, writeRole[data.table]);
-    }
+    await requirePerm(
+      context.supabase,
+      data.workspaceId,
+      context.userId,
+      writePerm(data.table, !data.recordId, data.values),
+    );
     const schema = recordSchemas[data.table];
     const parsed = data.recordId
       ? schema.partial().safeParse(data.values)
@@ -804,11 +1087,11 @@ export const deleteRecord = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ table: tableName, workspaceId: id, recordId: id }))
   .handler(async ({ context, data }) => {
-    const role = await workspaceRole(context.supabase, data.workspaceId, context.userId);
+    const { role, perms } = await memberPerms(context.supabase, data.workspaceId, context.userId);
     if (!role) throw new Error("Workspace not found, or you are not a member.");
-    const isManager = role === "owner" || role === "admin" || role === "manager";
     if (data.table === "notices" || data.table === "wall_posts") {
-      if (!isManager) {
+      const reviewer = data.table === "notices" ? perms.leave_review : perms.announce;
+      if (!reviewer) {
         const column = data.table === "notices" ? "created_by" : "author_id";
         const { data: row } = await context.supabase
           .from(data.table)
@@ -820,22 +1103,8 @@ export const deleteRecord = createServerFn({ method: "POST" })
           throw new Error("You don't have permission to do that.");
         }
       }
-    } else {
-      const min: Record<string, "staff" | "manager" | "admin"> = {
-        staff_members: "manager",
-        sessions: "manager",
-        staff_actions: "manager",
-        documents: "manager",
-        role_binds: "admin",
-        bot_jobs: "manager",
-        mod_cases: "manager",
-      };
-      await requireRole(
-        context.supabase,
-        data.workspaceId,
-        context.userId,
-        min[data.table] ?? "manager",
-      );
+    } else if (!perms[writePerm(data.table, false, {})]) {
+      throw new Error("You don't have permission to do that.");
     }
     const { error } = await context.supabase
       .from(data.table)
@@ -904,4 +1173,93 @@ export const verifySelf = createServerFn({ method: "POST" })
     const { data, error } = await context.supabase.rpc("mantra_verify_self");
     if (error) fail(error, "Verification failed.");
     return data as { roblox_username: string; roblox_user_id: number };
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Session slots (co-host, helper...). Staff with "Sign up for slots" claim open ones for
+// themselves; people who plan sessions can put anyone in any slot.
+// ---------------------------------------------------------------------------------------------
+export const updateSessionSlot = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      workspaceId: id,
+      sessionId: id,
+      index: z.number().int().min(0).max(29),
+      action: z.enum(["claim", "leave", "assign"]),
+      userId: id.nullable().optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { perms } = await requirePerm(
+      context.supabase,
+      data.workspaceId,
+      context.userId,
+      data.action === "assign" ? "sessions" : "attend",
+    );
+    const { data: row, error } = await context.supabase
+      .from("sessions")
+      .select("id, slots, status, starts_at")
+      .eq("id", data.sessionId)
+      .eq("workspace_id", data.workspaceId)
+      .maybeSingle();
+    if (error) fail(error, "That session could not be loaded.");
+    if (!row) throw new Error("That session doesn't exist any more.");
+    const session = row as {
+      slots: { name: string; user_id: string | null; member_name: string | null }[];
+      status: string;
+    };
+    const slots = [...(session.slots ?? [])];
+    const slot = slots[data.index];
+    if (!slot) throw new Error("That slot doesn't exist any more.");
+    const nameOf = async (uid: string) => {
+      const { data: p } = await context.supabase
+        .from("profiles")
+        .select("display_name, roblox_username")
+        .eq("id", uid)
+        .maybeSingle();
+      const prof = p as { display_name: string | null; roblox_username?: string | null } | null;
+      return prof?.roblox_username ?? prof?.display_name ?? "Member";
+    };
+    if (data.action === "claim") {
+      if (session.status === "cancelled" || session.status === "completed")
+        throw new Error("This session is over.");
+      if (slot.user_id && slot.user_id !== context.userId)
+        throw new Error("Someone just took that slot.");
+      if (slots.some((s, i) => i !== data.index && s.user_id === context.userId))
+        throw new Error("You already have a slot on this session.");
+      slots[data.index] = {
+        ...slot,
+        user_id: context.userId,
+        member_name: await nameOf(context.userId),
+      };
+    } else if (data.action === "leave") {
+      if (slot.user_id !== context.userId && !perms.sessions)
+        throw new Error("That isn't your slot.");
+      slots[data.index] = { ...slot, user_id: null, member_name: null };
+    } else {
+      const uid = data.userId ?? null;
+      if (uid) {
+        const { data: m } = await context.supabase
+          .from("workspace_members")
+          .select("user_id")
+          .eq("workspace_id", data.workspaceId)
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (!m) throw new Error("They aren't in this workspace.");
+        for (let i = 0; i < slots.length; i++) {
+          const other = slots[i];
+          if (i !== data.index && other?.user_id === uid)
+            slots[i] = { ...other, user_id: null, member_name: null };
+        }
+      }
+      slots[data.index] = { ...slot, user_id: uid, member_name: uid ? await nameOf(uid) : null };
+    }
+    const { error: upError } = await context.supabase
+      .from("sessions")
+      .update({ slots })
+      .eq("id", data.sessionId)
+      .eq("workspace_id", data.workspaceId);
+    if (upError) fail(upError, "The slot could not be saved.");
+    return { slots };
   });

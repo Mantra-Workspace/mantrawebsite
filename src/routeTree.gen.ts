@@ -23,6 +23,7 @@ import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VerifyRouteImport } from './routes/verify'
+import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as WWorkspaceIdRouteImport } from './routes/w.$workspaceId'
 import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 import { Route as WWorkspaceIdIndexRouteImport } from './routes/w.$workspaceId.index'
@@ -106,6 +107,11 @@ const TermsRoute = TermsRouteImport.update({
 const VerifyRoute = VerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinCodeRoute = JoinCodeRouteImport.update({
+  id: '/join/$code',
+  path: '/join/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WWorkspaceIdRoute = WWorkspaceIdRouteImport.update({
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/verify': typeof VerifyRoute
+  '/join/$code': typeof JoinCodeRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/verify': typeof VerifyRoute
+  '/join/$code': typeof JoinCodeRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
@@ -255,6 +263,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/verify': typeof VerifyRoute
+  '/join/$code': typeof JoinCodeRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
@@ -287,6 +296,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/verify'
+    | '/join/$code'
     | '/w/$workspaceId'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/verify'
+    | '/join/$code'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
@@ -346,6 +357,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/verify'
+    | '/join/$code'
     | '/w/$workspaceId'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
@@ -377,6 +389,7 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   VerifyRoute: typeof VerifyRoute
+  JoinCodeRoute: typeof JoinCodeRoute
   WWorkspaceIdRoute: typeof WWorkspaceIdRouteWithChildren
   ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
@@ -479,6 +492,13 @@ declare module '@tanstack/react-router' {
       path: '/verify'
       fullPath: '/verify'
       preLoaderRoute: typeof VerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join/$code': {
+      id: '/join/$code'
+      path: '/join/$code'
+      fullPath: '/join/$code'
+      preLoaderRoute: typeof JoinCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/w/$workspaceId': {
@@ -631,6 +651,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   VerifyRoute: VerifyRoute,
+  JoinCodeRoute: JoinCodeRoute,
   WWorkspaceIdRoute: WWorkspaceIdRouteWithChildren,
   ApiV1SplatRoute: ApiV1SplatRoute,
 }

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, LayoutGrid, Tag, UsersRound } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { FlowAnimation } from "@/components/mantra/flow";
-import { CtaSection, useCases, useSiteConfig } from "@/components/mantra/marketing";
+import { CtaSection, useCases, usePlanList } from "@/components/mantra/marketing";
 import { useReveal } from "@/components/mantra/ui";
 
 export const Route = createFileRoute("/")({
@@ -25,7 +25,9 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   const ref = useReveal<HTMLDivElement>();
-  const cfg = useSiteConfig().data;
+  const plans = usePlanList().data ?? [];
+  const price = (tier: string, fallback: string) =>
+    plans.find((p) => p.plan === tier)?.price ?? fallback;
   const tiles = [
     {
       to: "/features" as const,
@@ -45,7 +47,7 @@ function Landing() {
       to: "/pricing" as const,
       icon: Tag,
       title: "Free to start",
-      text: `Most groups never pay. Pro is ${cfg?.pro_price ?? "$1.99"} and Ultra is ${cfg?.ultra_price ?? "$4.99"} a month when you need more room.`,
+      text: `Most groups never pay. Pro is ${price("pro", "$4.99")} and Ultra is ${price("ultra", "$8.99")} a month when you need more room, or ask for a custom plan.`,
       cta: "See pricing",
     },
   ];

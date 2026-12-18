@@ -46,7 +46,7 @@ function useSiteConfigAdmin() {
     mutationFn: (patch: Parameters<typeof save>[0]["data"]) => save({ data: patch }),
     onSuccess: () => {
       toast.success("Saved.");
-      client.invalidateQueries({ queryKey: ["site-config"] });
+      void client.invalidateQueries();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -80,8 +80,7 @@ export function SiteTab() {
   if (!base) return <Spinner />;
   const c = { ...base, ...patch };
   const set = (p: Partial<SiteConfig>) => setPatch((cur) => ({ ...cur, ...p }));
-  const valid =
-    c.maintenance_message.trim().length >= 3 && !!c.pro_price.trim() && !!c.ultra_price.trim();
+  const valid = c.maintenance_message.trim().length >= 3;
 
   return (
     <div className="portal-stack">
@@ -143,30 +142,16 @@ export function SiteTab() {
         </div>
       </section>
 
-      <section className="card section-card">
-        <div className="card-head">
-          <div>
-            <h2>Plan prices</h2>
-            <p>Shown on the pricing page and the home page. Payments aren't connected yet.</p>
-          </div>
-        </div>
-        <div className="form-row">
-          <Field label="Pro, per month">
-            <input
-              value={c.pro_price}
-              maxLength={20}
-              onChange={(e) => set({ pro_price: e.target.value })}
-            />
-          </Field>
-          <Field label="Ultra, per month">
-            <input
-              value={c.ultra_price}
-              maxLength={20}
-              onChange={(e) => set({ ultra_price: e.target.value })}
-            />
-          </Field>
-        </div>
-      </section>
+      <div className="note note-info">
+        <strong>Looking for prices?</strong>
+        <span>
+          Prices, limits and features for every plan are on the{" "}
+          <Link to="/admin" search={{ tab: "plans" } as never} className="link">
+            Plans
+          </Link>{" "}
+          page.
+        </span>
+      </div>
 
       <SaveBar
         dirty={dirty}
@@ -174,7 +159,7 @@ export function SiteTab() {
         shake={shake}
         onSave={() => {
           if (!valid) {
-            toast.error("Fill in the maintenance message and both prices first.");
+            toast.error("Write a maintenance message first.");
             return;
           }
           m.mutate(
@@ -298,7 +283,7 @@ export function TeamTab() {
   const q = useQuery({ queryKey: ["site-team"], queryFn: () => load() });
   const [picking, setPicking] = useState(false);
   const [editing, setEditing] = useState<TeamDraft | null>(null);
-  const done = () => client.invalidateQueries({ queryKey: ["site-team"] });
+  const done = () => void client.invalidateQueries();
   const saveM = useMutation({
     mutationFn: (v: TeamDraft) =>
       save({
@@ -600,7 +585,7 @@ export function LegalTab() {
     mutationFn: () => save({ data: { slug, title, body } }),
     onSuccess: () => {
       toast.success("Published.");
-      client.invalidateQueries({ queryKey: ["site-page", slug] });
+      void client.invalidateQueries();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -685,7 +670,7 @@ export function PicturesTab() {
       );
       setDeclining(null);
       setNote("");
-      client.invalidateQueries({ queryKey: ["icon-reviews"] });
+      void client.invalidateQueries();
     },
     onError: (e) => toast.error(e.message),
   });

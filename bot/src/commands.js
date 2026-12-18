@@ -1,5 +1,7 @@
 import { ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
-import { isPro, PRO_NOTE } from './plans.js';
+import { hasFeature, isPro, PRO_NOTE, ULTRA_NOTE } from './plans.js';
+import { checkCommand, logCommand, rankOf } from './guard.js';
+import { handleSlotButton, leaderboardCard, scores } from './automations.js';
 import { pointsFor } from './messages.js';
 import { db, forgetGuild, roleBinds, verifiedAccount, workspaceForGuild } from './db.js';
 import { groupRank, headshot, userById } from './roblox.js';
@@ -69,6 +71,7 @@ export const definitions = [
     .setName('activity')
     .setDescription('Activity points over the last 7 days')
     .addUserOption((o) => o.setName('member').setDescription('Someone else (defaults to you)')),
+  new SlashCommandBuilder().setName('leaderboard').setDescription("This week's most active staff (Pro)"),
   new SlashCommandBuilder()
     .setName('announce')
     .setDescription('Post an announcement here and on the dashboard')
@@ -91,10 +94,43 @@ export const moderationDefinitions = [
 ].map((c) => c.setDMPermission(false).toJSON());
 const MOD_NAMES = new Set(moderationDefinitions.map((d) => d.name));
 
-/** Adds or removes the moderation commands in one server, following the workspace setting. */
+/** Built-in names a custom command can't take. */
+export const BUILT_IN = new Set([...definitions, ...moderationDefinitions].map((d) => d.name));
+
+/** The workspace's own commands (Ultra), as Discord command definitions. */
+async function customDefinitions(ws) {
+  if (!ws?.id || !hasFeature(ws, 'custom_commands')) return [];
+  const { data } = await db.from('custom_commands').select('name, description').eq('workspace_id', ws.id).order('name');
+  return (data ?? [])
+    .filter((c) => !BUILT_IN.has(c.name))
+    .map((c) => new SlashCommandBuilder().setName(c.name).setDescription(c.description.slice(0, 100)).setDMPermission(false).toJSON());
+}
+
+/**
+ * The commands that only exist in one server: moderation (if switched on) and the workspace's
+ * own custom commands.
+ */
 export async function syncGuildCommands(guild, ws) {
-  const want = !!ws?.moderation_commands_enabled;
-  await guild.commands.set(want ? moderationDefinitions : []).catch(() => {});
+  const mod = ws?.moderation_commands_enabled ? moderationDefinitions : [];
+  const custom = await customDefinitions(ws).catch(() => []);
+  await guild.commands.set([...mod, ...custom]).catch(() => {});
+}
+
+/** Replies to a custom command with the text set on the dashboard. */
+async function runCustomCommand(i, ws) {
+  const { data: c } = await db.from('custom_commands').select('*').eq('workspace_id', ws.id).eq('name', i.commandName).maybeSingle();
+  if (!c) return i.reply(problem("That command was removed. Discord can take a minute to catch up."));
+  if (!hasFeature(ws, 'custom_commands')) return i.reply(problem(`Custom commands are part of Mantra Ultra. ${ULTRA_NOTE.replace('This is part of Mantra Ultra. ', '')}`));
+  if (c.min_rank > 0 && !i.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+    const r = await rankOf(i.user.id, ws);
+    if (!r) return i.reply(problem('Run `/verify` first. This command checks your Roblox rank.'));
+    if (r.rank < c.min_rank) return i.reply(problem(`This command needs rank ${c.min_rank} or higher. You're ${r.name} (${r.rank}).`));
+  }
+  const text = c.response
+    .replaceAll('{user}', `<@${i.user.id}>`)
+    .replaceAll('{server}', i.guild?.name ?? '')
+    .replaceAll('{workspace}', ws.name);
+  return i.reply(msg(card({ body: text, footer: ws.name }), { ephemeral: c.ephemeral }));
 }
 
 function modCommands() {
@@ -432,6 +468,14 @@ const handlers = {
     );
   },
 
+  async leaderboard(i) {
+    const ws = await requireWorkspace(i);
+    if (!ws) return;
+    if (!hasFeature(ws, 'leaderboard')) return i.reply(problem(`The leaderboard is part of Mantra Pro. ${PRO_NOTE.replace('This is part of Mantra Pro. ', '')}`));
+    await i.deferReply();
+    return i.editReply(msg(leaderboardCard(ws, await scores(ws, 7))));
+  },
+
   async activity(i) {
     const ws = await requireWorkspace(i);
     if (!ws) return;
@@ -590,7 +634,24 @@ export async function handleInteraction(i) {
   }
   try {
     if (i.isButton() && i.customId === 'mantra:update') return await updateButton(i);
-    if (i.isChatInputCommand()) return await handlers[i.commandName]?.(i);
+    if (i.isButton() && i.customId.startsWith('mantra:slot:')) {
+      const ws = await requireWorkspace(i);
+      if (ws) await handleSlotButton(i, ws);
+      return;
+    }
+    if (i.isChatInputCommand()) {
+      // Rules from the dashboard: who may use this command, and logging every use.
+      const ws = i.commandName === 'setup' ? null : await workspaceForGuild(i.guildId).catch(() => null);
+      if (ws) {
+        const check = await checkCommand(i, ws);
+        // Never wait on the log: Discord gives a command 3 seconds to answer.
+        logCommand(i, ws, check).catch(() => {});
+        if (!check.ok) return i.reply(problem(check.reason));
+      }
+      if (handlers[i.commandName]) return await handlers[i.commandName](i);
+      if (ws) return await runCustomCommand(i, ws);
+      return;
+    }
   } catch (err) {
     console.error(`[${i.commandName ?? i.customId}]`, err);
     const body = 'Check that Mantra has the Manage Roles permission and that its role is above the roles it manages.';

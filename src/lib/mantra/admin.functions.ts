@@ -68,7 +68,7 @@ export type AdminOverview = {
 };
 export type AdminUser = {
   id: string;
-  plan?: "free" | "pro" | "ultra";
+  plan?: string;
   display_name: string | null;
   avatar_url: string | null;
   roblox_username: string | null;
@@ -80,7 +80,7 @@ export type AdminUser = {
 export type AdminWorkspace = {
   id: string;
   name: string;
-  plan: "free" | "pro" | "ultra";
+  plan: string;
   roblox_group_name: string | null;
   owner_name: string | null;
   members: number;
@@ -266,7 +266,7 @@ export const adminWorkspaces = createServerFn({ method: "GET" })
       const wsRows = (wsRes.data ?? []) as {
         id: string;
         name: string;
-        plan: "free" | "pro" | "ultra";
+        plan: string;
         roblox_group_name: string | null;
         owner_id: string;
         bot_connected_at: string | null;
@@ -343,7 +343,7 @@ export const adminSetAdmin = createServerFn({ method: "POST" })
 export const adminSetPlan = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(
-    z.object({ workspaceId: z.string().uuid(), plan: z.enum(["free", "pro", "ultra"]) }),
+    z.object({ workspaceId: z.string().uuid(), plan: z.string().regex(/^[a-z0-9-]{2,24}$/) }),
   )
   .handler(async ({ context, data }) => {
     if (context.session === "cookie") {
@@ -433,7 +433,9 @@ export const adminSetSiteRole = createServerFn({ method: "POST" })
 /** Sets a person's plan. Every workspace they own follows it; new ones start on it. */
 export const adminSetAccountPlan = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
-  .inputValidator(z.object({ userId: z.string().uuid(), plan: z.enum(["free", "pro", "ultra"]) }))
+  .inputValidator(
+    z.object({ userId: z.string().uuid(), plan: z.string().regex(/^[a-z0-9-]{2,24}$/) }),
+  )
   .handler(async ({ context, data }) => {
     if (!(await isPlatformAdmin(context.supabase, context.userId))) notAdmin();
     const db = serviceClient();

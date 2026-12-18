@@ -21,6 +21,12 @@ import {
 } from "lucide-react";
 import { DiscordIcon, MantraMark, RobloxIcon } from "./brand";
 import { getSiteConfig } from "@/lib/mantra/platform.functions";
+import {
+  getPlanLimits,
+  PLAN_FEATURES,
+  planLabel,
+  type PlanLimits,
+} from "@/lib/mantra/site.functions";
 
 // Marketing sections shared by the home page and the Features, Pricing and Mantra pages.
 
@@ -122,65 +128,17 @@ export const botFeatures = [
     title: "Sessions & leave",
     text: "Sessions you plan on the dashboard get posted with a role ping, and staff can request leave with /loa without leaving Discord.",
   },
+  {
+    icon: KeyRound,
+    title: "Command rules",
+    text: "Decide who can use each command, by Roblox rank or Discord role, and log every use to a channel and your dashboard.",
+  },
+  {
+    icon: TrendingUp,
+    title: "Pro and Ultra extras",
+    text: "Pro adds session reminders, claim-a-slot buttons and /leaderboard. Ultra adds your own custom commands and a weekly quota report.",
+  },
 ];
-
-/** Prices come from the admin portal (Site settings), so they can change without a deploy. */
-export function useSiteConfig() {
-  const load = useServerFn(getSiteConfig);
-  return useQuery({ queryKey: ["site-config"], queryFn: () => load(), staleTime: 60000 });
-}
-
-function usePlans() {
-  const cfg = useSiteConfig().data;
-  return [
-    {
-      name: "Free",
-      price: "$0",
-      text: "Everything you need to run a group.",
-      featured: false,
-      features: [
-        "Up to 5 workspaces",
-        "5 people per workspace",
-        "Sessions, promotions, leave and announcements",
-        "Activity and points quota",
-        "Verification, rank roles and moderation",
-        "A verify panel with /verifychannel",
-        "500 API requests a day",
-      ],
-    },
-    {
-      name: "Pro",
-      price: cfg?.pro_price ?? "$1.99",
-      text: "For established groups with a bigger team.",
-      featured: true,
-      features: [
-        "Up to 15 workspaces",
-        "20 people per workspace",
-        "Your own invite codes",
-        "Alt lock against throwaway accounts",
-        "/update everyone and /update role",
-        "Auto flag for scams and mass bans",
-        "Live documents that update themselves",
-        "Run Mantra as your own bot",
-        "5,000 API requests a day",
-      ],
-    },
-    {
-      name: "Ultra",
-      price: cfg?.ultra_price ?? "$4.99",
-      text: "For the biggest communities on Roblox.",
-      featured: false,
-      features: [
-        "Unlimited workspaces",
-        "Unlimited people",
-        "Everything in Pro",
-        "Request custom website and bot features",
-        "Full API, including cases and announcements",
-        "50,000 API requests a day",
-      ],
-    },
-  ];
-}
 
 /** Top of a marketing sub-page. */
 export function PageIntro({
@@ -249,11 +207,12 @@ export function BotSection() {
             {[
               ["/verify", "Link your Roblox account"],
               ["/update", "Refresh your roles and nickname"],
-                ["/verifychannel", "Post a verify panel with buttons"],
+              ["/verifychannel", "Post a verify panel with buttons"],
               ["/warn", "Give someone a warning"],
               ["/ban", "Ban someone and log the case"],
               ["/history", "See everything on someone's record"],
               ["/loa", "Ask for time off"],
+              ["/leaderboard", "This week's most active staff (Pro)"],
             ].map(([c, d]) => (
               <li key={c}>
                 <code>{c}</code>
@@ -337,52 +296,142 @@ export function HowSection() {
   );
 }
 
+/** Site settings (maintenance, switches). Plans and prices come from usePlanList. */
+export function useSiteConfig() {
+  const load = useServerFn(getSiteConfig);
+  return useQuery({ queryKey: ["site-config"], queryFn: () => load(), staleTime: 30000 });
+}
+
+/** Every plan from the admin portal, cheapest first. */
+export function usePlanList() {
+  const load = useServerFn(getPlanLimits);
+  return useQuery({ queryKey: ["plan-limits"], queryFn: () => load(), staleTime: 30000 });
+}
+
+const count = (n: number) => n.toLocaleString();
+
+/** What a plan includes, written from its limits so the admin portal is the only source. */
+export function planBullets(p: PlanLimits, prev: PlanLimits | null): string[] {
+  const out: string[] = [];
+  if (prev) out.push(`Everything in ${planLabel(prev)}`);
+  out.push(
+    p.max_workspaces === null
+      ? "Unlimited workspaces"
+      : `Up to ${count(p.max_workspaces)} workspace${p.max_workspaces === 1 ? "" : "s"}`,
+  );
+  out.push(
+    p.max_members === null
+      ? "Unlimited people in each workspace"
+      : `Up to ${count(p.max_members)} people in each workspace`,
+  );
+  if (!prev) {
+    out.push(
+      "Sessions with co-host and helper slots",
+      "Leave, staff records and announcements",
+      "Activity tracking and a points quota",
+      "Verification, rank roles and moderation",
+      "Command rules and a command log",
+    );
+  }
+  for (const f of PLAN_FEATURES) {
+    if (p[f.key] && !(prev && prev[f.key])) {
+      out.push(
+        f.key === "custom_commands" && p.max_custom_commands
+          ? `Up to ${p.max_custom_commands} custom commands`
+          : f.label,
+      );
+    }
+  }
+  out.push(`${count(p.api_requests_per_day)} API requests a day`);
+  return [...out, ...p.highlights];
+}
+
 export function PricingSection({ head = true }: { head?: boolean }) {
-  const plans = usePlans();
+  const q = usePlanList();
+  const plans = (q.data ?? []).filter((p) => p.is_public);
+  const featured = plans.find((p) => p.base_tier === "pro")?.plan;
   return (
     <section id="pricing" className="section">
       {head && (
         <div className="section-head reveal">
           <span className="eyebrow">Pricing</span>
-          <h2>Start free, grow when you need to</h2>
+          <h2>Start free, upgrade when your team grows</h2>
           <p>
-            Free covers most groups. Pro and Ultra add room for bigger teams and the extras below.
-            Paid plans open soon.
+            Free covers most groups. Pick a paid plan for a bigger team, or ask for a custom plan if
+            none of these fit.
           </p>
         </div>
       )}
-      <div className="pricing">
-        {plans.map((p) => (
-          <article
-            key={p.name}
-            className={`price-card reveal ${p.featured ? "price-featured" : ""}`}
-          >
-            {p.featured && <span className="price-badge">Most groups pick this</span>}
-            <h3>{p.name}</h3>
+      <div className={`pricing pricing-${Math.min(plans.length + 1, 4)}`}>
+        {plans.map((p, i) => {
+          const paid = p.base_tier !== "free";
+          const numeric = /^\$?\d/.test(p.price ?? "");
+          return (
+            <article
+              key={p.plan}
+              className={`price-card reveal ${p.plan === featured ? "price-featured" : ""}`}
+            >
+              {p.plan === featured && <span className="price-badge">Most popular</span>}
+              <h3>{planLabel(p)}</h3>
+              <div className="price">
+                <strong>{p.price ?? "Ask us"}</strong>
+                {paid && numeric && <span className="price-per">/ month</span>}
+              </div>
+              <p>{p.tagline ?? ""}</p>
+              <ul>
+                {planBullets(p, i > 0 ? (plans[i - 1] ?? null) : null).map((f) => (
+                  <li key={f}>
+                    <Check size={15} /> {f}
+                  </li>
+                ))}
+              </ul>
+              {paid ? (
+                <Link
+                  to="/support"
+                  search={{ topic: "billing" }}
+                  className="btn btn-outline btn-block"
+                >
+                  Get {planLabel(p)}
+                </Link>
+              ) : (
+                <Link to="/auth" className="btn btn-light btn-block">
+                  Start for free
+                </Link>
+              )}
+            </article>
+          );
+        })}
+        {plans.length > 0 && (
+          <article className="price-card price-custom reveal">
+            <h3>Custom</h3>
             <div className="price">
-              <strong>{p.price}</strong>
-              {p.price !== "$0" && <span className="price-per">/month</span>}
+              <strong>Your call</strong>
             </div>
-            <p>{p.text}</p>
+            <p>Need more room, a mix of features, or something built just for your group?</p>
             <ul>
-              {p.features.map((f) => (
-                <li key={f}>
-                  <Check size={15} /> {f}
-                </li>
-              ))}
+              <li>
+                <Check size={15} /> Pick your own limits
+              </li>
+              <li>
+                <Check size={15} /> Mix any Pro and Ultra features
+              </li>
+              <li>
+                <Check size={15} /> Custom bot and website work
+              </li>
+              <li>
+                <Check size={15} /> One price for several groups
+              </li>
             </ul>
-            {p.name === "Free" ? (
-              <Link to="/auth" className="btn btn-light btn-block">
-                Get started
-              </Link>
-            ) : (
-              <Link to="/support" className="btn btn-outline btn-block">
-                Ask about {p.name}
-              </Link>
-            )}
+            <Link to="/support" search={{ topic: "billing" }} className="btn btn-outline btn-block">
+              Build a custom plan
+            </Link>
           </article>
-        ))}
+        )}
       </div>
+      <p className="pricing-note reveal">
+        Prices are per workspace owner, billed monthly. Paid plans are set up by the Mantra team:
+        open a ticket and we'll switch you over.
+      </p>
     </section>
   );
 }
@@ -406,7 +455,7 @@ export function FaqSection() {
           ],
           [
             "Do you see my password?",
-            "No. You log in on Roblox's or Discord's own page and they just tell us who you are.",
+            "No. You log in on Roblox's and Discord's own pages and they just tell us who you are. Every account uses both, so each one belongs to a real person.",
           ],
           [
             "Do I still need other bots?",

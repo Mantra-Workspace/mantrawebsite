@@ -234,9 +234,7 @@ function WorkspaceSwitcher({ current }: { current: string }) {
         )}
         <span className="switcher-text">
           <strong>{ws?.name ?? "Workspace"}</strong>
-          <small>
-            {ws ? `${ws.my_role}${can(ws.my_role, "admin") ? " · can configure" : ""}` : "…"}
-          </small>
+          <small>{ws ? `${ws.my_role}${ws.my_perms?.admin ? " · can configure" : ""}` : "…"}</small>
         </span>
         <ChevronsUpDown size={14} />
       </button>

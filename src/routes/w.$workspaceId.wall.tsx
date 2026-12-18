@@ -18,7 +18,7 @@ function WallPage() {
   const remove = useDeleteRecord("wall_posts", workspaceId);
   const { name, avatar } = useDisplayName();
   const [text, setText] = useState("");
-  const manager = can(ws?.my_role, "manager");
+  const manager = !!ws?.my_perms.announce;
   const sorted = [...(posts.data ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
   return (

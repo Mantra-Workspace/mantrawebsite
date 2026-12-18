@@ -8,18 +8,13 @@ import {
   ApiSection,
   CustomBotSection,
   FeatureRequestsSection,
-  InviteCodeEditor,
   PlanSection,
 } from "@/components/mantra/workspace-plan";
-import { Avatar, ErrorNote, Field, formatMinutes, PageHeader } from "@/components/mantra/ui";
-import { useMantraAuth } from "@/components/mantra/auth-context";
-import {
-  deleteWorkspace,
-  listMembers,
-  rotateCode,
-  setMemberRole,
-} from "@/lib/mantra/api.functions";
-import { can, useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
+import { ErrorNote, Field, formatMinutes, PageHeader } from "@/components/mantra/ui";
+import { InviteCard, MembersList, RanksAccess } from "@/components/mantra/access-settings";
+import { SessionTypesEditor } from "@/components/mantra/session-types";
+import { deleteWorkspace, rotateCode } from "@/lib/mantra/api.functions";
+import { useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { QuotaMode, WorkspaceSummary } from "@/lib/mantra/types";
 import { Select } from "@/components/mantra/controls";
 import { formatPoints, POINTS_PER_MINUTE, QUOTA_MODES } from "@/lib/mantra/points";
@@ -28,25 +23,38 @@ import { SaveBar } from "@/components/mantra/blocks";
 import { WorkspacePicture } from "@/components/mantra/workspace-picture";
 import { TrelloSection } from "@/components/mantra/trello-section";
 
-type SettingsTab = "general" | "people" | "connections" | "plan";
+type SettingsTab = "general" | "access" | "sessions" | "connections" | "plan";
 const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
-  { id: "general", label: "General", text: "Name, picture, Roblox group and activity quota." },
-  { id: "people", label: "People", text: "Who can open this workspace and what they can change." },
+  {
+    id: "general",
+    label: "General",
+    text: "The basics: your workspace's name and picture, which Roblox group it belongs to, and the weekly activity goal.",
+  },
+  {
+    id: "access",
+    label: "Roles & access",
+    text: "Who can join and what they can do. Share an invite, then decide per Roblox rank whether it gets in and which permissions it has.",
+  },
+  {
+    id: "sessions",
+    label: "Sessions",
+    text: "The kinds of sessions you run, like trainings and shifts, and the co-host and helper slots on each.",
+  },
   {
     id: "connections",
     label: "Connections",
-    text: "Your Roblox game, Trello and the API for your own tools.",
+    text: "Hook up other things: track time in your Roblox game, send cards to Trello, or use the API from your own tools.",
   },
   {
     id: "plan",
     label: "Plan",
-    text: "Your plan, what it includes, and the extras on Pro and Ultra.",
+    text: "What your plan includes, how much of it you're using, and how to get more.",
   },
 ];
 
 export const Route = createFileRoute("/w/$workspaceId/settings")({
   validateSearch: (search: Record<string, unknown>): { tab?: SettingsTab } =>
-    ["people", "connections", "plan"].includes(String(search["tab"]))
+    ["access", "sessions", "connections", "plan"].includes(String(search["tab"]))
       ? { tab: search["tab"] as SettingsTab }
       : {},
   component: SettingsPage,
@@ -58,13 +66,13 @@ function SettingsPage() {
   const tab: SettingsTab = Route.useSearch().tab ?? "general";
   const navigate = Route.useNavigate();
   if (!ws) return null;
-  const admin = can(ws.my_role, "admin");
+  const admin = ws.my_perms.admin;
   return (
     <div className="page">
       <PageHeader
         eyebrow="Settings"
         title="Workspace settings"
-        text="Your workspace name and picture, Roblox group, quota, who has access, game tracking and API keys."
+        text="Everything about how this workspace works. Pick a tab: each one explains what's in it."
       />
       <div className="segmented bot-tabs" role="tablist">
         {SETTINGS_TABS.map((t) => (
@@ -96,7 +104,14 @@ function SettingsPage() {
             {ws.my_role === "owner" && <Danger ws={ws} />}
           </>
         )}
-        {tab === "people" && <Team ws={ws} />}
+        {tab === "access" && (
+          <>
+            <InviteCard ws={ws} />
+            <RanksAccess ws={ws} />
+            <MembersList ws={ws} />
+          </>
+        )}
+        {tab === "sessions" && <SessionTypesEditor ws={ws} />}
         {tab === "connections" && (
           <>
             <GameTracking ws={ws} />
@@ -125,8 +140,8 @@ function General({ ws }: { ws: WorkspaceSummary }) {
     <section className="card section-card">
       <div className="card-head">
         <div>
-          <h2>General</h2>
-          <p>Your workspace and its Roblox group.</p>
+          <h2>About this workspace</h2>
+          <p>What people see, and the Roblox group it's for.</p>
         </div>
       </div>
       <form
@@ -171,13 +186,14 @@ function General({ ws }: { ws: WorkspaceSummary }) {
             />
           </Field>
         </div>
-        <Field label="Description">
+        <Field label="Description" hint="A line about your group, shown on the home page.">
           <input name="description" defaultValue={ws.description ?? ""} maxLength={200} />
         </Field>
+        <h3 className="form-subhead">Activity</h3>
         <div className="form-row">
           <Field
             label="Lowest staff rank"
-            hint="Group ranks at or above this number count as staff (1–254)."
+            hint="People at this Roblox rank number or above show up on the Staff page and are tracked in game (1 to 254)."
           >
             <input
               name="min_staff_rank"
@@ -188,7 +204,7 @@ function General({ ws }: { ws: WorkspaceSummary }) {
               required
             />
           </Field>
-          <Field label="Quota counts">
+          <Field label="What counts towards the quota">
             <Select
               value={quotaMode}
               onChange={setQuotaMode}
@@ -198,7 +214,7 @@ function General({ ws }: { ws: WorkspaceSummary }) {
           </Field>
         </div>
         <Field
-          label="Weekly quota (points)"
+          label="Weekly goal, in points"
           hint={`A minute in game and a Discord message are worth ${POINTS_PER_MINUTE} points each. Messages count once a minute per person. ${(ws.quota_points ?? 0) > 0 ? `${formatPoints(ws.quota_points)} points is about ${formatMinutes(Math.round(ws.quota_points / POINTS_PER_MINUTE))} in game.` : "0 turns the quota off."}`}
         >
           <input
@@ -242,108 +258,6 @@ function CopyField({ value, label }: { value: string; label: string }) {
     >
       <code>{value}</code> {done ? <Check size={14} /> : <Copy size={14} />}
     </button>
-  );
-}
-
-function Team({ ws }: { ws: WorkspaceSummary }) {
-  const { user } = useMantraAuth();
-  const load = useServerFn(listMembers);
-  const setRole = useServerFn(setMemberRole);
-  const rotate = useServerFn(rotateCode);
-  const client = useQueryClient();
-  const members = useQuery({
-    queryKey: ["members", ws.id],
-    queryFn: () => load({ data: { id: ws.id } }),
-  });
-  const change = useMutation({
-    mutationFn: (v: { userId: string; role: "admin" | "manager" | "staff" | null }) =>
-      setRole({ data: { id: ws.id, ...v } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["members", ws.id] }),
-    onError: (e) => toast.error(e.message),
-  });
-  const newInvite = useMutation({
-    mutationFn: () => rotate({ data: { id: ws.id, kind: "invite" } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["workspace", ws.id] }),
-    onError: (e) => toast.error(e.message),
-  });
-  return (
-    <section className="card section-card">
-      <div className="card-head">
-        <div>
-          <h2>Team access</h2>
-          <p>People who can open this dashboard. Share the invite code to add someone as staff.</p>
-        </div>
-      </div>
-      <div className="invite-row">
-        <span className="muted">Invite code</span>
-        {ws.invite_code ? (
-          <CopyField value={ws.invite_code} label="invite code" />
-        ) : (
-          <span className="muted">None</span>
-        )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => newInvite.mutate()}
-          disabled={newInvite.isPending}
-        >
-          <RefreshCw size={13} /> New code
-        </button>
-      </div>
-      <InviteCodeEditor ws={ws} />
-      {members.error ? (
-        <ErrorNote error={members.error} />
-      ) : (
-        <div className="list">
-          {members.data?.map((m) => (
-            <div key={m.user_id} className="list-row">
-              <Avatar name={m.display_name ?? "?"} src={m.avatar_url} />
-              <div className="list-grow">
-                <strong>
-                  {m.display_name ?? "Unnamed member"}
-                  {m.user_id === user?.id ? " (you)" : ""}
-                </strong>
-              </div>
-              {m.role === "owner" || m.user_id === user?.id ? (
-                <span className="chip">{m.role}</span>
-              ) : (
-                <>
-                  <select
-                    aria-label="Role"
-                    value={m.role}
-                    onChange={(e) =>
-                      change.mutate({ userId: m.user_id, role: e.target.value as "admin" })
-                    }
-                  >
-                    <option value="admin">admin</option>
-                    <option value="manager">manager</option>
-                    <option value="staff">staff</option>
-                  </select>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label="Remove"
-                    onClick={() =>
-                      void confirmed("Remove this member?", {
-                        body: "They lose access to the workspace.",
-                        confirmLabel: "Remove",
-                        danger: true,
-                      }).then((ok) => ok && change.mutate({ userId: m.user_id, role: null }))
-                    }
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-      <p className="field-hint">
-        Admins configure everything. Managers run sessions, notices, staff records and documents.
-        Staff can view, post on the wall and request notices.
-      </p>
-    </section>
   );
 }
 

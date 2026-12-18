@@ -2,7 +2,9 @@
 // Once Lovable applies the schema and regenerates src/integrations/supabase/types.ts,
 // these can be swapped for the generated types.
 
-export type Plan = "free" | "pro" | "ultra";
+/** A plan id: free, pro, ultra or a custom plan made in the admin portal. */
+export type Plan = string;
+import type { PermSet, RankAccess } from "./perms";
 export type MemberRole = "owner" | "admin" | "manager" | "staff";
 
 export interface DiscordRoleRef {
@@ -65,18 +67,70 @@ export interface Workspace {
   announce_channel_id: string | null;
   suspended_at: string | null;
   suspended_reason: string | null;
+  rank_access: RankAccess;
+  join_min_rank: number;
+  session_types: SessionType[];
+  session_reminder_minutes: number;
+  command_rules: CommandRules;
+  command_log_enabled: boolean;
+  command_log_channel_id: string | null;
+  quota_report_enabled: boolean;
+  quota_report_channel_id: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export interface WorkspaceSummary extends Workspace {
   my_role: MemberRole;
+  /** Your Roblox group rank when you last joined or were re-checked. */
+  my_rank: number | null;
+  my_perms: PermSet;
 }
+
+/** A kind of session the workspace runs, with the slots people can fill. */
+export interface SessionType {
+  name: string;
+  color: SessionColor;
+  slots: { name: string; count: number }[];
+}
+export type SessionColor = "blue" | "green" | "violet" | "amber" | "red" | "grey";
+export const DEFAULT_SESSION_TYPES: SessionType[] = [
+  {
+    name: "Training",
+    color: "blue",
+    slots: [
+      { name: "Co-host", count: 1 },
+      { name: "Helper", count: 2 },
+    ],
+  },
+  {
+    name: "Shift",
+    color: "green",
+    slots: [
+      { name: "Co-host", count: 1 },
+      { name: "Helper", count: 3 },
+    ],
+  },
+  { name: "Interview", color: "violet", slots: [{ name: "Interviewer", count: 1 }] },
+  { name: "Meeting", color: "amber", slots: [] },
+  { name: "Event", color: "red", slots: [{ name: "Helper", count: 4 }] },
+];
+
+/** Per-command bot rules: who may use it and whether it is logged. */
+export interface CommandRule {
+  enabled?: boolean;
+  min_rank?: number;
+  roles?: string[];
+  log?: boolean;
+}
+export type CommandRules = Record<string, CommandRule>;
 
 export interface WorkspaceMember {
   workspace_id: string;
   user_id: string;
   role: MemberRole;
+  roblox_rank?: number | null;
+  roblox_username?: string | null;
   created_at: string;
   display_name: string | null;
   avatar_url: string | null;
@@ -107,7 +161,13 @@ export interface ActivityLog {
 
 export type QuotaMode = "game" | "discord" | "both";
 
-export type SessionKind = "training" | "shift" | "interview" | "meeting" | "event";
+/** A session type name from the workspace's session types (Training, Shift...). */
+export type SessionKind = string;
+export interface SessionSlot {
+  name: string;
+  user_id: string | null;
+  member_name: string | null;
+}
 export interface Session {
   id: string;
   workspace_id: string;
@@ -119,6 +179,8 @@ export interface Session {
   description: string | null;
   status: "scheduled" | "live" | "completed" | "cancelled";
   announced: boolean;
+  host_user_id: string | null;
+  slots: SessionSlot[];
   created_at: string;
 }
 
@@ -177,7 +239,8 @@ export interface RoleBind {
   discord_role_name: string | null;
 }
 
-export type BotJobKind = "sync_all" | "announce_session" | "refresh_guild" | "mod_action";
+export type BotJobKind =
+  "sync_all" | "announce_session" | "refresh_guild" | "mod_action" | "sync_commands";
 export interface BotJob {
   id: string;
   workspace_id: string;

@@ -50,7 +50,7 @@ function DocumentsPage() {
   const remove = useDeleteRecord("documents", workspaceId);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Partial<MantraDocument> | null>(null);
-  const manager = can(ws?.my_role, "manager");
+  const manager = !!ws?.my_perms.documents;
 
   useEffect(() => {
     if (!selected && docs.data?.[0]) setSelected(docs.data[0].id);

@@ -89,7 +89,7 @@ function StaffPage() {
       (rank === "all" || s.rank_name === rank) &&
       `${s.roblox_username} ${s.display_name ?? ""}`.toLowerCase().includes(q.toLowerCase()),
   );
-  const manager = can(ws?.my_role, "manager");
+  const manager = !!ws?.my_perms.records;
 
   return (
     <div className="page">

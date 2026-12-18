@@ -1,0 +1,253 @@
+import { ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
+import { db } from './db.js';
+import { hasFeature } from './plans.js';
+import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from './messages.js';
+import { sessionCard } from './sync.js';
+import { card, Color, msg } from './ui.js';
+
+// Plan extras that run on their own: session reminders and slot buttons (Pro), the activity
+// leaderboard (Pro) and the weekly quota report (Ultra).
+
+// ------------------------------------------------------------------ activity scores
+
+/** Everyone's points over the last `days` days, highest first. Staff with nothing show as 0. */
+export async function scores(ws, days = 7) {
+  const since = new Date(Date.now() - days * 86400000);
+  const mode = ws.quota_mode ?? 'game';
+  const [logs, msgs, staff] = await Promise.all([
+    mode === 'discord'
+      ? { data: [] }
+      : db.from('activity_logs').select('roblox_user_id, roblox_username, minutes').eq('workspace_id', ws.id).gte('started_at', since.toISOString()),
+    mode === 'game'
+      ? { data: [] }
+      : db.from('message_activity').select('discord_id, roblox_user_id, roblox_username, messages').eq('workspace_id', ws.id).gte('day', since.toISOString().slice(0, 10)),
+    db.from('staff_members').select('roblox_user_id, roblox_username, status').eq('workspace_id', ws.id),
+  ]);
+  const people = new Map(); // key -> { name, minutes, messages }
+  const get = (key, name) => {
+    if (!people.has(key)) people.set(key, { name, minutes: 0, messages: 0, loa: false });
+    return people.get(key);
+  };
+  for (const s of staff.data ?? []) get(`r${s.roblox_user_id}`, s.roblox_username).loa = s.status === 'loa';
+  for (const l of logs.data ?? []) get(`r${l.roblox_user_id}`, l.roblox_username).minutes += l.minutes;
+  for (const m of msgs.data ?? []) {
+    const key = m.roblox_user_id ? `r${m.roblox_user_id}` : `d${m.discord_id}`;
+    get(key, m.roblox_username ?? 'Unlinked member').messages += m.messages;
+  }
+  return [...people.values()]
+    .map((p) => ({ ...p, points: p.minutes * POINTS_PER_MINUTE + p.messages * POINTS_PER_MESSAGE }))
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+
+const medal = (i) => ['🥇', '🥈', '🥉'][i] ?? `\`${String(i + 1).padStart(2, ' ')}\``;
+
+export function leaderboardCard(ws, list) {
+  const top = list.filter((p) => p.points > 0).slice(0, 10);
+  return card({
+    eyebrow: 'Leaderboard · last 7 days',
+    title: `Most active in ${ws.name}`,
+    size: 'lg',
+    thumbnail: ws.icon_url ?? ws.roblox_group_icon,
+    body: top.length
+      ? top.map((p, i) => `${medal(i)} **${p.name}** · ${p.points.toLocaleString('en-US')} points`).join('\n')
+      : 'Nobody has any points yet this week.',
+    footer: ws.name,
+    color: Color.brand,
+  });
+}
+
+// ------------------------------------------------------------------ session posts
+
+/** The session card, with claim buttons for each kind of open slot when the plan has them. */
+export function sessionPost(s, ws, ping = null) {
+  const slots = s.slots ?? [];
+  const lines = slots.map((x) => `**${x.name}** · ${x.member_name ?? 'open'}`);
+  if (lines.length) {
+    // sessionCard has no slot section; add one as a note so it stays one card.
+    return card({
+      eyebrow: `Session · ${s.kind}`,
+      title: s.title,
+      size: 'lg',
+      footer: ws.name,
+      body: [ping ? `<@&${ping}>` : null, s.description || null].filter(Boolean).join('\n') || null,
+      thumbnail: ws.icon_url ?? ws.roblox_group_icon,
+      details: [
+        ['Starts', `<t:${Math.floor(Date.parse(s.starts_at) / 1000)}:F>`],
+        ['In', `<t:${Math.floor(Date.parse(s.starts_at) / 1000)}:R>`],
+        ['Length', `${s.duration_minutes} minutes`],
+        ['Host', s.host_name || 'To be announced'],
+      ],
+      note: lines.join('\n'),
+      buttons: hasFeature(ws, 'slot_claims') ? slotButtons(s) : [],
+    });
+  }
+  return sessionCard(s, ws, ping);
+}
+
+function slotButtons(s) {
+  const names = [...new Set((s.slots ?? []).map((x) => x.name))].slice(0, 4);
+  const buttons = names.map((n) => {
+    const open = (s.slots ?? []).some((x) => x.name === n && !x.user_id);
+    return new ButtonBuilder()
+      .setStyle(open ? ButtonStyle.Primary : ButtonStyle.Secondary)
+      .setCustomId(`mantra:slot:${s.id}:${encodeURIComponent(n).slice(0, 40)}`)
+      .setLabel(open ? `Be ${n.toLowerCase().startsWith('co') ? 'the' : 'a'} ${n}` : `${n} full`)
+      .setDisabled(!open);
+  });
+  buttons.push(new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(`mantra:slot:${s.id}:-`).setLabel('Leave my slot'));
+  return buttons;
+}
+
+/** Same rules as the website: owners and admins can always sign up; others need "attend". */
+async function canAttend(ws, userId) {
+  if (ws.owner_id === userId) return true;
+  const { data: m } = await db.from('workspace_members').select('*').eq('workspace_id', ws.id).eq('user_id', userId).maybeSingle();
+  if (!m) return false;
+  if (m.role === 'admin') return true;
+  const rule = m.roblox_rank != null ? ws.rank_access?.[String(m.roblox_rank)] : null;
+  if (rule?.perms?.admin) return true;
+  if (rule?.perms && 'attend' in rule.perms) return !!rule.perms.attend;
+  return true; // staff and managers can sign up by default
+}
+
+/** A "Be a helper" / "Leave my slot" button on a session post. */
+export async function handleSlotButton(i, ws) {
+  const [, , sessionId, rawName] = i.customId.split(':');
+  const name = rawName === '-' ? null : decodeURIComponent(rawName ?? '');
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!hasFeature(ws, 'slot_claims')) return i.editReply({ content: 'Claiming slots from Discord is part of Mantra Pro.' });
+  const { data: link } = await db.from('verified_accounts').select('user_id, roblox_username').eq('discord_id', i.user.id).maybeSingle();
+  if (!link?.user_id) return i.editReply({ content: 'Log in to the Mantra website with Roblox and Discord first, then try again.' });
+  if (!(await canAttend(ws, link.user_id))) return i.editReply({ content: "You're not in this workspace, or your rank can't sign up for slots." });
+  const { data: s } = await db.from('sessions').select('*').eq('id', sessionId).eq('workspace_id', ws.id).maybeSingle();
+  if (!s) return i.editReply({ content: 'That session was deleted.' });
+  if (s.status === 'cancelled' || s.status === 'completed') return i.editReply({ content: 'That session is over.' });
+  const slots = [...(s.slots ?? [])];
+  const mine = slots.findIndex((x) => x.user_id === link.user_id);
+  if (name === null) {
+    if (mine < 0) return i.editReply({ content: "You don't have a slot on this session." });
+    slots[mine] = { ...slots[mine], user_id: null, member_name: null };
+  } else {
+    if (mine >= 0) return i.editReply({ content: `You're already ${slots[mine].name} on this session. Leave it first to switch.` });
+    const open = slots.findIndex((x) => x.name === name && !x.user_id);
+    if (open < 0) return i.editReply({ content: `There are no ${name} slots left.` });
+    slots[open] = { ...slots[open], user_id: link.user_id, member_name: link.roblox_username ?? i.user.username };
+  }
+  await db.from('sessions').update({ slots }).eq('id', s.id);
+  // Refresh the post so everyone sees who's in.
+  const ping = i.message?.guild?.roles.cache.find((r) => r.name === 'Session Ping');
+  await i.message?.edit(msg(sessionPost({ ...s, slots }, ws, ping?.id ?? null), { mentions: { parse: [] } })).catch(() => {});
+  return i.editReply({ content: name === null ? 'You left your slot.' : `You're down as ${name}. See you there!` });
+}
+
+// ------------------------------------------------------------------ timers
+
+/** Pings the host and slot holders shortly before a session starts (Pro). */
+async function sendReminders(clientFor) {
+  const soon = new Date(Date.now() + 24 * 3600000).toISOString();
+  const { data } = await db
+    .from('sessions')
+    .select('*, workspace:workspaces(*)')
+    .eq('status', 'scheduled')
+    .is('reminded_at', null)
+    .gt('starts_at', new Date().toISOString())
+    .lt('starts_at', soon)
+    .order('starts_at')
+    .limit(100);
+  for (const s of data ?? []) {
+    const ws = s.workspace;
+    const minutes = ws?.session_reminder_minutes ?? 0;
+    if (!ws || ws.suspended_at || !minutes || !hasFeature(ws, 'session_reminders')) continue;
+    if (Date.parse(s.starts_at) - Date.now() > minutes * 60000) continue;
+    const guild = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '');
+    const channel = guild?.channels.cache.get(ws.session_channel_id ?? '');
+    // Mark it first so a slow send can never remind twice.
+    const { data: claimed } = await db.from('sessions').update({ reminded_at: new Date().toISOString() }).eq('id', s.id).is('reminded_at', null).select('id');
+    if (!claimed?.length || !channel?.isTextBased()) continue;
+    const people = [s.host_user_id, ...(s.slots ?? []).map((x) => x.user_id)].filter(Boolean);
+    const { data: links } = people.length
+      ? await db.from('verified_accounts').select('discord_id').in('user_id', people)
+      : { data: [] };
+    const mentions = (links ?? []).map((l) => l.discord_id);
+    const start = Math.floor(Date.parse(s.starts_at) / 1000);
+    await channel
+      .send(
+        msg(
+          card({
+            eyebrow: 'Reminder',
+            title: `${s.title} starts <t:${start}:R>`,
+            body: mentions.length ? mentions.map((d) => `<@${d}>`).join(' ') : 'Nobody has a slot yet.',
+            details: [
+              ['Host', s.host_name || 'To be announced'],
+              ...((s.slots ?? []).length ? [['Slots', `${s.slots.filter((x) => x.user_id).length} of ${s.slots.length} filled`]] : []),
+            ],
+            footer: ws.name,
+            color: Color.warn,
+          }),
+          { mentions: { users: mentions } },
+        ),
+      )
+      .catch(() => {});
+  }
+}
+
+/** Every Monday: who met the weekly quota and who didn't (Ultra). */
+async function sendQuotaReports(clientFor) {
+  const now = new Date();
+  if (now.getUTCDay() !== 1) return; // Mondays, UTC
+  const weekStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+  const { data } = await db
+    .from('workspaces')
+    .select('*')
+    .eq('quota_report_enabled', true)
+    .not('quota_report_channel_id', 'is', null)
+    .or(`quota_report_sent_at.is.null,quota_report_sent_at.lt.${weekStart}`)
+    .limit(50);
+  for (const ws of data ?? []) {
+    if (ws.suspended_at || !hasFeature(ws, 'quota_reports')) continue;
+    const guild = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '');
+    const channel = guild?.channels.cache.get(ws.quota_report_channel_id);
+    if (!channel?.isTextBased()) continue;
+    const { data: claimed } = await db
+      .from('workspaces')
+      .update({ quota_report_sent_at: new Date().toISOString() })
+      .eq('id', ws.id)
+      .or(`quota_report_sent_at.is.null,quota_report_sent_at.lt.${weekStart}`)
+      .select('id');
+    if (!claimed?.length) continue;
+    const list = await scores(ws, 7);
+    const quota = ws.quota_points ?? 0;
+    const met = list.filter((p) => quota === 0 || p.points >= quota);
+    const missed = list.filter((p) => quota > 0 && p.points < quota && !p.loa);
+    const onLeave = list.filter((p) => quota > 0 && p.points < quota && p.loa);
+    const fmt = (arr) => arr.slice(0, 25).map((p) => `${p.name} · ${p.points.toLocaleString('en-US')}`).join('\n') || 'Nobody';
+    await channel
+      .send(
+        msg(
+          card({
+            eyebrow: 'Weekly quota report',
+            title: `${met.length} of ${met.length + missed.length} met the quota`,
+            size: 'lg',
+            body: quota ? `The goal was ${quota.toLocaleString('en-US')} points over the last 7 days.` : 'No quota is set, so everyone counts as met.',
+            details: [
+              ['Met', fmt(met)],
+              ['Missed', fmt(missed)],
+              ...(onLeave.length ? [['On leave', fmt(onLeave)]] : []),
+            ],
+            footer: ws.name,
+            color: missed.length ? Color.warn : Color.good,
+          }),
+        ),
+      )
+      .catch(() => {});
+  }
+}
+
+export function startAutomations(clientFor) {
+  const tick = () => sendReminders(clientFor).catch((e) => console.error('reminders', e));
+  setInterval(tick, 60_000);
+  tick();
+  const weekly = () => sendQuotaReports(clientFor).catch((e) => console.error('quota report', e));
+  setInterval(weekly, 15 * 60_000);
+  weekly();
+}

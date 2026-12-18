@@ -33,7 +33,7 @@ function NoticesPage() {
   const [from, setFrom] = useState(todayKey);
   const [until, setUntil] = useState(todayKey);
   const [filter, setFilter] = useState<"all" | Notice["status"]>("all");
-  const manager = can(ws?.my_role, "manager");
+  const manager = !!ws?.my_perms.leave_review;
   const today = new Date().toISOString().slice(0, 10);
   const away = (notices.data ?? []).filter(
     (n) => n.status === "approved" && n.starts_on <= today && n.ends_on >= today,

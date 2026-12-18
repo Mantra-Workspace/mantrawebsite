@@ -5,7 +5,8 @@ import { fetchUserByName, fetchRobloxGroup } from "./roblox.server";
 import { encryptSecret } from "./crypto.server";
 import { loadTrello, trelloCard, trelloFetch } from "./trello.server";
 import { serviceClient } from "./service.server";
-import { requireRole as requireWorkspaceRole } from "./access.server";
+import { memberPerms } from "./access.server";
+import type { Perm } from "./perms";
 import type { PlanLimits } from "./site.functions";
 
 // Workspace features that need more than the generic record functions:
@@ -25,8 +26,16 @@ const id = z.string().uuid();
 
 type Ctx = { supabase: ReturnType<typeof serviceClient>; userId: string };
 /** Checked in code, so it works for website logins (service-role client) and Supabase logins. */
-async function requireRole(ctx: Ctx, ws: string, role: "staff" | "manager" | "admin") {
-  await requireWorkspaceRole(ctx.supabase, ws, ctx.userId, role);
+async function requireRole(ctx: Ctx, ws: string, role: "staff" | "manager" | "admin" | Perm) {
+  const { role: mine, perms } = await memberPerms(ctx.supabase, ws, ctx.userId);
+  if (!mine) throw new Error("Workspace not found, or you are not a member.");
+  if (role === "staff") return;
+  // "manager" means the old manager-level actions: any of the manager permissions will do.
+  const ok =
+    role === "manager"
+      ? perms.sessions || perms.records || perms.announce || perms.leave_review
+      : perms[role];
+  if (!ok) throw new Error("You don't have permission to do that.");
 }
 async function planHas(ctx: Ctx, ws: string, feature: keyof PlanLimits) {
   const { data } = await ctx.supabase.rpc("mantra_plan_has", { ws, feature });
@@ -87,7 +96,7 @@ export const addStaffByUsername = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireRole(context, data.id, "manager");
+    await requireRole(context, data.id, "records");
     const user = await fetchUserByName(data.username);
     if (!user) throw new Error(`No Roblox user called ${data.username}.`);
     // Use their real group rank if they're in the workspace's group.
@@ -262,7 +271,7 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireRole(context, data.id, "manager");
+    await requireRole(context, data.id, "announce");
     const q = context.supabase.from("announcements");
     if (data.remove && data.announcementId) {
       const { error } = await q.delete().eq("id", data.announcementId).eq("workspace_id", data.id);
@@ -774,5 +783,155 @@ export const disconnectTrello = createServerFn({ method: "POST" })
       .delete()
       .eq("workspace_id", data.id)
       .eq("provider", "trello");
+    return { ok: true };
+  });
+
+// ---------------------------------------------------------------------- bot commands
+export interface CommandLog {
+  id: number;
+  command: string;
+  options: string | null;
+  user_name: string | null;
+  user_discord_id: string | null;
+  roblox_rank: number | null;
+  allowed: boolean;
+  note: string | null;
+  created_at: string;
+}
+
+/** The latest uses of bot commands in this workspace's servers. */
+export const listCommandLogs = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, command: z.string().max(32).optional() }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    let q = context.supabase
+      .from("command_logs")
+      .select(
+        "id, command, options, user_name, user_discord_id, roblox_rank, allowed, note, created_at",
+      )
+      .eq("workspace_id", data.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (data.command) q = q.eq("command", data.command);
+    const { data: rows, error } = await q;
+    if (error) fail(error, "The command log could not be loaded.");
+    return rows as CommandLog[];
+  });
+
+export interface CustomCommand {
+  id: string;
+  name: string;
+  description: string;
+  response: string;
+  ephemeral: boolean;
+  min_rank: number;
+}
+
+export const listCustomCommands = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "staff");
+    const [{ data: rows, error }, { data: ws }] = await Promise.all([
+      context.supabase
+        .from("custom_commands")
+        .select("*")
+        .eq("workspace_id", data.id)
+        .order("name"),
+      context.supabase.from("workspaces").select("plan").eq("id", data.id).single(),
+    ]);
+    if (error) fail(error, "Custom commands could not be loaded.");
+    const { data: limits } = await context.supabase
+      .from("plan_limits")
+      .select("custom_commands, max_custom_commands")
+      .eq("plan", (ws as { plan: string } | null)?.plan ?? "free")
+      .maybeSingle();
+    const l = limits as { custom_commands?: boolean; max_custom_commands?: number } | null;
+    return {
+      allowed: !!l?.custom_commands,
+      max: l?.max_custom_commands ?? 0,
+      commands: rows as CustomCommand[],
+    };
+  });
+
+/** Tells the bot to re-register this server's commands. */
+async function queueCommandSync(ctx: Ctx, ws: string) {
+  await ctx.supabase
+    .from("bot_jobs")
+    .insert({ workspace_id: ws, kind: "sync_commands", payload: {}, created_by: ctx.userId });
+}
+
+export const saveCustomCommand = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      commandId: id.optional(),
+      name: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9_-]{1,32}$/, "Use up to 32 lowercase letters, numbers, - or _."),
+      description: z.string().trim().min(1).max(100),
+      response: z.string().trim().min(1).max(2000),
+      ephemeral: z.boolean(),
+      min_rank: z.number().int().min(0).max(255),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    if (!(await planHas(context, data.id, "custom_commands")))
+      throw new Error("Custom commands are part of Ultra.");
+    const { RESERVED_COMMANDS } = await import("./commands");
+    if (RESERVED_COMMANDS.has(data.name))
+      throw new Error(`/${data.name} is one of Mantra's own commands. Pick another name.`);
+    if (!data.commandId) {
+      const [{ count }, { data: ws }] = await Promise.all([
+        context.supabase
+          .from("custom_commands")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", data.id),
+        context.supabase.from("workspaces").select("plan").eq("id", data.id).single(),
+      ]);
+      const { data: limits } = await context.supabase
+        .from("plan_limits")
+        .select("max_custom_commands")
+        .eq("plan", (ws as { plan: string } | null)?.plan ?? "free")
+        .maybeSingle();
+      const max = (limits as { max_custom_commands?: number } | null)?.max_custom_commands ?? 0;
+      if ((count ?? 0) >= max) throw new Error(`Your plan allows ${max} custom commands.`);
+    }
+    const values = {
+      name: data.name,
+      description: data.description,
+      response: data.response,
+      ephemeral: data.ephemeral,
+      min_rank: data.min_rank,
+    };
+    const q = context.supabase.from("custom_commands");
+    const { error } = data.commandId
+      ? await q.update(values).eq("id", data.commandId).eq("workspace_id", data.id)
+      : await q.insert({ ...values, workspace_id: data.id });
+    if (error) {
+      if (error.code === "23505") throw new Error(`You already have a /${data.name} command.`);
+      fail(error, "The command could not be saved.");
+    }
+    await queueCommandSync(context, data.id);
+    return { ok: true };
+  });
+
+export const deleteCustomCommand = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, commandId: id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context, data.id, "admin");
+    const { error } = await context.supabase
+      .from("custom_commands")
+      .delete()
+      .eq("id", data.commandId)
+      .eq("workspace_id", data.id);
+    if (error) fail(error, "The command could not be removed.");
+    await queueCommandSync(context, data.id);
     return { ok: true };
   });

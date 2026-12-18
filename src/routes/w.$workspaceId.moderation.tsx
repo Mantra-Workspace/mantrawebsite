@@ -58,7 +58,7 @@ function ModerationPage() {
   const [kind, setKind] = useState<ModKind>("warn");
   const [filter, setFilter] = useState<"all" | ModKind>("all");
   const [q, setQ] = useState("");
-  const manager = can(ws?.my_role, "manager");
+  const manager = !!ws?.my_perms.moderation;
   const [view, setView] = useState<"cases" | "flags" | "settings">("cases");
   const loadPlan = useServerFn(getWorkspacePlan);
   const plan = useQuery({
