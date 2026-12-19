@@ -3,17 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardCheck,
-  Clock,
+  BadgeCheck,
+  Ban,
   FileCheck2,
   Filter,
+  Hourglass,
+  ImageUp,
+  ListChecks,
   Lock,
   RefreshCw,
-  ShieldCheck,
+  ShieldHalf,
   Terminal,
-  Upload,
 } from "lucide-react";
 import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
 import { PunishmentCard } from "@/components/mantra/punishment-card";
@@ -106,7 +106,7 @@ function ReviewPage() {
   return (
     <div className="page mp-page">
       <ModHero
-        icon={ClipboardCheck}
+        icon={ListChecks}
         eyebrow="Moderation review"
         title="Review queue"
         text="Punishments from your game that now have evidence. Look at the reason and the proof, then approve to keep it or decline to undo it in the game."
@@ -156,7 +156,7 @@ function ReviewPage() {
             items={[
               {
                 key: "pending",
-                icon: Clock,
+                icon: Hourglass,
                 tone: "amber",
                 value: t?.pending,
                 label: "Ready to review",
@@ -164,7 +164,7 @@ function ReviewPage() {
               },
               {
                 key: "needs",
-                icon: Upload,
+                icon: ImageUp,
                 tone: "blue",
                 value: t?.needsEvidence,
                 label: "Missing evidence",
@@ -172,7 +172,7 @@ function ReviewPage() {
               },
               {
                 key: "heavy",
-                icon: AlertTriangle,
+                icon: Ban,
                 tone: "red",
                 value: tab === "pending" ? n(isHeavy) : "–",
                 label: "Bans waiting",
@@ -180,7 +180,7 @@ function ReviewPage() {
               },
               {
                 key: "oldest",
-                icon: ShieldCheck,
+                icon: ShieldHalf,
                 tone: "green",
                 value:
                   tab !== "pending"
@@ -226,7 +226,7 @@ function ReviewPage() {
               <>
                 <Chips
                   label="Show"
-                  icon={ClipboardCheck}
+                  icon={ListChecks}
                   value={tab}
                   onChange={(k) => {
                     setTab(k);
@@ -268,7 +268,7 @@ function ReviewPage() {
             ) : !shown.length ? (
               <div className="mp-empty">
                 <span className="mp-icon tone-green">
-                  {tab === "pending" ? <CheckCircle2 size={16} /> : <FileCheck2 size={16} />}
+                  {tab === "pending" ? <BadgeCheck size={16} /> : <FileCheck2 size={16} />}
                 </span>
                 <strong>
                   {query || focus !== "all"

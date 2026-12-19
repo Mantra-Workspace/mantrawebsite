@@ -3,14 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import {
-  CheckCircle2,
-  Clock,
+  BadgeCheck,
   Gavel,
+  Hourglass,
+  ImageUp,
   Link2,
   RefreshCw,
-  ShieldCheck,
-  Upload,
-  XCircle,
+  ShieldHalf,
+  Undo2,
 } from "lucide-react";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
 import { PunishmentCard } from "@/components/mantra/punishment-card";
@@ -74,7 +74,7 @@ function MyActionsPage() {
   return (
     <div className="page mp-page">
       <ModHero
-        icon={ShieldCheck}
+        icon={ShieldHalf}
         eyebrow="My moderation work"
         title="My actions"
         text="Every punishment you gave with Adonis in the game. Attach a screenshot or clip to each one so a reviewer can approve it. If one is declined, it's undone in the game."
@@ -96,7 +96,7 @@ function MyActionsPage() {
         items={[
           {
             key: "needs_evidence",
-            icon: Upload,
+            icon: ImageUp,
             tone: "amber",
             value: count("needs_evidence"),
             label: "Needs evidence",
@@ -104,7 +104,7 @@ function MyActionsPage() {
           },
           {
             key: "pending",
-            icon: Clock,
+            icon: Hourglass,
             tone: "blue",
             value: count("pending"),
             label: "Waiting for review",
@@ -112,7 +112,7 @@ function MyActionsPage() {
           },
           {
             key: "approved",
-            icon: CheckCircle2,
+            icon: BadgeCheck,
             tone: "green",
             value: count("approved"),
             label: "Approved",
@@ -120,7 +120,7 @@ function MyActionsPage() {
           },
           {
             key: "declined",
-            icon: XCircle,
+            icon: Undo2,
             tone: "red",
             value: count("declined"),
             label: "Declined",

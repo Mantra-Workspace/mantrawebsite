@@ -2,19 +2,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  Activity,
   ArrowRight,
-  CheckCircle2,
-  ClipboardCheck,
-  Clock,
+  BadgeCheck,
+  FileStack,
+  Hourglass,
+  ImageUp,
   LayoutDashboard,
+  ListChecks,
   Paperclip,
   Scale,
-  ShieldCheck,
+  ShieldHalf,
   Terminal,
-  Upload,
-  UserSearch,
-  XCircle,
+  Undo2,
+  UserRoundSearch,
 } from "lucide-react";
 import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
 import {
@@ -28,8 +28,7 @@ import {
   StatusPill,
   ViewAll,
 } from "@/components/mantra/mod-kit";
-import { LinkedAvatar, useDisplayName } from "@/components/mantra/user-menu";
-import { useMantraAuth } from "@/components/mantra/auth-context";
+import { useDisplayName } from "@/components/mantra/user-menu";
 import { moderationOverview, moderationSummary } from "@/lib/mantra/moderation.functions";
 import { useWorkspace } from "@/lib/mantra/hooks";
 
@@ -47,8 +46,6 @@ function ModHome() {
   const { workspaceId } = Route.useParams();
   const ws = useWorkspace(workspaceId).data;
   const { name } = useDisplayName();
-  const { user } = useMantraAuth();
-  const handle = String(user?.user_metadata?.["preferred_username"] ?? name);
   const loadSummary = useServerFn(moderationSummary);
   const loadOverview = useServerFn(moderationOverview);
   const allowed = !!ws && (ws.my_perms.moderation || ws.my_perms.review);
@@ -79,12 +76,7 @@ function ModHome() {
       <ModHero
         icon={LayoutDashboard}
         eyebrow="Moderation home"
-        lead={
-          <span className="mp-handle">
-            <LinkedAvatar name={name} size={32} />@{handle}
-          </span>
-        }
-        title={`Welcome back, ${firstName}.`}
+        title={`Hi, ${firstName}`}
         text={
           canReview
             ? "Punishments waiting for a decision, appeals to answer, and what the team logged lately. Everything you need is one click away."
@@ -110,7 +102,7 @@ function ModHome() {
                 <strong>{ws.name}</strong>
               </div>
               <span className="mp-icon tone-green">
-                <Activity size={16} />
+                <FileStack size={16} />
               </span>
             </div>
             <div className="mp-todo-grid">
@@ -148,7 +140,7 @@ function ModHome() {
         (waiting === 0 ? (
           <Notice
             tone="green"
-            icon={CheckCircle2}
+            icon={BadgeCheck}
             title="You're all caught up"
             text={
               canReview
@@ -159,7 +151,7 @@ function ModHome() {
         ) : (
           <Notice
             tone="amber"
-            icon={Clock}
+            icon={Hourglass}
             title={`${waiting} ${waiting === 1 ? "thing needs" : "things need"} you`}
             text={[
               s.needsEvidence ? `${s.needsEvidence} missing your evidence` : null,
@@ -194,7 +186,7 @@ function ModHome() {
             items={[
               {
                 key: "all",
-                icon: Activity,
+                icon: FileStack,
                 tone: "green",
                 value: t?.all,
                 label: "All punishments",
@@ -202,7 +194,7 @@ function ModHome() {
               },
               {
                 key: "open",
-                icon: Clock,
+                icon: Hourglass,
                 tone: "amber",
                 value: t ? t.needsEvidence + t.pending : null,
                 label: "Still open",
@@ -210,7 +202,7 @@ function ModHome() {
               },
               {
                 key: "approved",
-                icon: CheckCircle2,
+                icon: BadgeCheck,
                 tone: "green",
                 value: t?.approved,
                 label: "Approved",
@@ -218,7 +210,7 @@ function ModHome() {
               },
               {
                 key: "declined",
-                icon: XCircle,
+                icon: Undo2,
                 tone: "red",
                 value: t?.declined,
                 label: "Declined",
@@ -289,7 +281,7 @@ function ModHome() {
               <QuickLink
                 workspaceId={workspaceId}
                 to="my-actions"
-                icon={Upload}
+                icon={ImageUp}
                 title="My actions"
                 text="Your punishments, and the evidence they still need."
                 badge={s?.needsEvidence}
@@ -298,7 +290,7 @@ function ModHome() {
                 <QuickLink
                   workspaceId={workspaceId}
                   to="review"
-                  icon={ClipboardCheck}
+                  icon={ListChecks}
                   title="Review queue"
                   text="Approve to keep a punishment, decline to undo it."
                   badge={s?.pendingReview}
@@ -318,7 +310,7 @@ function ModHome() {
                 <QuickLink
                   workspaceId={workspaceId}
                   to="players"
-                  icon={UserSearch}
+                  icon={UserRoundSearch}
                   title="Player history"
                   text="Everything that happened to one player."
                 />
@@ -346,7 +338,7 @@ function ModHome() {
             </dl>
             {!canReview && (
               <p className="mp-foot-note">
-                <ShieldCheck size={13} /> Need more? An admin can change what your rank can do in
+                <ShieldHalf size={13} /> Need more? An admin can change what your rank can do in
                 Settings, Who can do what.
               </p>
             )}

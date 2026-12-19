@@ -3,16 +3,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import {
+  BadgeCheck,
   Check,
-  CheckCircle2,
-  Clock,
   Copy,
+  Hourglass,
   Lock,
   RefreshCw,
   Scale,
+  Undo2,
   UsersRound,
   X,
-  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
@@ -139,7 +139,7 @@ function AppealsPage() {
           {oldest && (
             <Notice
               tone="amber"
-              icon={Clock}
+              icon={Hourglass}
               title={`${waiting.length} ${waiting.length === 1 ? "appeal is" : "appeals are"} waiting for you`}
               text={`The oldest came in ${timeAgo(oldest.created_at)}.`}
               action={
@@ -161,7 +161,7 @@ function AppealsPage() {
             items={[
               {
                 key: "pending",
-                icon: Clock,
+                icon: Hourglass,
                 tone: "amber",
                 value: count("pending"),
                 label: "Waiting",
@@ -169,7 +169,7 @@ function AppealsPage() {
               },
               {
                 key: "accepted",
-                icon: CheckCircle2,
+                icon: BadgeCheck,
                 tone: "green",
                 value: count("accepted"),
                 label: "Accepted",
@@ -177,7 +177,7 @@ function AppealsPage() {
               },
               {
                 key: "declined",
-                icon: XCircle,
+                icon: Undo2,
                 tone: "red",
                 value: count("declined"),
                 label: "Declined",

@@ -32,6 +32,7 @@ import {
   UserRound,
   UserSearch,
   UsersRound,
+  LayoutDashboard,
 } from "lucide-react";
 import {
   LegalTab,
@@ -61,6 +62,7 @@ import { FlagQueue } from "@/components/mantra/flags";
 import { ModBotTab, UpdatesTab } from "@/components/mantra/modbot-admin";
 import {
   CasesTab,
+  ModHomeTab,
   MyActionsTab,
   PlayerHistoryTab,
   ReviewQueueTab,
@@ -124,6 +126,7 @@ export const Route = createFileRoute("/admin")({
 type Tab =
   | "overview"
   | "support"
+  | "modhome"
   | "modactions"
   | "modreview"
   | "modhistory"
@@ -153,6 +156,12 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
     hint: "Tickets from people",
     text: "Questions and problems people sent to Mantra Support. Answer them here.",
     icon: LifeBuoy,
+  },
+  modhome: {
+    label: "Moderation home",
+    hint: "What needs you",
+    text: "",
+    icon: LayoutDashboard,
   },
   modactions: {
     label: "My actions",
@@ -283,6 +292,7 @@ const tabLabel = Object.fromEntries(Object.entries(TAB).map(([k, v]) => [k, v.la
 const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   overview: "staff",
   support: "staff",
+  modhome: "staff",
   modactions: "staff",
   modreview: "moderator",
   modhistory: "moderator",
@@ -305,6 +315,8 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   configure: "admin",
 };
 const level = { staff: 1, moderator: 2, admin: 3 } as const;
+/** Pages laid out like a workspace's Moderation portal; they draw their own header. */
+const MOD_PAGES: Tab[] = ["modhome", "modactions", "modreview", "modhistory", "modcases"];
 
 type PortalId = "staff" | "moderation" | "admin";
 /** Three portals, like a workspace: each one only shows its own pages. */
@@ -315,6 +327,7 @@ const PORTALS: { id: PortalId; label: string; icon: typeof LayoutGrid; tabs: Tab
     label: "Moderation",
     icon: ShieldCheck,
     tabs: [
+      "modhome",
       "modactions",
       "modreview",
       "modhistory",
@@ -450,7 +463,17 @@ function PortalPage() {
             )}
           </aside>
           <div className="portal-main" key={current}>
-            {current === "overview" ? (
+            {MOD_PAGES.includes(current) ? (
+              <div className="mp-page">
+                {current === "modhome" && (
+                  <ModHomeTab canReview={level[role] >= level.moderator} onOpen={setTab} />
+                )}
+                {current === "modactions" && <MyActionsTab focus={focusCase} />}
+                {current === "modreview" && <ReviewQueueTab focus={focusCase} />}
+                {current === "modhistory" && <PlayerHistoryTab />}
+                {current === "modcases" && <CasesTab />}
+              </div>
+            ) : current === "overview" ? (
               <PortalHero role={role} />
             ) : (
               <PageHeader
@@ -463,10 +486,6 @@ function PortalPage() {
             {current === "support" && <SupportTab />}
             {current === "moderation" && <ModerationTab />}
             {current === "modbot" && <ModBotTab />}
-            {current === "modactions" && <MyActionsTab focus={focusCase} />}
-            {current === "modreview" && <ReviewQueueTab focus={focusCase} />}
-            {current === "modhistory" && <PlayerHistoryTab />}
-            {current === "modcases" && <CasesTab />}
             {current === "updates" && <UpdatesTab />}
             {current === "accounts" && (
               <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
