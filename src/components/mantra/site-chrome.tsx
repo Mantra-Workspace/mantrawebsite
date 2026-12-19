@@ -99,7 +99,16 @@ export function SiteNav() {
     enabled: !!user,
     staleTime: 300000,
   });
-  const portals = portalsFor(me.data?.siteRole ?? null);
+  const siteRole = me.data?.siteRole ?? null;
+  const portals = portalsFor(siteRole);
+  const rolePortal =
+    siteRole === "admin"
+      ? { label: "Admin", full: "Admin portal" }
+      : siteRole === "moderator"
+        ? { label: "Moderation", full: "Moderation portal" }
+        : siteRole === "staff"
+          ? { label: "Staff", full: "Staff portal" }
+          : null;
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -174,7 +183,12 @@ export function SiteNav() {
               Workspaces
             </Link>
           )}
-          {portals.length > 0 && <PortalsMenu portals={portals} active={path === "/admin"} />}
+          {rolePortal && (
+            <Link to="/admin" className={path === "/admin" ? "is-active" : ""}>
+              {rolePortal.full}
+            </Link>
+          )}
+          {portals.length > 1 && <PortalsMenu portals={portals} active={path === "/admin"} />}
         </nav>
         <div className="mk-nav__right">
           {user ? (

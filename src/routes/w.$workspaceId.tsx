@@ -2,14 +2,14 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronsUpDown, Home, LayoutGrid, Menu, Plus } from "lucide-react";
+import { ArrowLeft, Check, ChevronsUpDown, Home, LayoutGrid, Menu, Plus, ShieldCheck } from "lucide-react";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { getMe } from "@/lib/mantra/admin.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
-import { portalOfPage, portalsFor, type PortalId } from "@/components/mantra/portals";
+import { portalOfPage, portalsFor, preferredPortal, type PortalId } from "@/components/mantra/portals";
 import { can, useWorkspace } from "@/lib/mantra/hooks";
 import { WorkspaceSearchButton } from "@/components/mantra/workspace-search";
 
@@ -32,7 +32,8 @@ function WorkspaceLayout() {
   const ws = useWorkspace(workspaceId);
   const loadMe = useServerFn(getMe);
   const me = useQuery({ queryKey: ["me", user?.id], queryFn: () => loadMe(), enabled: !!user });
-  const siteMod = me.data?.siteRole === "admin" || me.data?.siteRole === "moderator";
+  const siteRole = me.data?.siteRole ?? null;
+  const siteMod = siteRole === "admin" || siteRole === "moderator";
   const loadSummary = useServerFn(moderationSummary);
   const summary = useQuery({
     queryKey: ["mod-summary", workspaceId],
@@ -52,11 +53,17 @@ function WorkspaceLayout() {
   const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
   const portalParam =
     sub === "portal" ? (pathname.split("/")[4] as PortalId | undefined) : undefined;
-  const portals = portalsFor(ws.data?.my_perms);
+  const workspaceAdmin = !!ws.data?.my_perms.admin;
+  const homePortal = preferredPortal({ workspaceAdmin, siteRole });
+  const portals = portalsFor(ws.data?.my_perms, homePortal);
   // The open portal: the one in the URL, or the one holding this page (keeping the last one
   // picked when a page sits in two portals), or Staff on the overview.
   const [picked, setPortal] = useState<PortalId | null>(null);
-  const currentId = portalParam ?? (sub ? portalOfPage(portals, sub, picked) : (picked ?? "staff"));
+  const currentId =
+    portalParam ??
+    (sub
+      ? portalOfPage(portals, sub, picked)
+      : (portals.find((p) => p.id === homePortal)?.id ?? picked ?? "staff"));
   const current = portals.find((p) => p.id === currentId) ?? portals[0] ?? null;
   useEffect(() => {
     if (portalParam) setPortal(portalParam);
@@ -84,7 +91,7 @@ function WorkspaceLayout() {
     search?: Record<string, string>;
     badge?: number;
   }[] =
-    !current || current.id === "staff"
+    !current || current.id === homePortal
       ? [
           { to: "", label: "Home", icon: Home },
           ...(current?.pages ?? []).slice(0, 3).map((pg) => ({
@@ -189,6 +196,28 @@ function WorkspaceLayout() {
           </nav>
           {ws.data && (
             <div className="side-foot">
+              {siteRole && (
+                <Link
+                  to="/admin"
+                  className="side-site-link"
+                  title={
+                    siteRole === "admin"
+                      ? "Open the Mantra admin portal"
+                      : siteRole === "moderator"
+                        ? "Open the Mantra moderation portal"
+                        : "Open the Mantra staff portal"
+                  }
+                >
+                  <ShieldCheck size={15} />
+                  <span>
+                    {siteRole === "admin"
+                      ? "Mantra admin portal"
+                      : siteRole === "moderator"
+                        ? "Mantra moderation"
+                        : "Mantra staff portal"}
+                  </span>
+                </Link>
+              )}
               <div className="side-plan">
                 <span className="chip chip-plan">{ws.data.plan ?? "free"}</span>
                 <p>

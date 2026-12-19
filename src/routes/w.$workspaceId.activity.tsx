@@ -11,6 +11,7 @@ import {
   Spinner,
   timeAgo,
 } from "@/components/mantra/ui";
+import { QuotaBar, quotaState } from "@/components/mantra/mod-kit";
 import { activitySummary } from "@/lib/mantra/api.functions";
 import { useWorkspace } from "@/lib/mantra/hooks";
 import {
@@ -39,6 +40,10 @@ function ActivityPage() {
   const showMessages = mode !== "game";
   const max = Math.max(1, ...(q.data?.daily.map((d) => d.points) ?? [1]));
   const quota = Math.round(((ws?.quota_points ?? 0) * days) / 7);
+  const hasQuota = quota > 0;
+  const metCount = hasQuota
+    ? (q.data?.people ?? []).filter((p) => p.points >= quota).length
+    : 0;
   const modeLabel = QUOTA_MODES.find((m) => m.value === mode)?.label ?? "Gameplay";
   const empty = q.data && !q.data.people.length;
 
@@ -114,11 +119,15 @@ function ActivityPage() {
               </div>
             )}
             <div className="stat">
-              <span className="stat-label">Met quota</span>
-              <strong>
-                {q.data.people.filter((p) => p.points >= quota).length}
-                <small className="stat-of"> of {q.data.people.length}</small>
-              </strong>
+              <span className="stat-label">{hasQuota ? "Met quota" : "Active people"}</span>
+              {hasQuota ? (
+                <strong>
+                  {metCount}
+                  <small className="stat-of"> of {q.data.people.length}</small>
+                </strong>
+              ) : (
+                <strong>{q.data.people.length}</strong>
+              )}
             </div>
           </div>
 
@@ -168,16 +177,27 @@ function ActivityPage() {
                 <h2>
                   <Trophy size={16} /> Leaderboard
                 </h2>
-                {quota > 0 && <span className="muted">Quota {formatPoints(quota)}</span>}
+                {hasQuota && (
+                  <span className="quota-goal-chip">
+                    Goal <b>{formatPoints(quota)} pts</b>
+                    {days !== 7 ? ` for ${days} days` : " / week"}
+                  </span>
+                )}
               </div>
               <div className="list">
                 {q.data.people.slice(0, 15).map((p, i) => {
-                  const pct = quota ? Math.min(100, (p.points / quota) * 100) : 100;
+                  const st = quotaState(p.points, quota);
                   return (
-                    <div key={p.key} className="list-row">
+                    <div key={p.key} className="list-row quota-row">
                       <span className="lb-rank">{i + 1}</span>
                       <div className="list-grow">
-                        <strong>{p.roblox_username}</strong>
+                        <div className="quota-row-top">
+                          <strong>{p.roblox_username}</strong>
+                          <span className="quota-row-points">
+                            <b>{formatPoints(p.points)}</b>
+                            <small>{hasQuota ? ` / ${formatPoints(quota)} pts` : " pts"}</small>
+                          </span>
+                        </div>
                         <small>
                           {[
                             showGame && p.minutes ? formatMinutes(p.minutes) + " in game" : null,
@@ -187,13 +207,19 @@ function ActivityPage() {
                             .filter(Boolean)
                             .join(", ")}
                         </small>
-                        <span className={`quota-bar ${pct >= 100 ? "is-met" : ""}`}>
-                          <i style={{ width: `${pct}%` }} />
-                        </span>
+                        {hasQuota && (
+                          <QuotaBar
+                            value={p.points}
+                            quota={quota}
+                            label={`${p.roblox_username}: ${p.points} of ${quota} points`}
+                          />
+                        )}
                       </div>
-                      <span className={`chip ${p.points >= quota ? "chip-active" : ""}`}>
-                        {formatPoints(p.points)}
-                      </span>
+                      {hasQuota && (
+                        <span className={`quota-status ${st.met ? "is-met" : ""}`}>
+                          {st.label}
+                        </span>
+                      )}
                     </div>
                   );
                 })}

@@ -310,11 +310,26 @@ export const PORTALS: Portal[] = [
 ];
 
 /** Portals this person can open, each with only the pages they can use. */
-export function portalsFor(perms: PermSet | undefined) {
+export function portalsFor(perms: PermSet | undefined, prefer?: PortalId | null) {
   if (!perms) return [];
-  return PORTALS.filter((p) => p.visible(perms))
+  const list = PORTALS.filter((p) => p.visible(perms))
     .map((p) => ({ ...p, pages: p.pages.filter((pg) => !pg.perm || perms[pg.perm]) }))
     .filter((p) => p.pages.length > 0);
+  // Admins and moderators get their own portal first, so it is the one they land in.
+  if (prefer) {
+    list.sort((a, b) => Number(b.id === prefer) - Number(a.id === prefer));
+  }
+  return list;
+}
+
+/** The portal a role should start in (admin for workspace admins, moderation for site mods). */
+export function preferredPortal(opts: {
+  workspaceAdmin: boolean;
+  siteRole: "admin" | "moderator" | "staff" | null | undefined;
+}): PortalId {
+  if (opts.workspaceAdmin || opts.siteRole === "admin") return "admin";
+  if (opts.siteRole === "moderator") return "moderation";
+  return "staff";
 }
 
 /** Which portal a page belongs to, preferring the one already open. */

@@ -113,6 +113,43 @@ export function StatRow({
   );
 }
 
+/** One clean progress line for a points quota. Green when the goal is met. */
+export function QuotaBar({
+  value,
+  quota,
+  label,
+  tone = "auto",
+}: {
+  value: number;
+  quota: number;
+  label?: string;
+  /** auto: green only when the goal is met. green: always green (team progress). */
+  tone?: "auto" | "green";
+}) {
+  if (quota <= 0) return null;
+  const pct = Math.max(0, Math.min(100, (value / quota) * 100));
+  const met = tone === "green" || value >= quota;
+  return (
+    <span
+      className={`quota-meter ${met ? "is-met" : ""}`}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={quota}
+      aria-valuenow={Math.min(value, quota)}
+      aria-label={label ?? `${value} of ${quota} points`}
+    >
+      <i style={{ width: `${pct}%` }} />
+    </span>
+  );
+}
+
+/** "Met" or "58%" for a quota line. */
+export function quotaState(value: number, quota: number) {
+  if (quota <= 0) return { met: false, pct: 0, label: "" };
+  const pct = Math.round((value / quota) * 100);
+  return { met: value >= quota, pct, label: value >= quota ? "Met" : `${pct}%` };
+}
+
 /** Counts up to a number the first time it shows, the way the stats settle in. */
 export function CountUp({ value }: { value: number }) {
   const [shown, setShown] = useState(value);

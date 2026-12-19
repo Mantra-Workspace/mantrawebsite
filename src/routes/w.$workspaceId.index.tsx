@@ -3,9 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRight,
+  Bot,
+  Cable,
   CalendarPlus,
   ClipboardCheck,
+  History,
+  LayoutGrid,
   Megaphone,
+  Settings,
   TrendingUp,
   UserPlus,
   BadgeCheck,
@@ -24,7 +29,17 @@ import { MusicCornerCard } from "@/components/mantra/music-corner";
 import { portalsFor } from "@/components/mantra/portals";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { useDisplayName } from "@/components/mantra/user-menu";
-import { ModHero, Notice, Panel, QuickLink, StatRow, ViewAll } from "@/components/mantra/mod-kit";
+import {
+  ModHero,
+  Notice,
+  Panel,
+  QuotaBar,
+  QuickLink,
+  StatRow,
+  ViewAll,
+  quotaState,
+} from "@/components/mantra/mod-kit";
+import { getMe } from "@/lib/mantra/admin.functions";
 import { PERMS, type Perm } from "@/lib/mantra/perms";
 import { activitySummary } from "@/lib/mantra/api.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
@@ -79,6 +94,14 @@ function Overview() {
   const { name } = useDisplayName();
   const load = useServerFn(activitySummary);
   const loadSummary = useServerFn(moderationSummary);
+  const loadMe = useServerFn(getMe);
+  const me = useQuery({
+    queryKey: ["me", user?.id],
+    queryFn: () => loadMe(),
+    enabled: !!user,
+    staleTime: 300000,
+  });
+  const siteRole = me.data?.siteRole ?? null;
   const activity = useQuery({
     queryKey: ["activity", workspaceId, 7],
     queryFn: () => load({ data: { id: workspaceId, days: 7 } }),
@@ -104,6 +127,10 @@ function Overview() {
   const pending = (notices.data ?? []).filter((n) => n.status === "pending");
   const quota = ws.quota_points ?? 0;
   const isAdmin = ws.my_perms.admin;
+  const isWorkspaceAdmin = ws.my_perms.admin || ws.my_role === "owner" || ws.my_role === "admin";
+  // Workspace owners/admins and Mantra admins/moderators get the admin view, not the staff one.
+  const adminView =
+    isWorkspaceAdmin || siteRole === "admin" || siteRole === "moderator";
   const can = PERMS.filter((p) => ws.my_perms[p.key] && p.key !== "admin");
   const myName = String(user?.user_metadata?.["roblox_username"] ?? "").toLowerCase();
   const mine = activity.data?.people.find((p) => p.roblox_username.toLowerCase() === myName);
@@ -117,6 +144,14 @@ function Overview() {
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
   const mySlot = myNext?.slots?.find((x) => x.user_id === user?.id)?.name;
   const myPoints = mine?.points ?? 0;
+  const people = activity.data?.people ?? [];
+  const metCount = quota > 0 ? people.filter((p) => p.points >= quota).length : 0;
+  const teamPct = people.length ? Math.round((metCount / people.length) * 100) : 0;
+  const myQuota = quotaState(myPoints, quota);
+  const pendingTotal =
+    pending.length +
+    (summary.data?.pendingReview ?? 0) +
+    (summary.data?.pendingAppeals ?? 0);
 
   const checklist = [
     { done: !!ws.roblox_group_id, label: "Link your Roblox group", to: "integrations" },
@@ -148,63 +183,201 @@ function Overview() {
     : [];
   const go = (to: string) =>
     void navigate({ to: `/w/$workspaceId/${to}` as "/w/$workspaceId", params: { workspaceId } });
+  const heroRole = isWorkspaceAdmin
+    ? ROLE_TEXT[ws.my_role]
+    : siteRole === "moderator"
+      ? "a Mantra moderator"
+      : "a Mantra admin";
+  const adminWaiting = s
+    ? [
+        { n: pending.length, label: "leave requests waiting", to: "notices" },
+        { n: s.pendingReview, label: "punishments waiting for review", to: "review" },
+        { n: s.pendingAppeals, label: "appeals waiting for a decision", to: "appeals" },
+      ].filter((i) => i.n > 0)
+    : [];
 
   return (
     <div className="page mp-page ov-page">
       <ModHero
         icon={Gauge}
-        eyebrow={ws.name}
-        title={`Hi, ${name.split(" ")[0]}`}
-        text={`You're ${ROLE_TEXT[ws.my_role]} here. ${ws.description ?? "Here's your week, what's waiting on you and where everything lives."}`}
+        eyebrow={adminView ? `${ws.name} · Admin` : ws.name}
+        title={adminView ? "Admin overview" : `Hi, ${name.split(" ")[0]}`}
+        text={
+          adminView
+            ? `You're ${heroRole} here. ${
+                ws.description ??
+                "Here's how your workspace is doing and what needs your attention."
+              }`
+            : `You're ${ROLE_TEXT[ws.my_role]} here. ${ws.description ?? "Here's your week, what's waiting on you and where everything lives."}`
+        }
         aside={
-          <div className="mp-todo">
-            <div className="mp-todo-head">
-              <div>
-                <small>Your week</small>
-                <strong>
-                  {quota
-                    ? myPoints >= quota
-                      ? "Quota met. Nice!"
-                      : `${formatPoints(Math.max(0, quota - myPoints))} points to go`
-                    : "No weekly goal set"}
-                </strong>
+          adminView ? (
+            <aside className="mp-todo quota-card">
+              <div className="quota-card-head">
+                <div>
+                  <small>Team quota this week</small>
+                  <strong>
+                    {quota
+                      ? people.length
+                        ? `${metCount} of ${people.length} met the goal`
+                        : "No activity yet"
+                      : "No weekly goal set"}
+                  </strong>
+                </div>
+                {quota > 0 && people.length > 0 && (
+                  <span className={`quota-status ${teamPct >= 100 ? "is-met" : ""}`}>
+                    {teamPct}%
+                  </span>
+                )}
               </div>
-              <span className="mp-icon">
-                <Trophy size={18} />
-              </span>
-            </div>
-            {quota > 0 && (
-              <span className={`ov-bar ${myPoints >= quota ? "is-met" : ""}`}>
-                <i style={{ width: `${Math.min(100, (myPoints / quota) * 100)}%` }} />
-              </span>
-            )}
-            <div className="mp-todo-grid">
-              <Link
-                to="/w/$workspaceId/activity"
-                params={{ workspaceId }}
-                className="mp-todo-tile tone-green"
-              >
-                <strong>{activity.data ? formatPoints(myPoints) : "..."}</strong>
-                <small>Your points</small>
-              </Link>
-              <Link
-                to="/w/$workspaceId/sessions"
-                params={{ workspaceId }}
-                className="mp-todo-tile tone-blue"
-              >
-                <strong className="ov-next">{myNext ? myNext.title : "None yet"}</strong>
-                <small>
-                  {myNext
-                    ? `${new Date(myNext.starts_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}, ${mySlot ?? "Host"}`
-                    : "Your next session"}
-                </small>
-              </Link>
-            </div>
-          </div>
+              {quota > 0 ? (
+                <>
+                  <QuotaBar
+                    value={metCount}
+                    quota={people.length || 1}
+                    tone="green"
+                    label={`${metCount} of ${people.length} people met the weekly goal`}
+                  />
+                  <p className="quota-card-note">
+                    {formatPoints(quota)} points per person each week.{" "}
+                    <Link
+                      to="/w/$workspaceId/settings"
+                      params={{ workspaceId }}
+                      className="link"
+                    >
+                      Quota settings
+                    </Link>
+                  </p>
+                </>
+              ) : (
+                <p className="quota-card-note">
+                  <Link
+                    to="/w/$workspaceId/settings"
+                    params={{ workspaceId }}
+                    className="link"
+                  >
+                    Set a weekly goal
+                  </Link>{" "}
+                  so staff know how active to be.
+                </p>
+              )}
+              <div className="mp-todo-grid">
+                <Link
+                  to="/w/$workspaceId/activity"
+                  params={{ workspaceId }}
+                  className="mp-todo-tile tone-green"
+                >
+                  <strong>{activity.data ? formatPoints(activity.data.totalPoints) : "..."}</strong>
+                  <small>Team points</small>
+                </Link>
+                <Link
+                  to="/w/$workspaceId/settings"
+                  params={{ workspaceId }}
+                  className="mp-todo-tile tone-blue"
+                >
+                  <strong>{quota ? `${formatPoints(quota)} pts` : "Not set"}</strong>
+                  <small>Weekly goal</small>
+                </Link>
+              </div>
+            </aside>
+          ) : (
+            <aside className="mp-todo quota-card">
+              <div className="quota-card-head">
+                <div>
+                  <small>Weekly quota</small>
+                  <strong>
+                    {quota
+                      ? `${activity.data ? formatPoints(myPoints) : "..."} / ${formatPoints(quota)} points`
+                      : "No weekly goal set"}
+                  </strong>
+                </div>
+                {quota > 0 && (
+                  <span className={`quota-status ${myQuota.met ? "is-met" : ""}`}>
+                    {myQuota.met ? "Met" : `${myQuota.pct}%`}
+                  </span>
+                )}
+              </div>
+              {quota > 0 ? <QuotaBar value={myPoints} quota={quota} /> : null}
+              <p className="quota-card-note">
+                {!quota
+                  ? "No weekly goal is set for this workspace."
+                  : myQuota.met
+                    ? "You've met this week's goal. Nice work!"
+                    : `${formatPoints(Math.max(0, quota - myPoints))} points left to reach this week's goal.`}
+              </p>
+              <div className="mp-todo-grid">
+                <Link
+                  to="/w/$workspaceId/activity"
+                  params={{ workspaceId }}
+                  className="mp-todo-tile tone-green"
+                >
+                  <strong>{activity.data ? formatPoints(myPoints) : "..."}</strong>
+                  <small>Your points</small>
+                </Link>
+                <Link
+                  to="/w/$workspaceId/sessions"
+                  params={{ workspaceId }}
+                  className="mp-todo-tile tone-blue"
+                >
+                  <strong className="ov-next">{myNext ? myNext.title : "None yet"}</strong>
+                  <small>
+                    {myNext
+                      ? `${new Date(myNext.starts_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}, ${mySlot ?? "Host"}`
+                      : "Your next session"}
+                  </small>
+                </Link>
+              </div>
+            </aside>
+          )
         }
       />
 
-      {waiting.length > 0 ? (
+      {adminView && siteRole && !isWorkspaceAdmin && (
+        <Notice
+          tone="blue"
+          icon={BadgeCheck}
+          title={siteRole === "moderator" ? "Mantra moderation view" : "Mantra admin view"}
+          text="You can see this workspace as part of the Mantra team."
+          action={
+            <Link to="/admin" className="mp-btn is-ghost">
+              Open portal <ArrowRight size={14} />
+            </Link>
+          }
+        />
+      )}
+      {adminView ? (
+        adminWaiting.length > 0 ? (
+          <Notice
+            tone="amber"
+            icon={Hourglass}
+            title="Needs admin attention"
+            text={adminWaiting.map((w) => `${w.n} ${w.label}`).join(", ")}
+            action={
+              <button
+                type="button"
+                className="mp-btn is-ghost"
+                onClick={() => go(adminWaiting[0]!.to)}
+              >
+                Open <ArrowRight size={14} />
+              </button>
+            }
+          />
+        ) : isWorkspaceAdmin && progress < checklist.length ? (
+          <Notice
+            tone="blue"
+            icon={Circle}
+            title={`Setup is ${progress} of ${checklist.length} done`}
+            text="Finish the checklist below so everything works for your staff."
+          />
+        ) : (
+          <Notice
+            tone="green"
+            icon={BadgeCheck}
+            title="All clear"
+            text="Nothing needs an admin right now."
+          />
+        )
+      ) : waiting.length > 0 ? (
         <Notice
           tone="amber"
           icon={Hourglass}
@@ -216,13 +389,6 @@ function Overview() {
             </button>
           }
         />
-      ) : isAdmin && progress < checklist.length ? (
-        <Notice
-          tone="blue"
-          icon={Circle}
-          title={`Setup is ${progress} of ${checklist.length} done`}
-          text="Finish the checklist below so everything works for your staff."
-        />
       ) : (
         <Notice
           tone="green"
@@ -232,47 +398,94 @@ function Overview() {
         />
       )}
 
-      <QuickActions workspaceId={workspaceId} perms={ws.my_perms} waiting={s} />
-
-      <StatRow
-        onPick={go}
-        items={[
-          {
-            key: "staff",
-            icon: UsersRound,
-            tone: "green",
-            value: staff.data ? activeStaff.length : null,
-            label: "Staff",
-            sub: "Active on the team",
-          },
-          {
-            key: "activity",
-            icon: Trophy,
-            tone: "green",
-            value: activity.data ? formatPoints(activity.data.totalPoints) : null,
-            label: "Points",
-            sub: "Everyone, last 7 days",
-          },
-          {
-            key: "sessions",
-            icon: CalendarClock,
-            tone: "blue",
-            value: sessions.data ? upcoming.length : null,
-            label: "Coming up",
-            sub: "Sessions planned",
-          },
-          {
-            key: "notices",
-            icon: Plane,
-            tone: "amber",
-            value: notices.data ? pending.length : null,
-            label: "Leave requests",
-            sub: "Waiting for a decision",
-          },
-        ]}
+      <QuickActions
+        workspaceId={workspaceId}
+        perms={ws.my_perms}
+        waiting={s}
+        admin={adminView}
       />
 
-      <PortalGrid workspaceId={workspaceId} waitingBy={s} />
+      {adminView ? (
+        <StatRow
+          onPick={(k) => go(k === "quota" ? "activity" : k === "requests" ? "notices" : k)}
+          items={[
+            {
+              key: "staff",
+              icon: UsersRound,
+              tone: "green",
+              value: staff.data ? activeStaff.length : null,
+              label: "Staff",
+              sub: "Active on the team",
+            },
+            {
+              key: "quota",
+              icon: Trophy,
+              tone: "green",
+              value: activity.data ? metCount : null,
+              label: "Met the quota",
+              sub: quota
+                ? `of ${people.length} active people · goal ${formatPoints(quota)} pts`
+                : "No weekly goal set",
+            },
+            {
+              key: "sessions",
+              icon: CalendarClock,
+              tone: "blue",
+              value: sessions.data ? upcoming.length : null,
+              label: "Coming up",
+              sub: "Sessions planned",
+            },
+            {
+              key: "requests",
+              icon: Plane,
+              tone: "amber",
+              value: summary.data && notices.data ? pendingTotal : null,
+              label: "Waiting on admins",
+              sub: "Leave, reviews and appeals",
+            },
+          ]}
+        />
+      ) : (
+        <StatRow
+          onPick={go}
+          items={[
+            {
+              key: "staff",
+              icon: UsersRound,
+              tone: "green",
+              value: staff.data ? activeStaff.length : null,
+              label: "Staff",
+              sub: "Active on the team",
+            },
+            {
+              key: "activity",
+              icon: Trophy,
+              tone: "green",
+              value: activity.data ? formatPoints(activity.data.totalPoints) : null,
+              label: "Points",
+              sub: "Everyone, last 7 days",
+            },
+            {
+              key: "sessions",
+              icon: CalendarClock,
+              tone: "blue",
+              value: sessions.data ? upcoming.length : null,
+              label: "Coming up",
+              sub: "Sessions planned",
+            },
+            {
+              key: "notices",
+              icon: Plane,
+              tone: "amber",
+              value: notices.data ? pending.length : null,
+              label: "Leave requests",
+              sub: "Waiting for a decision",
+            },
+          ]}
+        />
+      )}
+
+      <PortalGrid workspaceId={workspaceId} waitingBy={s} admin={adminView} />
 
       <div className="mp-split">
         <div className="mp-stack">
@@ -332,21 +545,31 @@ function Overview() {
             >
               <ul className="mp-rows">
                 {activity.data.people.slice(0, 5).map((p, i) => {
-                  const pct = quota ? Math.min(100, (p.points / quota) * 100) : 100;
+                  const st = quotaState(p.points, quota);
                   return (
                     <li key={p.key} className="mp-row ov-lb">
                       <span className="ov-rank">{i + 1}</span>
-                      <div className="mp-row-main">
-                        <strong>{p.roblox_username}</strong>
-                        <span className={`ov-bar ${pct >= 100 ? "is-met" : ""}`}>
-                          <i style={{ width: `${pct}%` }} />
-                        </span>
+                      <div className="mp-row-main ov-lb-main">
+                        <div className="ov-lb-top">
+                          <strong>{p.roblox_username}</strong>
+                          <span className="ov-lb-points">
+                            <b>{formatPoints(p.points)}</b>
+                            <small>{quota > 0 ? ` / ${formatPoints(quota)} pts` : " pts"}</small>
+                          </span>
+                        </div>
+                        {quota > 0 && (
+                          <QuotaBar
+                            value={p.points}
+                            quota={quota}
+                            label={`${p.roblox_username}: ${p.points} of ${quota} points`}
+                          />
+                        )}
                       </div>
-                      <span
-                        className={`mp-pill ${quota && p.points >= quota ? "tone-green" : "tone-grey"}`}
-                      >
-                        {formatPoints(p.points)} pts
-                      </span>
+                      {quota > 0 && (
+                        <span className={`quota-status ${st.met ? "is-met" : ""}`}>
+                          {st.label}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -410,31 +633,91 @@ function Overview() {
             </Panel>
           )}
 
-          <Panel
-            title="What you can do"
-            sub={
-              isAdmin
-                ? "Everything. You can change what each rank can do in Settings."
-                : "Based on your Roblox rank. Ask an admin if something's missing."
-            }
-          >
-            <div className="ov-can">
-              {can.map((p) => (
-                <Link
-                  key={p.key}
-                  to={`/w/$workspaceId/${PERM_PAGE[p.key] ?? ""}` as "/w/$workspaceId"}
-                  params={{ workspaceId }}
-                  className="ov-can-item"
-                  title={p.text}
-                >
-                  <Check size={13} /> {p.label}
-                </Link>
-              ))}
-              {!can.length && (
-                <p className="mp-foot-hint">You can look around, but not change things.</p>
-              )}
-            </div>
-          </Panel>
+          {adminView ? (
+            <Panel title="Admin shortcuts" sub="The tools you use to run this workspace.">
+              <div className="ov-admin-links">
+                {[
+                  {
+                    to: "settings",
+                    icon: Settings,
+                    title: "Workspace basics",
+                    text: "Name, Roblox group and weekly quota",
+                  },
+                  {
+                    to: "settings",
+                    search: { tab: "access" },
+                    icon: UserPlus,
+                    title: "Who can do what",
+                    text: "Invites, ranks and permissions",
+                  },
+                  {
+                    to: "integrations",
+                    icon: Cable,
+                    title: "Integrations",
+                    text: "Roblox, Discord and reports",
+                  },
+                  {
+                    to: "bot",
+                    icon: Bot,
+                    title: "Discord bot",
+                    text: "Roles, commands and quota report",
+                  },
+                  {
+                    to: "audit",
+                    icon: History,
+                    title: "Audit log",
+                    text: "Every change, who made it and when",
+                  },
+                  {
+                    to: "settings",
+                    search: { tab: "plan" },
+                    icon: LayoutGrid,
+                    title: "Plan",
+                    text: "What's included and what you use",
+                  },
+                ].map((l) => (
+                  <Link
+                    key={l.title}
+                    to={`/w/$workspaceId/${l.to}` as "/w/$workspaceId"}
+                    params={{ workspaceId }}
+                    {...("search" in l ? { search: l.search as never } : {})}
+                    className="ov-admin-link"
+                  >
+                    <span className="ov-admin-icon">
+                      <l.icon size={16} />
+                    </span>
+                    <span className="ov-admin-text">
+                      <strong>{l.title}</strong>
+                      <small>{l.text}</small>
+                    </span>
+                    <ArrowRight size={14} />
+                  </Link>
+                ))}
+              </div>
+            </Panel>
+          ) : (
+            <Panel
+              title="What you can do"
+              sub="Based on your Roblox rank. Ask an admin if something's missing."
+            >
+              <div className="ov-can">
+                {can.map((p) => (
+                  <Link
+                    key={p.key}
+                    to={`/w/$workspaceId/${PERM_PAGE[p.key] ?? ""}` as "/w/$workspaceId"}
+                    params={{ workspaceId }}
+                    className="ov-can-item"
+                    title={p.text}
+                  >
+                    <Check size={13} /> {p.label}
+                  </Link>
+                ))}
+                {!can.length && (
+                  <p className="mp-foot-hint">You can look around, but not change things.</p>
+                )}
+              </div>
+            </Panel>
+          )}
 
           <Panel
             title="On the wall"
@@ -471,12 +754,61 @@ function QuickActions({
   workspaceId,
   perms,
   waiting,
+  admin,
 }: {
   workspaceId: string;
   perms: Record<string, boolean>;
   waiting: { pendingReview: number } | undefined;
+  admin?: boolean;
 }) {
-  const items = [
+  const adminItems = [
+    perms["review"] && {
+      to: "review",
+      icon: ClipboardCheck,
+      title: "Review queue",
+      text: "Keep or undo punishments with evidence.",
+      badge: waiting?.pendingReview,
+    },
+    {
+      to: "settings",
+      icon: Settings,
+      title: "Workspace basics",
+      text: "Name, Roblox group and weekly quota.",
+    },
+    {
+      to: "settings",
+      search: { tab: "access" },
+      icon: UserPlus,
+      title: "Invite staff",
+      text: "Share an invite and choose what each rank can do.",
+    },
+    {
+      to: "integrations",
+      icon: Cable,
+      title: "Integrations",
+      text: "Roblox, Discord servers and weekly reports.",
+    },
+    {
+      to: "bot",
+      icon: Bot,
+      title: "Discord bot",
+      text: "Roles, commands and the quota report.",
+    },
+    perms["announce"] && {
+      to: "announcements",
+      icon: Megaphone,
+      title: "Post an announcement",
+      text: "Tell every staff member something important.",
+    },
+  ].filter(Boolean) as {
+    to: string;
+    icon: typeof Plane;
+    title: string;
+    text: string;
+    badge?: number;
+    search?: Record<string, string>;
+  }[];
+  const staffItems = [
     perms["review"] && {
       to: "review",
       icon: ClipboardCheck,
@@ -523,9 +855,17 @@ function QuickActions({
     badge?: number;
     search?: Record<string, string>;
   }[];
+  const items = admin ? adminItems : staffItems;
   if (!items.length) return null;
   return (
-    <Panel title="Quick actions" sub="The things you do most, one click away.">
+    <Panel
+      title={admin ? "Admin actions" : "Quick actions"}
+      sub={
+        admin
+          ? "The admin tools you use most, one click away."
+          : "The things you do most, one click away."
+      }
+    >
       <div className="mp-quick-list ov-quick">
         {items.slice(0, 6).map((i) => (
           <QuickLink
@@ -548,17 +888,23 @@ function QuickActions({
 function PortalGrid({
   workspaceId,
   waitingBy,
+  admin,
 }: {
   workspaceId: string;
   waitingBy: Record<string, unknown> | undefined;
+  admin?: boolean;
 }) {
   const ws = useWorkspace(workspaceId).data;
-  const portals = portalsFor(ws?.my_perms);
+  const portals = portalsFor(ws?.my_perms, admin ? "admin" : null);
   if (!portals.length) return null;
   return (
     <Panel
       title="Where everything is"
-      sub="Your workspace is split into portals. You only see the ones your rank can use."
+      sub={
+        admin
+          ? "Your Admin portal comes first. Staff, Moderation and Management are there when you need them."
+          : "Your workspace is split into portals. You only see the ones your rank can use."
+      }
     >
       <div className="ov-portals">
         {portals.map((p) => {

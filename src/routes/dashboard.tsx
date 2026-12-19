@@ -7,9 +7,13 @@ import {
   BadgeCheck,
   Inbox as InboxIcon,
   KeyRound,
+  Flag,
   LayoutGrid,
+  LifeBuoy,
   Plus,
   RefreshCw,
+  ShieldCheck,
+  UsersRound,
 } from "lucide-react";
 import { Inbox, useInbox } from "@/components/mantra/inbox";
 import { VerificationPanel } from "@/components/mantra/verification-panel";
@@ -21,6 +25,7 @@ import { useDisplayName } from "@/components/mantra/user-menu";
 import { ErrorNote } from "@/components/mantra/ui";
 import { LinkAccounts } from "@/components/mantra/link-accounts";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
+import { adminOverview, getMe } from "@/lib/mantra/admin.functions";
 import { getSiteAnnouncements } from "@/lib/mantra/site.functions";
 import { socialMeta } from "@/lib/seo";
 
@@ -58,6 +63,21 @@ function Dashboard() {
     queryFn: () => loadNotices(),
     staleTime: 60000,
   });
+  const loadMe = useServerFn(getMe);
+  const me = useQuery({
+    queryKey: ["me", user?.id],
+    queryFn: () => loadMe(),
+    enabled: !!user,
+    staleTime: 300000,
+  });
+  const siteRole = me.data?.siteRole ?? null;
+  const loadAdminOverview = useServerFn(adminOverview);
+  const adminStats = useQuery({
+    queryKey: ["admin", "overview"],
+    queryFn: () => loadAdminOverview(),
+    enabled: !!siteRole,
+    retry: 1,
+  });
   const list = useQuery({
     queryKey: ["workspaces", user?.id],
     queryFn: () => load(),
@@ -84,6 +104,16 @@ function Dashboard() {
             <p>Pick a workspace or make a new one.</p>
           </div>
           <div className="page-actions">
+            {siteRole && (
+              <Link to="/admin" className="btn btn-light">
+                <ShieldCheck size={15} />
+                {siteRole === "admin"
+                  ? "Admin portal"
+                  : siteRole === "moderator"
+                    ? "Moderation portal"
+                    : "Staff portal"}
+              </Link>
+            )}
             <button className="btn btn-outline" onClick={() => setJoin(true)} disabled={!user}>
               <KeyRound size={15} /> Join with code
             </button>
@@ -94,6 +124,62 @@ function Dashboard() {
         </div>
 
         <LinkAccounts user={user} />
+
+        {siteRole && (
+          <section className="dash-admin" aria-label="Mantra site portal">
+            <div className="dash-admin-head">
+              <span className="dash-admin-icon">
+                <ShieldCheck size={18} />
+              </span>
+              <div className="list-grow">
+                <strong>
+                  {siteRole === "admin"
+                    ? "Mantra admin portal"
+                    : siteRole === "moderator"
+                      ? "Mantra moderation portal"
+                      : "Mantra staff portal"}
+                </strong>
+                <small>
+                  {siteRole === "admin"
+                    ? "Site controls, people, plans and moderation across Mantra."
+                    : siteRole === "moderator"
+                      ? "Review flags, cases, accounts and workspaces across Mantra."
+                      : "Support tickets from people across Mantra."}
+                </small>
+              </div>
+              <Link to="/admin" className="btn btn-light btn-sm">
+                Open portal <ArrowUpRight size={14} />
+              </Link>
+            </div>
+            {adminStats.data && (
+              <div className="dash-admin-stats">
+                {[
+                  { label: "Open tickets", value: adminStats.data.open_tickets, icon: LifeBuoy },
+                  { label: "Flags to review", value: adminStats.data.open_flags, icon: Flag },
+                  { label: "Workspaces", value: adminStats.data.workspaces, icon: LayoutGrid },
+                  { label: "Accounts", value: adminStats.data.users, icon: UsersRound },
+                ].map((s) => (
+                  <Link
+                    key={s.label}
+                    to="/admin"
+                    search={
+                      s.label === "Open tickets"
+                        ? { tab: "support" as const }
+                        : s.label === "Flags to review"
+                          ? { tab: "moderation" as const }
+                          : { tab: "people" as const }
+                    }
+                    className="dash-admin-stat"
+                  >
+                    <s.icon size={15} />
+                    <strong>{s.value.toLocaleString()}</strong>
+                    <span>{s.label}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="dash-tabs segmented" role="tablist">
           {(
