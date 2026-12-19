@@ -36,7 +36,7 @@ import type { ReviewStatus } from "@/lib/mantra/types";
 
 export const Route = createFileRoute("/w/$workspaceId/my-actions")({
   head: () => ({
-    meta: [{ title: "My actions | Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Mantra My actions" }, { name: "robots", content: "noindex" }],
   }),
   component: MyActionsPage,
 });

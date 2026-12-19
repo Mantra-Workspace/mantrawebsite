@@ -16,7 +16,7 @@ import type { Appeal } from "@/lib/mantra/types";
 export const Route = createFileRoute("/appeal")({
   head: () => ({
     meta: [
-      { title: "Appeal a punishment | Mantra" },
+      { title: "Mantra Appeal a punishment" },
       {
         name: "description",
         content: "See actions taken against your Roblox or Discord account and appeal them.",

@@ -27,14 +27,14 @@ export const Route = createFileRoute("/")({
       },
     ],
     meta: [
-      { title: "Mantra · Staff management for Roblox groups" },
+      { title: "Mantra Home" },
       {
         name: "description",
         content:
           "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
       },
       ...socialMeta(
-        "Mantra · Discord and Roblox, in one workspace",
+        "Mantra Home · Discord and Roblox, in one workspace",
         "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
         "/",
       ),

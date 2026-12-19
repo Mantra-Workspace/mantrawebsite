@@ -7,7 +7,7 @@ import { useWorkspace } from "@/lib/mantra/hooks";
 // Only a portal that is locked or doesn't exist shows anything here.
 
 export const Route = createFileRoute("/w/$workspaceId/portal/$portal")({
-  head: () => ({ meta: [{ title: "Portal | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Portal" }, { name: "robots", content: "noindex" }] }),
   component: PortalHome,
 });
 

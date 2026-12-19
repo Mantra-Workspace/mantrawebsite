@@ -85,3 +85,31 @@ html {
     }
   }
 }
+
+
+/* ROUND 4: SMOOTH SCROLL */
+html,
+body {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--mk-nav-h, 68px) + 24px);
+}
+.side,
+.app-content,
+.modal-body,
+.modal,
+.blk-sheet,
+.terms-sheet {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  .side,
+  .app-content,
+  .modal-body,
+  .modal,
+  .blk-sheet,
+  .terms-sheet {
+    scroll-behavior: auto;
+  }
+}

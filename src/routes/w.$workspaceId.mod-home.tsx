@@ -38,7 +38,7 @@ import { useWorkspace } from "@/lib/mantra/hooks";
 
 export const Route = createFileRoute("/w/$workspaceId/mod-home")({
   head: () => ({
-    meta: [{ title: "Moderation home | Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Mantra Moderation home" }, { name: "robots", content: "noindex" }],
   }),
   component: ModHome,
 });

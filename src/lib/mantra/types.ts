@@ -33,6 +33,10 @@ export interface Workspace {
   roblox_group_id: string | null;
   roblox_group_name: string | null;
   roblox_group_icon: string | null;
+  roblox_verify_code?: string | null;
+  roblox_verified_at?: string | null;
+  roblox_api_key_hint?: string | null;
+  roblox_synced_at?: string | null;
   link_code: string | null;
   invite_code: string | null;
   min_staff_rank: number;

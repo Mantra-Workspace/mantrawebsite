@@ -16,7 +16,7 @@ import type { AdonisLog, WorkspaceSummary } from "@/lib/mantra/types";
 
 export const Route = createFileRoute("/w/$workspaceId/adonis")({
   head: () => ({
-    meta: [{ title: "In-game log | Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Mantra In-game log" }, { name: "robots", content: "noindex" }],
   }),
   component: AdonisPage,
 });

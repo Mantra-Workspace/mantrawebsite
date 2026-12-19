@@ -2475,5 +2475,31 @@ alter table public.modbot_cases
   add column if not exists user_avatar text,
   add column if not exists moderator_avatar text;
 
+-- =====================================================================
+-- v10: Integrations. Roblox group verification, the Roblox API key for ranking,
+-- and weekly activity report settings.
+-- =====================================================================
+alter table public.workspaces
+  add column if not exists roblox_verify_code text,
+  add column if not exists roblox_verified_at timestamptz,
+  add column if not exists roblox_api_key_cipher text,
+  add column if not exists roblox_api_key_hint text,
+  add column if not exists roblox_synced_at timestamptz;
 
+-- The Roblox API key is encrypted by the website with MANTRA_TOKEN_KEY, like custom bot tokens.
+-- Nobody can read it back from the website.
 
+create table if not exists public.workspace_reports (
+  workspace_id uuid primary key references public.workspaces(id) on delete cascade,
+  enabled boolean not null default false,
+  channel_id text,
+  weekday int not null default 1 check (weekday between 0 and 6),
+  last_posted_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.workspace_reports enable row level security;
+grant select on public.workspace_reports to authenticated;
+grant all on public.workspace_reports to service_role;
+drop policy if exists workspace_reports_read on public.workspace_reports;
+create policy workspace_reports_read on public.workspace_reports for select to authenticated
+  using (public.mantra_has_role(workspace_id, 'admin'));

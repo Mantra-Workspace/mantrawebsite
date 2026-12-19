@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { applyRobloxRank } from "@/lib/mantra/integrations.functions";
 import {
   ArrowDown,
   ArrowUp,
@@ -28,7 +30,7 @@ import type { ActionKind, StaffAction, StaffMember } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/actions")({
-  head: () => ({ meta: [{ title: "Staff record | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Staff record" }, { name: "robots", content: "noindex" }] }),
   component: ActionsPage,
 });
 
@@ -48,6 +50,7 @@ function ActionsPage() {
   const actions = useRecords<StaffAction>("staff_actions", workspaceId);
   const staff = useRecords<StaffMember>("staff_members", workspaceId);
   const save = useSaveRecord("staff_actions", workspaceId);
+  const rankInRoblox = useServerFn(applyRobloxRank);
   const remove = useDeleteRecord("staff_actions", workspaceId);
   const { name } = useDisplayName();
   const [open, setOpen] = useState(false);
@@ -185,9 +188,25 @@ function ActionsPage() {
               },
               {
                 onSuccess: () => {
+                  const toRank = String(f.get("to_rank") ?? "").trim();
                   setOpen(false);
                   setTarget("");
                   toast.success("Logged.");
+                  if (ranked && member?.roblox_user_id && toRank) {
+                    void rankInRoblox({
+                      data: {
+                        id: workspaceId,
+                        robloxUserId: Number(member.roblox_user_id),
+                        role: toRank,
+                      },
+                    })
+                      .then((r) => toast.success(`Roblox rank changed to ${r.rank}.`))
+                      .catch((e: Error) =>
+                        toast.message("Logged. Roblox rank was not changed.", {
+                          description: e.message,
+                        }),
+                      );
+                  }
                 },
               },
             );
@@ -250,8 +269,8 @@ function ActionsPage() {
           </Field>
           {ranked && (
             <p className="field-hint">
-              This logs the change in Mantra. Change the rank in your Roblox group too, then sync
-              staff.
+              Mantra logs the change. If your group is verified and has a Roblox API key in
+              Integrations, Mantra also changes the rank in Roblox. Otherwise change it there too.
             </p>
           )}
           <div className="form-actions">

@@ -33,7 +33,7 @@ import { can, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks
 import type { ModCase, ModKind } from "@/lib/mantra/types";
 
 export const Route = createFileRoute("/w/$workspaceId/moderation")({
-  head: () => ({ meta: [{ title: "Moderation | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Moderation" }, { name: "robots", content: "noindex" }] }),
   component: ModerationPage,
 });
 

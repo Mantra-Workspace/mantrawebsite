@@ -703,7 +703,7 @@ code {
   position: relative;
   overflow: hidden;
   padding: 26px;
-  border-radius: 20px;
+  border-radius: 10px;
   border: 1px solid var(--m-line);
   background: linear-gradient(180deg, rgb(var(--tc-000000) / 0.035), rgb(var(--tc-000000) / 0.01));
   transition:
@@ -765,7 +765,7 @@ code {
   align-items: flex-end;
   gap: 7px;
   padding: 14px 14px 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: rgb(var(--tc-000000) / 0.02);
   border: 1px solid var(--m-line);
 }
@@ -980,7 +980,7 @@ code {
 .step {
   position: relative;
   padding: 28px;
-  border-radius: 20px;
+  border-radius: 10px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-000000) / 0.02);
 }
@@ -1023,7 +1023,7 @@ code {
   display: flex;
   flex-direction: column;
   padding: 28px;
-  border-radius: 22px;
+  border-radius: 10px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-000000) / 0.02);
 }
@@ -1181,7 +1181,7 @@ code {
   max-width: 1132px;
   margin: 110px auto 0;
   padding: 90px 24px;
-  border-radius: 28px;
+  border-radius: 12px;
   text-align: center;
   overflow: hidden;
   border: 1px solid var(--m-line);
@@ -1409,7 +1409,7 @@ code {
   width: 100%;
   height: 52px;
   padding: 0 18px;
-  border-radius: 14px;
+  border-radius: 8px;
   cursor: pointer;
   font: 600 15px var(--m-font);
   border: 1px solid var(--m-line-2);
@@ -1475,7 +1475,7 @@ code {
   position: relative;
   overflow: hidden;
   margin: 12px;
-  border-radius: 24px;
+  border-radius: 12px;
   border: 1px solid var(--m-line);
   background: radial-gradient(90% 70% at 50% 30%, transparent, transparent 70%), var(--m-bg-2);
   display: grid;
@@ -1560,7 +1560,7 @@ code {
   width: 100%;
   max-width: 440px;
   padding: 34px;
-  border-radius: 24px;
+  border-radius: 12px;
   border: 1px solid var(--m-line-2);
   background: rgb(var(--tc-ffffff) / 0.98);
   backdrop-filter: blur(20px);
@@ -1586,7 +1586,7 @@ code {
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-000000) / 0.02);
   transition: border-color 0.3s;
@@ -1631,7 +1631,7 @@ code {
   place-items: center;
   width: 60px;
   height: 60px;
-  border-radius: 18px;
+  border-radius: 9px;
   background: rgb(var(--tc-0a0a0a));
   color: rgb(var(--tc-ffffff));
   margin-bottom: 18px;
@@ -1809,7 +1809,7 @@ fieldset.bare {
   align-items: center;
   gap: 14px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid rgba(74, 222, 128, 0.25);
   background: rgba(74, 222, 128, 0.04);
   animation: m-rise 0.5s var(--m-ease);
@@ -1905,7 +1905,7 @@ fieldset.bare {
   width: 100%;
   max-width: 480px;
   padding: 26px;
-  border-radius: 20px;
+  border-radius: 10px;
   border: 1px solid var(--m-line-2);
   background: var(--m-panel);
   box-shadow: 0 50px 120px -30px rgba(0, 0, 0, 0.1);
@@ -2106,7 +2106,7 @@ fieldset.bare {
   z-index: 60;
   min-width: 210px;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid var(--m-line-2);
   background: rgb(var(--tc-ffffff) / 0.98);
   backdrop-filter: blur(16px);
@@ -2202,7 +2202,7 @@ fieldset.bare {
   gap: 6px;
   min-height: 210px;
   padding: 22px;
-  border-radius: 20px;
+  border-radius: 10px;
   text-align: left;
   cursor: pointer;
   border: 1px solid var(--m-line);
@@ -2238,7 +2238,7 @@ fieldset.bare {
 .ws-icon-fallback {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: 8px;
   object-fit: cover;
   background: var(--m-panel-2);
   border: 1px solid var(--m-line-2);
@@ -2471,7 +2471,7 @@ fieldset.bare {
 }
 .side-plan {
   padding: 14px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-000000) / 0.02);
 }
@@ -2604,7 +2604,7 @@ fieldset.bare {
   flex-wrap: wrap;
 }
 .card {
-  border-radius: 18px;
+  border-radius: 9px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-000000) / 0.02);
   padding: 20px;
@@ -2657,7 +2657,7 @@ fieldset.bare {
   flex-direction: column;
   gap: 12px;
   padding: 18px;
-  border-radius: 16px;
+  border-radius: 9px;
   border: 1px solid var(--m-line);
   background: linear-gradient(180deg, rgb(var(--tc-000000) / 0.035), rgb(var(--tc-000000) / 0.01));
   animation: m-rise 0.6s var(--m-ease) backwards;
@@ -3236,7 +3236,7 @@ a.stat:hover {
 .connected-guild .ws-icon-fallback {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: 8px;
 }
 .connected-guild > div {
   display: flex;
@@ -3271,7 +3271,7 @@ a.stat:hover {
   align-items: center;
   gap: 14px;
   padding: 14px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid var(--m-line);
   flex-wrap: wrap;
 }
@@ -3401,7 +3401,7 @@ a.stat:hover {
   flex-direction: column;
   gap: 4px;
   padding: 16px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-000000) / 0.02);
   color: var(--m-text);
@@ -3539,7 +3539,7 @@ a.stat:hover {
   align-items: center;
   gap: 10px;
   padding: 16px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px dashed var(--m-line-2);
 }
 .plan-tile span {
@@ -3659,7 +3659,7 @@ a.stat:hover {
     display: flex;
     justify-content: space-around;
     padding: 6px;
-    border-radius: 26px;
+    border-radius: 12px;
   }
   .tab {
     flex: 1;
@@ -3669,7 +3669,7 @@ a.stat:hover {
     gap: 3px;
     padding: 7px 0 6px;
     border: 0;
-    border-radius: 20px;
+    border-radius: 10px;
     background: transparent;
     color: var(--m-muted);
     font: 500 10.5px var(--m-font);
@@ -3687,7 +3687,7 @@ a.stat:hover {
   }
   .app-top {
     margin: calc(8px + env(safe-area-inset-top)) 12px 0;
-    border-radius: 20px;
+    border-radius: 10px;
     border-bottom: 0;
     top: calc(8px + env(safe-area-inset-top));
     background: rgb(var(--tc-ffffff) / 0.55);
@@ -3701,7 +3701,7 @@ a.stat:hover {
   .side {
     margin: 8px;
     height: calc(100vh - 16px);
-    border-radius: 24px;
+    border-radius: 12px;
     border: 1px solid rgb(var(--tc-ffffff) / 0.7);
     background: rgb(var(--tc-ffffff) / 0.7);
     -webkit-backdrop-filter: blur(26px) saturate(1.8);
@@ -3711,7 +3711,7 @@ a.stat:hover {
   .site-nav.is-scrolled,
   .site-nav.is-open {
     margin: 8px 10px 0;
-    border-radius: 20px;
+    border-radius: 10px;
     border: 1px solid rgb(var(--tc-ffffff) / 0.7);
     background: rgb(var(--tc-ffffff) / 0.55);
     -webkit-backdrop-filter: blur(22px) saturate(1.8);
@@ -3726,7 +3726,7 @@ a.stat:hover {
   }
   .site-nav.is-open .site-links {
     top: 64px;
-    border-radius: 18px;
+    border-radius: 9px;
     background: rgb(var(--tc-ffffff) / 0.85);
     -webkit-backdrop-filter: blur(22px);
     backdrop-filter: blur(22px);
@@ -3754,7 +3754,7 @@ a.stat:hover {
   gap: 12px;
   margin-top: 6px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: 8px;
   border: 1px dashed var(--m-line-3);
   color: var(--m-text);
   transition:
@@ -3880,7 +3880,7 @@ a.stat:hover {
   z-index: 60;
   width: 260px;
   padding: 6px;
-  border-radius: 18px;
+  border-radius: 9px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-ffffff) / 0.96);
   -webkit-backdrop-filter: blur(20px);
@@ -3959,7 +3959,7 @@ a.stat:hover {
   width: 100%;
   padding: 8px;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 8px;
   background: transparent;
   color: var(--m-text);
   font: inherit;
@@ -4029,7 +4029,7 @@ a.stat:hover {
   gap: 12px;
   padding: 12px 14px;
   margin-bottom: 10px;
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--m-panel-2);
 }
 .verify-found span {
@@ -4058,7 +4058,7 @@ a.stat:hover {
   justify-content: center;
   gap: 8px;
   padding: 14px 10px;
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--m-panel-2);
   font-weight: 600;
   font-size: 14px;
@@ -4116,7 +4116,7 @@ body {
 .bento-card {
   background: rgb(var(--tc-ffffff));
   border-color: var(--m-line);
-  border-radius: 22px;
+  border-radius: 10px;
 }
 /* Soft icon circle */
 .ic {
@@ -4153,7 +4153,7 @@ body {
   position: relative;
   overflow: hidden;
   padding: 30px;
-  border-radius: 28px;
+  border-radius: 12px;
   border: 1px solid var(--m-line);
   background:
     radial-gradient(70% 90% at 0% 0%, rgba(47, 107, 69, 0.16), transparent 60%),
@@ -4167,7 +4167,7 @@ body {
   flex-wrap: wrap;
 }
 .portal-hero-top .avatar {
-  border-radius: 18px;
+  border-radius: 9px;
   box-shadow: 0 12px 30px -12px rgba(201, 138, 70, 0.6);
 }
 .portal-hero h1 {
@@ -4189,7 +4189,7 @@ body {
 }
 .portal-stat {
   padding: 18px;
-  border-radius: 18px;
+  border-radius: 9px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-ffffff) / 0.7);
   -webkit-backdrop-filter: blur(8px);
@@ -4219,7 +4219,7 @@ body {
   flex-direction: column;
   gap: 4px;
   padding: 22px;
-  border-radius: 22px;
+  border-radius: 10px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-ffffff));
   text-align: left;
@@ -4271,7 +4271,7 @@ body {
   display: flex;
   align-items: center;
   gap: 16px;
-  border-radius: 22px;
+  border-radius: 10px;
   border: 1px solid transparent;
   transition:
     background 0.3s,
@@ -4340,7 +4340,7 @@ body {
     top: 68px;
     left: 0;
     right: 0;
-    border-radius: 20px;
+    border-radius: 10px;
     padding: 8px;
     background: rgb(var(--tc-ffffff) / 0.9);
     -webkit-backdrop-filter: blur(20px);
@@ -4356,7 +4356,7 @@ body {
   gap: 8px;
   padding: 3px 10px 3px 3px;
   border: 1px solid var(--m-line);
-  border-radius: 14px;
+  border-radius: 8px;
   background: rgb(var(--tc-ffffff));
   color: var(--m-text);
   font: 500 14px var(--m-font);
@@ -4390,7 +4390,7 @@ body {
   z-index: 60;
   width: 248px;
   padding: 8px;
-  border-radius: 20px;
+  border-radius: 10px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-ffffff) / 0.97);
   -webkit-backdrop-filter: blur(20px);
@@ -4514,7 +4514,7 @@ body {
     grid-column: 1 / -1;
   }
   .foot-note {
-    border-radius: 16px;
+    border-radius: 9px;
   }
 }
 
@@ -4620,7 +4620,7 @@ body {
   margin-top: 6px;
 }
 .portal-hero-top > .avatar {
-  border-radius: 20px;
+  border-radius: 10px;
   border: 3px solid rgb(var(--tc-ffffff));
   box-shadow: 0 14px 34px -14px rgba(201, 138, 70, 0.7);
 }
@@ -4826,7 +4826,7 @@ body {
   height: calc(100vh - 108px);
   margin: 0 0 16px 16px;
   padding: 14px 12px;
-  border-radius: 26px;
+  border-radius: 12px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-ffffff) / 0.78);
   -webkit-backdrop-filter: blur(18px) saturate(1.5);
@@ -4852,11 +4852,11 @@ body {
   display: none;
 }
 .switcher-btn {
-  border-radius: 16px;
+  border-radius: 9px;
   background: rgb(var(--tc-ffffff));
 }
 .side-plan {
-  border-radius: 18px;
+  border-radius: 9px;
   background: var(--m-panel-2);
   border: 0;
 }
@@ -5046,7 +5046,7 @@ a.stat:hover {
   min-width: 100%;
   max-width: 340px;
   padding: 6px;
-  border-radius: 16px;
+  border-radius: 9px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-ffffff) / 0.98);
   -webkit-backdrop-filter: blur(18px);
@@ -5210,7 +5210,7 @@ a.stat:hover {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  border-radius: 16px;
+  border-radius: 9px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-ffffff));
   font-size: 14px;
@@ -5429,7 +5429,7 @@ tr.is-suspended {
 .code-sample {
   margin: 12px 0 16px;
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: 8px;
   background: rgb(var(--tc-141712));
   color: rgb(var(--tc-e9ede6));
   font-size: 13px;
@@ -5513,7 +5513,7 @@ tr.is-suspended {
   gap: 14px;
   padding: 14px 16px;
   margin-bottom: 18px;
-  border-radius: 18px;
+  border-radius: 9px;
   border: 1px solid var(--m-line);
   background: rgb(var(--tc-ffffff));
 }
@@ -5609,7 +5609,7 @@ tr.is-suspended {
   gap: 12px;
   padding: 8px 12px;
   border: 1px solid var(--m-line);
-  border-radius: 14px;
+  border-radius: 8px;
   background: rgb(var(--tc-ffffff));
   transition: opacity 0.2s;
 }
@@ -5805,7 +5805,7 @@ tr.is-suspended {
   }
   .modal {
     padding: 18px;
-    border-radius: 18px;
+    border-radius: 9px;
   }
   .modal-head {
     margin-bottom: 14px;
@@ -5865,7 +5865,7 @@ tr.is-suspended {
     gap: 10px 12px;
     padding: 14px;
     border: 1px solid var(--m-line);
-    border-radius: 16px;
+    border-radius: 9px;
     background: var(--m-panel, rgb(var(--tc-000000) / 0.02));
   }
   .staff-table td {

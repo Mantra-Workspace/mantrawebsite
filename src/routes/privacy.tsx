@@ -7,13 +7,13 @@ export const Route = createFileRoute("/privacy")({
   head: () => ({
     links: [canonicalLink("/privacy")],
     meta: [
-      { title: "Privacy | Mantra" },
+      { title: "Mantra Privacy" },
       {
         name: "description",
         content: "What Mantra collects, who can see it and how to delete it.",
       },
       ...socialMeta(
-        "Privacy | Mantra",
+        "Mantra Privacy",
         "What Mantra collects, who can see it and how to delete it.",
         "/privacy",
       ),

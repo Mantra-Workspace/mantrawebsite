@@ -99,7 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "author", content: "Mantra" },
       ...socialMeta(
-        "Mantra · Discord and Roblox, in one workspace",
+        "Mantra Home · Discord and Roblox, in one workspace",
         "Staff management, activity tracking, sessions and a Discord bot for Roblox communities.",
       ),
     ],

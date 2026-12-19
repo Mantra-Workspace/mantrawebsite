@@ -62,7 +62,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
 ];
 
 export const Route = createFileRoute("/w/$workspaceId/settings")({
-  head: () => ({ meta: [{ title: "Settings | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Settings" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (search: Record<string, unknown>): { tab?: SettingsTab } =>
     ["start", "access", "sessions", "connections", "plan"].includes(String(search["tab"]))
       ? { tab: search["tab"] as SettingsTab }

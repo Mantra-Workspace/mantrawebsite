@@ -12,7 +12,7 @@ export function NotFoundPage({
   text?: string;
 }) {
   useEffect(() => {
-    document.title = "Page not found | Mantra";
+    document.title = "Mantra Page not found";
   }, []);
   const links = [
     { to: "/features" as const, label: "Features", icon: LayoutGrid, hint: "What Mantra does" },

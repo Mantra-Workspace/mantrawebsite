@@ -14,7 +14,7 @@ import { usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
 
 export const Route = createFileRoute("/w/$workspaceId/players")({
   head: () => ({
-    meta: [{ title: "Player history | Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Mantra Player history" }, { name: "robots", content: "noindex" }],
   }),
   component: PlayersPage,
 });
