@@ -12,6 +12,36 @@ import {
   sessionCookieHeader,
 } from "./oauth.server";
 import { checkPin } from "./pin.server";
+import {
+  LOCAL_ADMIN_EMAIL,
+  LOCAL_ADMIN_ID,
+  LOCAL_ADMIN_PASSWORD,
+  LOCAL_WORKSPACE_ID,
+} from "./local-dev";
+import { isLocalDevRequest } from "./local-dev.server";
+
+/** Dev-only one-click / email+password local admin sign-in (localhost + dev mode only). */
+export const localLogin = createServerFn({ method: "POST" })
+  .inputValidator(
+    z
+      .object({ email: z.string().optional(), password: z.string().optional() })
+      .optional(),
+  )
+  .handler(async ({ data }) => {
+    const request = getRequest();
+    if (!isLocalDevRequest()) {
+      throw new Error("Local login is only available in local development on localhost.");
+    }
+    if (data?.email !== undefined && data.email.trim().toLowerCase() !== LOCAL_ADMIN_EMAIL) {
+      throw new Error(`Use the local admin email: ${LOCAL_ADMIN_EMAIL}.`);
+    }
+    if (data?.password !== undefined && data.password !== LOCAL_ADMIN_PASSWORD) {
+      throw new Error("That local admin password is not correct.");
+    }
+    setResponseHeader("Cache-Control", "private, no-store");
+    setResponseHeader("Set-Cookie", await sessionCookieHeader(LOCAL_ADMIN_ID, "discord", request));
+    return { ok: true, workspaceId: LOCAL_WORKSPACE_ID };
+  });
 
 export type SessionUserInfo = {
   id: string;

@@ -3,7 +3,10 @@
 // Format: base64(iv) + "." + base64(ciphertext with auth tag)
 
 function keyBytes() {
-  const raw = process.env["MANTRA_TOKEN_KEY"];
+  // Dev-only fallback so token fields work in local development without extra setup.
+  const raw =
+    process.env["MANTRA_TOKEN_KEY"] ??
+    (process.env["NODE_ENV"] === "development" ? btoa("0123456789abcdef0123456789abcdef") : undefined);
   if (!raw)
     throw new Error("The server is missing MANTRA_TOKEN_KEY, so custom bots are turned off.");
   const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));

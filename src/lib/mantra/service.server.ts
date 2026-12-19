@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { supabasePublishableKey, supabaseUrl } from "./public-env.server";
+import { hasLocalSessionCookie, localSupabase } from "./local-dev.server";
 
 // Server-only Supabase clients. This file must never be imported from browser code
 // (the .server.ts suffix keeps it out of client bundles).
@@ -37,6 +38,10 @@ export function anonClient() {
  * so permission checks inside the database work for website (cookie) logins too.
  */
 export function serviceClient(actingUser?: string) {
+  // Dev-only local mock: used when a local admin signed in on localhost in dev mode.
+  if (hasLocalSessionCookie()) {
+    return localSupabase() as unknown as ReturnType<typeof createClient>;
+  }
   const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
   if (!key) throw new Error("The server is missing SUPABASE_SERVICE_ROLE_KEY.");
   return createClient(url(), key, {

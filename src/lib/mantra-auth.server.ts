@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { supabasePublishableKey, supabaseUrl } from "./mantra/public-env.server";
 import { getSessionFromRequest, loadSessionUser, type SessionUser } from "./mantra/oauth.server";
 import { serviceClient } from "./mantra/service.server";
+import { LOCAL_ADMIN_ID } from "./mantra/local-dev";
+import { isLocalDevRequest, localSupabase } from "./mantra/local-dev.server";
 
 // Server-function auth. Two kinds of sign-in are accepted:
 // 1. Our own signed session cookie (Discord / Roblox OAuth handled by the website).
@@ -18,6 +20,17 @@ export const requireMantraAuth = createMiddleware({ type: "function" }).server(a
     const user = await loadSessionUser(session.uid);
     if (!user) throw new Error("Please sign in again.");
     setResponseHeader("Cache-Control", "private, no-store");
+    // Dev-only local admin session: use the seeded in-memory mock instead of Supabase.
+    if (session.uid === LOCAL_ADMIN_ID && isLocalDevRequest()) {
+      return next({
+        context: {
+          supabase: localSupabase() as unknown as ReturnType<typeof serviceClient>,
+          userId: user.id,
+          user,
+          session: "cookie" as "cookie" | "supabase",
+        },
+      });
+    }
     return next({
       context: {
         supabase: serviceClient(user.id),
