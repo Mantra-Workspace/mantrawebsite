@@ -2142,3 +2142,13 @@ button.mp-stat.is-active {
     animation: none;
   }
 }
+
+/* Quick actions on the overview: a grid of big buttons */
+.ov-quick {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+@media (max-width: 640px) {
+  .ov-quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

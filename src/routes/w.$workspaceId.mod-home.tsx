@@ -374,7 +374,7 @@ function TodoTile({
       params={{ workspaceId }}
       className={`mp-todo-tile tone-${tone}`}
     >
-      <strong>{value ?? "–"}</strong>
+      <strong>{value ?? "..."}</strong>
       <small>{label}</small>
     </Link>
   );

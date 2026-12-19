@@ -698,7 +698,7 @@ function PortalHero({ role }: { role: Exclude<SiteRole, null> }) {
         {stats.map((s) => (
           <div key={s.label} className="portal-stat">
             <s.icon size={17} />
-            <strong>{s.value === undefined ? "–" : s.value.toLocaleString()}</strong>
+            <strong>{s.value === undefined ? "..." : s.value.toLocaleString()}</strong>
             <span>{s.label}</span>
           </div>
         ))}
@@ -836,11 +836,11 @@ function SupportTab() {
                 <div className="list-grow">
                   <strong>{g.subject}</strong>
                   <small className="muted">
-                    {g.name} ·{" "}
+                    {g.name},{" "}
                     <a className="link" href={`mailto:${g.email}`}>
                       {g.email}
-                    </a>{" "}
-                    · {topicInfo[g.topic]?.label ?? g.topic} · {timeAgo(g.created_at)}
+                    </a>
+                    , {topicInfo[g.topic]?.label ?? g.topic}, {timeAgo(g.created_at)}
                   </small>
                 </div>
                 <Select
@@ -1153,9 +1153,9 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
                           {w.name}
                         </Link>
                         <small>
-                          {w.roblox_group_name ?? "No group"} ·{" "}
+                          {w.roblox_group_name ?? "No group"},{" "}
                           {w.bot_connected_at ? "bot connected" : "no bot"}
-                          {w.suspended_at ? " · suspended" : ""}
+                          {w.suspended_at ? ", suspended" : ""}
                         </small>
                       </span>
                     </div>
@@ -1444,8 +1444,8 @@ function PlanCard({ p }: { p: PlanLimits }) {
         <div>
           <h2>{planLabel(draft)}</h2>
           <p>
-            <code>{p.plan}</code> · based on {draft.base_tier}
-            {draft.is_public ? "" : " · private"}
+            <code>{p.plan}</code>, based on {draft.base_tier}
+            {draft.is_public ? "" : ", private"}
           </p>
         </div>
         {!builtIn && (
@@ -1629,7 +1629,7 @@ function RequestsTab() {
               #{r.number} {r.title}
             </strong>
             <small>
-              {r.workspace?.name ?? "Workspace"} · {r.kind === "bot" ? "Bot" : "Website"} ·{" "}
+              {r.workspace?.name ?? "Workspace"}, {r.kind === "bot" ? "Bot" : "Website"},{" "}
               {timeAgo(r.created_at)}
             </small>
             <p className="request-details">{r.details}</p>
@@ -1706,7 +1706,7 @@ function AnnouncementsTab() {
               <div className="list-grow">
                 <strong>{a.title}</strong>
                 <small>
-                  {a.body || "No extra text"} · {timeAgo(a.created_at)}
+                  {a.body || "No extra text"}, {timeAgo(a.created_at)}
                 </small>
               </div>
               <Toggle
@@ -1816,8 +1816,8 @@ function InquiriesTab() {
                   <small className="muted">
                     <a className="link" href={`mailto:${r.email}`}>
                       {r.email}
-                    </a>{" "}
-                    · {timeAgo(r.created_at)}
+                    </a>
+                    , {timeAgo(r.created_at)}
                   </small>
                 </div>
                 <span className={`chip ${r.plan === "ultra" ? "chip-plan" : ""}`}>

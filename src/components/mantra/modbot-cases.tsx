@@ -219,7 +219,7 @@ export function ModHomeTab({
                   className="mp-todo-tile tone-amber"
                   onClick={() => onOpen("modreview")}
                 >
-                  <strong>{queue.data ? ready.length : "–"}</strong>
+                  <strong>{queue.data ? ready.length : "..."}</strong>
                   <small>Ready to review</small>
                 </button>
               )}
@@ -228,7 +228,7 @@ export function ModHomeTab({
                 className="mp-todo-tile tone-green"
                 onClick={() => onOpen("modactions")}
               >
-                <strong>{mine.data ? myNeeds : "–"}</strong>
+                <strong>{mine.data ? myNeeds : "..."}</strong>
                 <small>Missing my evidence</small>
               </button>
             </div>

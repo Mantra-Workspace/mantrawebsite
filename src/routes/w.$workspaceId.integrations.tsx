@@ -65,7 +65,13 @@ function inviteUrl(clientId: string | null) {
   return u.toString();
 }
 
-function CopyButton({ value, className = "btn btn-ghost btn-sm" }: { value: string; className?: string }) {
+function CopyButton({
+  value,
+  className = "btn btn-ghost btn-sm",
+}: {
+  value: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -184,7 +190,8 @@ function RobloxGroupSection({
   });
   const syncMut = useMutation({
     mutationFn: () => sync({ data: { id: ws.id } }),
-    onSuccess: (r) => onDone(`Synced ${r.name}: ${r.memberCount.toLocaleString()} members, ${r.roles} ranks.`),
+    onSuccess: (r) =>
+      onDone(`Synced ${r.name}: ${r.memberCount.toLocaleString()} members, ${r.roles} ranks.`),
     onError: (e) => toast.error(e.message),
   });
   const unlinkMut = useMutation({
@@ -215,7 +222,10 @@ function RobloxGroupSection({
       <div className="card-head">
         <div>
           <h2>Roblox groups</h2>
-          <p>Link the group this workspace runs. Verify it, then add an API key so Mantra can rank people.</p>
+          <p>
+            Link the group this workspace runs. Verify it, then add an API key so Mantra can rank
+            people.
+          </p>
         </div>
         <button type="button" className="btn btn-light btn-sm" onClick={() => setLinkOpen(true)}>
           {g.id ? "Change group" : "Link group"}
@@ -252,22 +262,18 @@ function RobloxGroupSection({
                 </span>
               </div>
               <small>
-                <a
-                  href={`https://www.roblox.com/groups/${g.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                <a href={`https://www.roblox.com/groups/${g.id}`} target="_blank" rel="noreferrer">
                   Group {g.id} <ArrowUpRight size={11} />
                 </a>
                 {live ? (
                   <>
-                    {" "}· owner {live.ownerName ?? "?"} · {live.memberCount.toLocaleString()} members ·{" "}
+                    , owner {live.ownerName ?? "?"}, {live.memberCount.toLocaleString()} members,{" "}
                     {live.roles} ranks
                   </>
                 ) : (
-                  d.liveError && <> · {d.liveError}</>
+                  d.liveError && <>, {d.liveError}</>
                 )}
-                {" "}· synced {g.syncedAt ? timeAgo(g.syncedAt) : "never"}
+                , synced {g.syncedAt ? timeAgo(g.syncedAt) : "never"}
               </small>
             </div>
           </div>
@@ -450,7 +456,10 @@ function RobloxGroupSection({
             linkMut.mutate();
           }}
         >
-          <Field label="Group ID or link" hint="For example 1234567 or https://www.roblox.com/groups/1234567/...">
+          <Field
+            label="Group ID or link"
+            hint="For example 1234567 or https://www.roblox.com/groups/1234567/..."
+          >
             <input
               value={groupInput}
               onChange={(e) => setGroupInput(e.target.value)}
@@ -507,11 +516,7 @@ function RobloxGroupSection({
   );
 }
 
-function DiscordSection({
-  ws,
-}: {
-  ws: NonNullable<ReturnType<typeof useWorkspace>["data"]>;
-}) {
+function DiscordSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>["data"]> }) {
   const loadSettings = useServerFn(getSiteSettings);
   const settings = useQuery({ queryKey: ["site-settings"], queryFn: () => loadSettings() });
   const url = inviteUrl(settings.data?.discordClientId ?? null);
@@ -585,11 +590,7 @@ function DiscordSection({
 
 type ReportData = Awaited<ReturnType<typeof getReportSettings>>;
 
-function ReportSection({
-  ws,
-}: {
-  ws: NonNullable<ReturnType<typeof useWorkspace>["data"]>;
-}) {
+function ReportSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>["data"]> }) {
   const load = useServerFn(getReportSettings);
   const save = useServerFn(saveReportSettings);
   const loadActivity = useServerFn(activitySummary);
@@ -636,15 +637,15 @@ function ReportSection({
   const top = (a?.people ?? []).slice(0, 5);
   const text = a
     ? [
-        `Mantra weekly activity — ${ws.name}`,
+        `Mantra weekly activity: ${ws.name}`,
         `Week ending ${new Date().toLocaleDateString()}`,
         `Time in game: ${formatMinutes(a.totalMinutes)}${a.mode !== "discord" ? "" : " (Discord only)"}`,
-        `Messages: ${a.totalMessages.toLocaleString()} · Points: ${a.totalPoints.toLocaleString()}`,
+        `Messages: ${a.totalMessages.toLocaleString()}, Points: ${a.totalPoints.toLocaleString()}`,
         "",
         "Top activity:",
         ...top.map(
           (p, i) =>
-            `${i + 1}. ${p.roblox_username} — ${p.points.toLocaleString()} points (${formatMinutes(p.minutes)}${p.messages ? `, ${p.messages.toLocaleString()} messages` : ""})`,
+            `${i + 1}. ${p.roblox_username}: ${p.points.toLocaleString()} points (${formatMinutes(p.minutes)}${p.messages ? `, ${p.messages.toLocaleString()} messages` : ""})`,
         ),
       ].join("\n")
     : "";
@@ -653,9 +654,7 @@ function ReportSection({
     <section className="card section-card">
       <div className="card-head">
         <div>
-          <h2>
-            Activity reports {!d.allowed && <span className="chip chip-plan">Pro</span>}
-          </h2>
+          <h2>Activity reports {!d.allowed && <span className="chip chip-plan">Pro</span>}</h2>
           <p>A weekly summary of activity posted to a Discord channel.</p>
         </div>
         <span className={`chip ${d.report.enabled && d.allowed ? "chip-active" : "chip-pending"}`}>
@@ -665,8 +664,7 @@ function ReportSection({
 
       {!d.allowed ? (
         <p className="muted">
-          Weekly activity reports are part of Pro and Ultra.{" "}
-          <Link to="/pricing">See plans</Link>.
+          Weekly activity reports are part of Pro and Ultra. <Link to="/pricing">See plans</Link>.
         </p>
       ) : !d.ready ? (
         <div className="note note-warn">
@@ -710,10 +708,7 @@ function ReportSection({
                 </select>
               </Field>
               <Field label="Day" hint="The report goes out on this day each week (UTC).">
-                <select
-                  value={cur.weekday}
-                  onChange={(e) => setWeekday(Number(e.target.value))}
-                >
+                <select value={cur.weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
                   {WEEKDAYS.map((day, i) => (
                     <option key={day} value={i}>
                       {day}

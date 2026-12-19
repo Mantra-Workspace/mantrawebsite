@@ -87,7 +87,9 @@ function AuditPage() {
         category: "records",
         label: a.kind[0]?.toUpperCase() + a.kind.slice(1),
         title: `${a.target_name}${a.to_rank ? ` → ${a.to_rank}` : ""}`,
-        detail: [a.reason, a.created_by_name && `by ${a.created_by_name}`].filter(Boolean).join(" · "),
+        detail: [a.reason, a.created_by_name && `by ${a.created_by_name}`]
+          .filter(Boolean)
+          .join(", "),
         to: `${base}/actions`,
         icon: Gavel,
       });
@@ -96,9 +98,9 @@ function AuditPage() {
         id: `m-${c.id}`,
         at: c.created_at,
         category: "moderation",
-        label: `Case #${c.number} · ${c.kind}`,
+        label: `Case #${c.number}, ${c.kind}`,
         title: c.target_name,
-        detail: [c.reason, c.moderator_name && `by ${c.moderator_name}`].filter(Boolean).join(" · "),
+        detail: [c.reason, c.moderator_name && `by ${c.moderator_name}`].filter(Boolean).join(", "),
         to: `${base}/moderation`,
         icon: ShieldAlert,
       });
@@ -107,9 +109,9 @@ function AuditPage() {
         id: `s-${s.id}`,
         at: s.starts_at,
         category: "sessions",
-        label: `Session · ${s.kind}`,
+        label: `Session, ${s.kind}`,
         title: s.title,
-        detail: `${new Date(s.starts_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${s.host_name ? ` · host ${s.host_name}` : ""} · ${s.status}`,
+        detail: `${new Date(s.starts_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${s.host_name ? `, host ${s.host_name}` : ""}, ${s.status}`,
         to: `${base}/sessions`,
         icon: CalendarDays,
       });
@@ -118,9 +120,9 @@ function AuditPage() {
         id: `n-${n.id}`,
         at: n.created_at,
         category: "leave",
-        label: `Leave · ${n.status}`,
+        label: `Leave, ${n.status}`,
         title: n.member_name,
-        detail: `${n.starts_on} to ${n.ends_on} · ${n.reason}`,
+        detail: `${n.starts_on} to ${n.ends_on}, ${n.reason}`,
         to: `${base}/notices`,
         icon: Plane,
       });
@@ -142,7 +144,9 @@ function AuditPage() {
         category: "content",
         label: "Announcement",
         title: a.title,
-        detail: [a.author_name && `by ${a.author_name}`, a.body.slice(0, 90)].filter(Boolean).join(" · "),
+        detail: [a.author_name && `by ${a.author_name}`, a.body.slice(0, 90)]
+          .filter(Boolean)
+          .join(", "),
         to: `${base}/announcements`,
         icon: Megaphone,
       });
@@ -151,9 +155,9 @@ function AuditPage() {
         id: `st-${m.id}`,
         at: m.synced_at,
         category: "staff",
-        label: `Staff · ${m.status}`,
+        label: `Staff, ${m.status}`,
         title: m.display_name ?? m.roblox_username,
-        detail: `${m.rank_name} (rank ${m.rank_number}) · last synced`,
+        detail: `${m.rank_name} (rank ${m.rank_number}), last synced`,
         to: `${base}/staff`,
         icon: UsersRound,
       });
@@ -176,7 +180,11 @@ function AuditPage() {
       (!needle || `${e.label} ${e.title} ${e.detail}`.toLowerCase().includes(needle)),
   );
   const loading =
-    actions.isPending || mods.isPending || sessions.isPending || notices.isPending || documents.isPending;
+    actions.isPending ||
+    mods.isPending ||
+    sessions.isPending ||
+    notices.isPending ||
+    documents.isPending;
   const error = actions.error ?? mods.error ?? sessions.error ?? notices.error ?? documents.error;
 
   return (
@@ -238,7 +246,11 @@ function AuditPage() {
                 Clear filters
               </button>
             ) : (
-              <Link to="/w/$workspaceId/staff" params={{ workspaceId }} className="btn btn-light btn-sm">
+              <Link
+                to="/w/$workspaceId/staff"
+                params={{ workspaceId }}
+                className="btn btn-light btn-sm"
+              >
                 Go to staff
               </Link>
             )

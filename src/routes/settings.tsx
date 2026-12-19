@@ -85,7 +85,7 @@ function SettingsPage() {
                 <h2>{name}</h2>
                 <p>
                   @{handle}
-                  {q.data.email ? ` · ${q.data.email}` : ""}
+                  {q.data.email ? `, ${q.data.email}` : ""}
                 </p>
                 <small>
                   Your name and picture come from Discord and Roblox. Change them there and they

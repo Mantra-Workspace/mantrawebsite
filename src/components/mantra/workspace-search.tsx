@@ -63,11 +63,7 @@ export function WorkspaceSearchButton({ workspaceId }: { workspaceId: string }) 
         <span>Search workspace</span>
         <kbd>/</kbd>
       </button>
-      <WorkspaceSearchModal
-        workspaceId={workspaceId}
-        open={open}
-        onClose={() => setOpen(false)}
-      />
+      <WorkspaceSearchModal workspaceId={workspaceId} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -102,7 +98,7 @@ function WorkspaceSearchModal({
         key: `staff-${s.id}`,
         group: "Staff",
         title: s.display_name ?? s.roblox_username,
-        sub: `@${s.roblox_username} · ${s.rank_name} · ${s.status}`,
+        sub: `@${s.roblox_username}, ${s.rank_name}, ${s.status}`,
         icon: UsersRound,
         to: `${base}/staff`,
       });
@@ -111,7 +107,7 @@ function WorkspaceSearchModal({
         key: `session-${s.id}`,
         group: "Sessions",
         title: s.title,
-        sub: `${s.kind} · ${new Date(s.starts_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
+        sub: `${s.kind}, ${new Date(s.starts_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`,
         icon: CalendarDays,
         to: `${base}/sessions`,
       });
@@ -137,7 +133,7 @@ function WorkspaceSearchModal({
       out.push({
         key: `action-${a.id}`,
         group: "Staff record",
-        title: `${a.target_name} · ${a.kind}`,
+        title: `${a.target_name}, ${a.kind}`,
         sub: a.reason,
         icon: Gavel,
         to: `${base}/actions`,
@@ -146,8 +142,8 @@ function WorkspaceSearchModal({
       out.push({
         key: `case-${c.id}`,
         group: "Moderation",
-        title: `${c.target_name} · ${c.kind}`,
-        sub: `#${c.number} · ${c.reason}`,
+        title: `${c.target_name}, ${c.kind}`,
+        sub: `#${c.number}, ${c.reason}`,
         icon: ShieldAlert,
         to: `${base}/moderation`,
       });
@@ -164,13 +160,12 @@ function WorkspaceSearchModal({
 
   const needle = q.trim().toLowerCase();
   const shown = needle
-    ? hits.filter((h) => `${h.title} ${h.sub} ${h.group}`.toLowerCase().includes(needle)).slice(0, 24)
+    ? hits
+        .filter((h) => `${h.title} ${h.sub} ${h.group}`.toLowerCase().includes(needle))
+        .slice(0, 24)
     : [];
   const loading =
-    staff.isPending ||
-    sessions.isPending ||
-    documents.isPending ||
-    announcements.isPending;
+    staff.isPending || sessions.isPending || documents.isPending || announcements.isPending;
 
   return (
     <Modal open={open} onClose={onClose} title="Search workspace" wide>
@@ -209,7 +204,7 @@ function WorkspaceSearchModal({
                 <span className="list-grow">
                   <strong>{h.title}</strong>
                   <small>
-                    {h.group} · {h.sub}
+                    {h.group}, {h.sub}
                   </small>
                 </span>
               </Link>

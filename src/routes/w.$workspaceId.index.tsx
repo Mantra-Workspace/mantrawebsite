@@ -3,6 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRight,
+  CalendarPlus,
+  ClipboardCheck,
+  Megaphone,
+  TrendingUp,
+  UserPlus,
   BadgeCheck,
   CalendarClock,
   Check,
@@ -19,7 +24,7 @@ import { MusicCornerCard } from "@/components/mantra/music-corner";
 import { portalsFor } from "@/components/mantra/portals";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { useDisplayName } from "@/components/mantra/user-menu";
-import { ModHero, Notice, Panel, StatRow, ViewAll } from "@/components/mantra/mod-kit";
+import { ModHero, Notice, Panel, QuickLink, StatRow, ViewAll } from "@/components/mantra/mod-kit";
 import { PERMS, type Perm } from "@/lib/mantra/perms";
 import { activitySummary } from "@/lib/mantra/api.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
@@ -179,7 +184,7 @@ function Overview() {
                 params={{ workspaceId }}
                 className="mp-todo-tile tone-green"
               >
-                <strong>{activity.data ? formatPoints(myPoints) : "–"}</strong>
+                <strong>{activity.data ? formatPoints(myPoints) : "..."}</strong>
                 <small>Your points</small>
               </Link>
               <Link
@@ -226,6 +231,8 @@ function Overview() {
           text="Nothing is waiting on you right now."
         />
       )}
+
+      <QuickActions workspaceId={workspaceId} perms={ws.my_perms} waiting={s} />
 
       <StatRow
         onPick={go}
@@ -456,6 +463,84 @@ function Overview() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The everyday jobs this person's rank can do, one click each. */
+function QuickActions({
+  workspaceId,
+  perms,
+  waiting,
+}: {
+  workspaceId: string;
+  perms: Record<string, boolean>;
+  waiting: { pendingReview: number } | undefined;
+}) {
+  const items = [
+    perms["review"] && {
+      to: "review",
+      icon: ClipboardCheck,
+      title: "Review punishments",
+      text: "Keep or undo what moderators did in game.",
+      badge: waiting?.pendingReview,
+    },
+    perms["sessions"] && {
+      to: "sessions",
+      icon: CalendarPlus,
+      title: "Plan a session",
+      text: "Pick a time and open slots for co-hosts and helpers.",
+    },
+    perms["records"] && {
+      to: "actions",
+      icon: TrendingUp,
+      title: "Promote or warn someone",
+      text: "Add a promotion, demotion, warning or note.",
+    },
+    perms["announce"] && {
+      to: "announcements",
+      icon: Megaphone,
+      title: "Post an announcement",
+      text: "Tell every staff member something important.",
+    },
+    perms["admin"] && {
+      to: "settings",
+      search: { tab: "access" },
+      icon: UserPlus,
+      title: "Invite staff",
+      text: "Share an invite and choose what each rank can do.",
+    },
+    perms["leave_request"] && {
+      to: "notices",
+      icon: Plane,
+      title: "Ask for time off",
+      text: "So nobody counts you as inactive while you're away.",
+    },
+  ].filter(Boolean) as {
+    to: string;
+    icon: typeof Plane;
+    title: string;
+    text: string;
+    badge?: number;
+    search?: Record<string, string>;
+  }[];
+  if (!items.length) return null;
+  return (
+    <Panel title="Quick actions" sub="The things you do most, one click away.">
+      <div className="mp-quick-list ov-quick">
+        {items.slice(0, 6).map((i) => (
+          <QuickLink
+            key={i.title}
+            workspaceId={workspaceId}
+            to={i.to}
+            icon={i.icon}
+            title={i.title}
+            text={i.text}
+            badge={i.badge}
+            search={i.search}
+          />
+        ))}
+      </div>
+    </Panel>
   );
 }
 

@@ -138,7 +138,7 @@ function ModerationPage() {
                   </span>
                   {label}
                 </span>
-                <strong>{cases.data ? n : "–"}</strong>
+                <strong>{cases.data ? n : "..."}</strong>
               </div>
             ))}
           </div>
@@ -217,7 +217,7 @@ function ModerationPage() {
                         <strong>{c.target_name}</strong>{" "}
                         <span className={`chip chip-${K.tone}`}>{K.label}</span>
                         {c.duration_minutes ? (
-                          <span className="muted"> · {formatDuration(c.duration_minutes)}</span>
+                          <span className="muted">, {formatDuration(c.duration_minutes)}</span>
                         ) : null}
                       </div>
                       <small>{c.reason}</small>
@@ -225,7 +225,7 @@ function ModerationPage() {
                     <div className="case-meta">
                       <span className="case-no">#{c.number}</span>
                       <small className="muted">
-                        {c.moderator_name ?? (c.source === "auto" ? "Mantra" : "Unknown")} ·{" "}
+                        {c.moderator_name ?? (c.source === "auto" ? "Mantra" : "Unknown")},{" "}
                         {timeAgo(c.created_at)}
                       </small>
                     </div>

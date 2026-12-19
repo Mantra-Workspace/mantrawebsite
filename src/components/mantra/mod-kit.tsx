@@ -82,7 +82,7 @@ export function StatRow({
               <s.icon size={16} />
             </span>
             <strong>
-              {typeof s.value === "number" ? <CountUp value={s.value} /> : (s.value ?? "–")}
+              {typeof s.value === "number" ? <CountUp value={s.value} /> : (s.value ?? "...")}
             </strong>
             <span className="mp-stat-label">{s.label}</span>
             <small>{s.sub}</small>
@@ -326,6 +326,7 @@ export function QuickLink({
   title,
   text,
   badge,
+  search,
 }: {
   workspaceId: string;
   to: string;
@@ -333,11 +334,13 @@ export function QuickLink({
   title: string;
   text: string;
   badge?: number | undefined;
+  search?: Record<string, string> | undefined;
 }) {
   return (
     <Link
       to={`/w/$workspaceId/${to}` as "/w/$workspaceId"}
       params={{ workspaceId }}
+      {...(search ? { search: search as never } : {})}
       className="mp-quick"
     >
       <span className="mp-icon tone-green">

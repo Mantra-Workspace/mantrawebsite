@@ -30,7 +30,9 @@ import type { ActionKind, StaffAction, StaffMember } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/actions")({
-  head: () => ({ meta: [{ title: "Mantra Staff record" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Mantra Staff record" }, { name: "robots", content: "noindex" }],
+  }),
   component: ActionsPage,
 });
 
@@ -107,10 +109,7 @@ function ActionsPage() {
           }
           action={
             actions.data?.length ? (
-              <button
-                className="btn btn-outline btn-sm"
-                onClick={() => setFilter("all")}
-              >
+              <button className="btn btn-outline btn-sm" onClick={() => setFilter("all")}>
                 Show all
               </button>
             ) : manager ? (
@@ -140,7 +139,7 @@ function ActionsPage() {
                     ) : null}
                     <span className="grow" />
                     <small className="muted">
-                      {a.created_by_name ? `by ${a.created_by_name} · ` : ""}
+                      {a.created_by_name ? `by ${a.created_by_name}, ` : ""}
                       {timeAgo(a.created_at)}
                     </small>
                     {manager && (
@@ -232,7 +231,7 @@ function ActionsPage() {
           <Field
             label="Staff member"
             hint={
-              member ? `${member.rank_name} · rank ${member.rank_number}` : "Type a Roblox username"
+              member ? `${member.rank_name}, rank ${member.rank_number}` : "Type a Roblox username"
             }
           >
             <input

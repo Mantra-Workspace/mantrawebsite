@@ -97,7 +97,7 @@ function JoinPage() {
                 <div className="join-rank">
                   <span>Your rank</span>
                   <strong>
-                    {d.roleName} · {d.rank}
+                    {d.roleName}, {d.rank}
                   </strong>
                 </div>
               )}

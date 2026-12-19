@@ -185,7 +185,7 @@ function ActivityPage() {
                             `last seen ${timeAgo(p.last_seen)}`,
                           ]
                             .filter(Boolean)
-                            .join(" · ")}
+                            .join(", ")}
                         </small>
                         <span className={`quota-bar ${pct >= 100 ? "is-met" : ""}`}>
                           <i style={{ width: `${pct}%` }} />
@@ -218,7 +218,7 @@ function ActivityPage() {
                           </small>
                         </div>
                         <span className="muted">
-                          {formatMinutes(r.minutes)} · {formatPoints(r.minutes * POINTS_PER_MINUTE)}{" "}
+                          {formatMinutes(r.minutes)}, {formatPoints(r.minutes * POINTS_PER_MINUTE)}{" "}
                           pts
                         </span>
                       </div>

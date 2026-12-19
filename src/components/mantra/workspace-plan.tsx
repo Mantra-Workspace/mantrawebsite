@@ -44,7 +44,8 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
       <div className="meter-top">
         <span>{label}</span>
         <strong>
-          {used.toLocaleString()} {limit === null ? "· unlimited" : `of ${limit.toLocaleString()}`}
+          {used.toLocaleString()}
+          {limit === null ? ", unlimited" : ` of ${limit.toLocaleString()}`}
         </strong>
       </div>
       <div className={`progress ${pct >= 90 ? "is-full" : ""}`}>
@@ -251,8 +252,8 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
               <div className="list-grow">
                 <strong>{k.name}</strong>
                 <small>
-                  <code>{k.prefix}…</code> · made {timeAgo(k.created_at)}
-                  {k.last_used_at ? ` · last used ${timeAgo(k.last_used_at)}` : " · never used"}
+                  <code>{k.prefix}…</code>, made {timeAgo(k.created_at)}
+                  {k.last_used_at ? `, last used ${timeAgo(k.last_used_at)}` : ", never used"}
                 </small>
               </div>
               {k.revoked_at ? (
@@ -455,8 +456,8 @@ export function FeatureRequestsSection({ ws }: { ws: WorkspaceSummary }) {
                 #{r.number} {r.title}
               </strong>
               <small>
-                {r.kind === "bot" ? "Bot" : "Website"} · {timeAgo(r.created_at)}
-                {r.admin_note ? ` · ${r.admin_note}` : ""}
+                {r.kind === "bot" ? "Bot" : "Website"}, {timeAgo(r.created_at)}
+                {r.admin_note ? `, ${r.admin_note}` : ""}
               </small>
             </div>
             <span className={`chip ${requestStatus[r.status][1]}`}>

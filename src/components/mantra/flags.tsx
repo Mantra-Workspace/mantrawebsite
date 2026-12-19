@@ -107,8 +107,8 @@ export function FlagQueue({
                   </span>
                 </div>
                 <small>
-                  #{f.number} · {f.source === "auto" ? "Auto flag" : "Report"} · {f.reason}
-                  {f.resolution_note ? ` · Note: ${f.resolution_note}` : ""}
+                  #{f.number}, {f.source === "auto" ? "Auto flag" : "Report"}, {f.reason}
+                  {f.resolution_note ? `, Note: ${f.resolution_note}` : ""}
                 </small>
                 {renderExtra?.(f)}
               </div>

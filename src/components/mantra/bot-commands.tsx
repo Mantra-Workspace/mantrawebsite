@@ -297,11 +297,11 @@ export function CommandLogSection({ ws }: { ws: WorkspaceSummary }) {
               <div className="list-grow">
                 <strong>
                   <code>/{l.command}</code> by {l.user_name ?? "someone"}
-                  {l.roblox_rank != null && <span className="muted"> · rank {l.roblox_rank}</span>}
+                  {l.roblox_rank != null && <span className="muted">, rank {l.roblox_rank}</span>}
                 </strong>
                 <small>
-                  {l.options ? `${l.options} · ` : ""}
-                  {l.allowed ? "" : `Blocked: ${l.note ?? "not allowed"} · `}
+                  {l.options ? `${l.options}, ` : ""}
+                  {l.allowed ? "" : `Blocked: ${l.note ?? "not allowed"}, `}
                   {timeAgo(l.created_at)}
                 </small>
               </div>
@@ -410,8 +410,8 @@ export function CustomCommandsSection({ ws }: { ws: WorkspaceSummary }) {
                 <strong>{c.description}</strong>
                 <small className="clamp">
                   {c.response}
-                  {c.min_rank ? ` · rank ${c.min_rank}+` : ""}
-                  {c.ephemeral ? " · only they see the reply" : ""}
+                  {c.min_rank ? `, rank ${c.min_rank}+` : ""}
+                  {c.ephemeral ? ", only they see the reply" : ""}
                 </small>
               </div>
               <button

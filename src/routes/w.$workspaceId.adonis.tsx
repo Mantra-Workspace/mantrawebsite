@@ -510,7 +510,7 @@ function Logs({ ws }: { ws: WorkspaceSummary }) {
               <div className="list-grow">
                 <strong>
                   {l.roblox_username}
-                  {l.roblox_rank != null && <span className="muted"> · rank {l.roblox_rank}</span>}
+                  {l.roblox_rank != null && <span className="muted">, rank {l.roblox_rank}</span>}
                 </strong>
                 <small>{l.args || l.message || "No arguments"}</small>
               </div>

@@ -177,7 +177,7 @@ function ReviewPage() {
                 key: "heavy",
                 icon: Ban,
                 tone: "red",
-                value: tab === "pending" ? n(isHeavy) : "–",
+                value: n(isHeavy),
                 label: "Bans waiting",
                 sub: "Temporary and permanent bans",
               },
@@ -187,7 +187,7 @@ function ReviewPage() {
                 tone: "green",
                 value:
                   tab !== "pending"
-                    ? "–"
+                    ? "On Ready tab"
                     : oldest
                       ? timeAgo(oldest.created_at)
                       : q.data

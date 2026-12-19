@@ -46,7 +46,7 @@ function fail(error: PgError, fallback: string): never {
 }
 
 const id = z.string().uuid();
-const snowflake = z.string().regex(/^\d{17,20}$/, "Enter a valid Discord ID (17–20 digits).");
+const snowflake = z.string().regex(/^\d{17,20}$/, "Enter a valid Discord ID (17 to 20 digits).");
 const groupId = z.string().regex(/^\d{1,12}$/, "Enter a numeric Roblox group ID.");
 
 // ---------------------------------------------------------------------------------------------
