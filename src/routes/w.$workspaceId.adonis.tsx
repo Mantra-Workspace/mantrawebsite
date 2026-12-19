@@ -16,7 +16,7 @@ import type { AdonisLog, WorkspaceSummary } from "@/lib/mantra/types";
 
 export const Route = createFileRoute("/w/$workspaceId/adonis")({
   head: () => ({
-    meta: [{ title: "In-game commands | Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "In-game log | Mantra" }, { name: "robots", content: "noindex" }],
   }),
   component: AdonisPage,
 });
@@ -52,7 +52,7 @@ function AdonisPage() {
     <div className="page">
       <PageHeader
         eyebrow="Safety"
-        title="In-game commands"
+        title="In-game log"
         text="Every Adonis admin command used in your Roblox game, with who used it and on whom. Pick which ones are posted to Discord."
       />
       {!allowed ? (

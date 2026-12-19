@@ -1,10 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { Gavel } from "lucide-react";
-import { Empty, ErrorNote, PageHeader, Spinner } from "@/components/mantra/ui";
-import { PunishmentCard, REVIEW_LABEL } from "@/components/mantra/punishment-card";
+import { useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  Gavel,
+  Link2,
+  RefreshCw,
+  ShieldCheck,
+  Upload,
+  XCircle,
+} from "lucide-react";
+import { ErrorNote, Spinner } from "@/components/mantra/ui";
+import { PunishmentCard } from "@/components/mantra/punishment-card";
+import {
+  Chips,
+  MatchLine,
+  ModHero,
+  Notice,
+  Panel,
+  SearchBox,
+  SortPick,
+  StatRow,
+  matches,
+  sortByDate,
+  type SortOrder,
+} from "@/components/mantra/mod-kit";
 import { listMyActions } from "@/lib/mantra/moderation.functions";
 import { useWorkspace } from "@/lib/mantra/hooks";
 import type { ReviewStatus } from "@/lib/mantra/types";
@@ -25,71 +47,173 @@ function MyActionsPage() {
   const ws = useWorkspace(workspaceId).data;
   const load = useServerFn(listMyActions);
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  const [order, setOrder] = useState<SortOrder>("newest");
   const q = useQuery({
     queryKey: ["my-actions", workspaceId],
     queryFn: () => load({ data: { id: workspaceId } }),
   });
+  const all = useMemo(() => q.data?.actions ?? [], [q.data]);
+  const shown = useMemo(
+    () =>
+      sortByDate(
+        all.filter(
+          (a) =>
+            (filter === "all" || a.review_status === filter) &&
+            matches(query, [a.target_username, a.target_user_id, a.command, a.args, a.id]),
+        ),
+        order,
+      ),
+    [all, filter, query, order],
+  );
   if (!ws) return null;
-  const all = q.data?.actions ?? [];
   const count = (s: Filter) =>
-    s === "all" ? all.length : all.filter((a) => a.review_status === s).length;
-  const shown = filter === "all" ? all : all.filter((a) => a.review_status === filter);
+    q.data ? (s === "all" ? all.length : all.filter((a) => a.review_status === s).length) : null;
+  const pick = (k: string) => setFilter(filter === k ? "all" : (k as Filter));
 
   return (
-    <div className="page">
-      <PageHeader
+    <div className="page mp-page">
+      <ModHero
+        icon={ShieldCheck}
         eyebrow="My moderation work"
         title="My actions"
-        text="Punishments you gave in the game. Add a screenshot or clip to each one so a reviewer can approve it. Declined ones are undone in the game."
-      />
-      <div className="stat-grid">
-        {(["needs_evidence", "pending", "approved", "declined"] as const).map((s) => (
+        text="Every punishment you gave with Adonis in the game. Attach a screenshot or clip to each one so a reviewer can approve it. If one is declined, it's undone in the game."
+        actions={
           <button
-            key={s}
             type="button"
-            className={`stat ${filter === s ? "is-active" : ""}`}
-            onClick={() => setFilter(filter === s ? "all" : s)}
+            className="mp-btn is-outline"
+            onClick={() => void q.refetch()}
+            disabled={q.isFetching}
           >
-            <span className="stat-label">{REVIEW_LABEL[s][0]}</span>
-            <strong>{q.data ? count(s) : "–"}</strong>
+            <RefreshCw size={14} className={q.isFetching ? "spin" : ""} /> Refresh
           </button>
-        ))}
-      </div>
-      {q.error ? (
-        <ErrorNote error={q.error} />
-      ) : !q.data ? (
-        <Spinner />
-      ) : !q.data.linked ? (
-        <div className="note note-info">
-          <strong>Link your Roblox account</strong>
-          <span>We match your in-game commands to you by your Roblox account.</span>
-        </div>
-      ) : !shown.length ? (
-        <Empty
-          icon={<Gavel size={22} />}
-          title={
-            filter === "all"
-              ? "No punishments yet"
-              : `Nothing ${REVIEW_LABEL[filter as Exclude<ReviewStatus, "none">][0].toLowerCase()}`
-          }
-          text="When you ban, kick or mute someone with Adonis in the game, it shows up here for you to add evidence."
+        }
+      />
+
+      <StatRow
+        active={filter}
+        onPick={pick}
+        items={[
+          {
+            key: "needs_evidence",
+            icon: Upload,
+            tone: "amber",
+            value: count("needs_evidence"),
+            label: "Needs evidence",
+            sub: "Waiting on you",
+          },
+          {
+            key: "pending",
+            icon: Clock,
+            tone: "blue",
+            value: count("pending"),
+            label: "Waiting for review",
+            sub: "With a reviewer now",
+          },
+          {
+            key: "approved",
+            icon: CheckCircle2,
+            tone: "green",
+            value: count("approved"),
+            label: "Approved",
+            sub: "Signed off and kept",
+          },
+          {
+            key: "declined",
+            icon: XCircle,
+            tone: "red",
+            value: count("declined"),
+            label: "Declined",
+            sub: "Undone after review",
+          },
+        ]}
+      />
+
+      {q.data && !q.data.linked ? (
+        <Notice
+          tone="blue"
+          icon={Link2}
+          title="Link your Roblox account first"
+          text="We match the commands you run in the game to you through your Roblox account."
         />
       ) : (
-        <div className="punish-list">
-          {shown.map((log) => (
-            <PunishmentCard
-              key={log.id}
-              workspaceId={workspaceId}
-              log={log}
-              canEdit
-              canReview={false}
-              invalidate={[
-                ["my-actions", workspaceId],
-                ["mod-summary", workspaceId],
-              ]}
-            />
-          ))}
-        </div>
+        <Panel
+          title="My punishments"
+          sub="Tap a status to filter, or search for a player, ID, command or reason."
+          tools={
+            <>
+              <SearchBox
+                value={query}
+                onChange={setQuery}
+                placeholder="Search player, ID, reason…"
+              />
+              <SortPick value={order} onChange={setOrder} />
+            </>
+          }
+          head={
+            <>
+              <Chips
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { key: "all", label: "All", count: count("all") },
+                  {
+                    key: "needs_evidence",
+                    label: "Needs evidence",
+                    count: count("needs_evidence"),
+                  },
+                  { key: "pending", label: "Waiting for review", count: count("pending") },
+                  { key: "approved", label: "Approved", count: count("approved") },
+                  { key: "declined", label: "Declined", count: count("declined") },
+                ]}
+              />
+              {q.data && <MatchLine n={shown.length} noun={["punishment", "punishments"]} />}
+            </>
+          }
+        >
+          {q.error ? (
+            <div className="mp-pad">
+              <ErrorNote error={q.error} />
+            </div>
+          ) : !q.data ? (
+            <Spinner />
+          ) : !shown.length ? (
+            <div className="mp-empty">
+              <span className="mp-icon tone-grey">
+                <Gavel size={16} />
+              </span>
+              <strong>
+                {query
+                  ? "No punishments match that search"
+                  : filter === "all"
+                    ? "No punishments yet"
+                    : "Nothing here right now"}
+              </strong>
+              <p>
+                {query
+                  ? "Try a different name, ID or word."
+                  : "When you ban, kick or mute someone with Adonis in the game, it shows up here so you can add evidence."}
+              </p>
+            </div>
+          ) : (
+            <div className="mp-list">
+              {shown.map((log) => (
+                <PunishmentCard
+                  key={log.id}
+                  workspaceId={workspaceId}
+                  log={log}
+                  canEdit
+                  canReview={false}
+                  invalidate={[
+                    ["my-actions", workspaceId],
+                    ["mod-summary", workspaceId],
+                    ["mod-overview", workspaceId],
+                  ]}
+                />
+              ))}
+            </div>
+          )}
+        </Panel>
       )}
     </div>
   );

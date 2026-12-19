@@ -37,6 +37,7 @@ import { Route as WWorkspaceIdAppealsRouteImport } from './routes/w.$workspaceId
 import { Route as WWorkspaceIdAuditRouteImport } from './routes/w.$workspaceId.audit'
 import { Route as WWorkspaceIdBotRouteImport } from './routes/w.$workspaceId.bot'
 import { Route as WWorkspaceIdDocumentsRouteImport } from './routes/w.$workspaceId.documents'
+import { Route as WWorkspaceIdModHomeRouteImport } from './routes/w.$workspaceId.mod-home'
 import { Route as WWorkspaceIdModerationRouteImport } from './routes/w.$workspaceId.moderation'
 import { Route as WWorkspaceIdMyActionsRouteImport } from './routes/w.$workspaceId.my-actions'
 import { Route as WWorkspaceIdNoticesRouteImport } from './routes/w.$workspaceId.notices'
@@ -189,6 +190,11 @@ const WWorkspaceIdDocumentsRoute = WWorkspaceIdDocumentsRouteImport.update({
   path: '/documents',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdModHomeRoute = WWorkspaceIdModHomeRouteImport.update({
+  id: '/mod-home',
+  path: '/mod-home',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdModerationRoute = WWorkspaceIdModerationRouteImport.update({
   id: '/moderation',
   path: '/moderation',
@@ -269,6 +275,7 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
   '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
   '/w/$workspaceId/my-actions': typeof WWorkspaceIdMyActionsRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
@@ -308,6 +315,7 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
   '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
   '/w/$workspaceId/my-actions': typeof WWorkspaceIdMyActionsRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
@@ -349,6 +357,7 @@ export interface FileRoutesById {
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
   '/w/$workspaceId/moderation': typeof WWorkspaceIdModerationRoute
   '/w/$workspaceId/my-actions': typeof WWorkspaceIdMyActionsRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
@@ -391,6 +400,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/mod-home'
     | '/w/$workspaceId/moderation'
     | '/w/$workspaceId/my-actions'
     | '/w/$workspaceId/notices'
@@ -430,6 +440,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/mod-home'
     | '/w/$workspaceId/moderation'
     | '/w/$workspaceId/my-actions'
     | '/w/$workspaceId/notices'
@@ -470,6 +481,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/mod-home'
     | '/w/$workspaceId/moderation'
     | '/w/$workspaceId/my-actions'
     | '/w/$workspaceId/notices'
@@ -703,6 +715,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdDocumentsRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/mod-home': {
+      id: '/w/$workspaceId/mod-home'
+      path: '/mod-home'
+      fullPath: '/w/$workspaceId/mod-home'
+      preLoaderRoute: typeof WWorkspaceIdModHomeRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/moderation': {
       id: '/w/$workspaceId/moderation'
       path: '/moderation'
@@ -785,6 +804,7 @@ interface WWorkspaceIdRouteChildren {
   WWorkspaceIdAuditRoute: typeof WWorkspaceIdAuditRoute
   WWorkspaceIdBotRoute: typeof WWorkspaceIdBotRoute
   WWorkspaceIdDocumentsRoute: typeof WWorkspaceIdDocumentsRoute
+  WWorkspaceIdModHomeRoute: typeof WWorkspaceIdModHomeRoute
   WWorkspaceIdModerationRoute: typeof WWorkspaceIdModerationRoute
   WWorkspaceIdMyActionsRoute: typeof WWorkspaceIdMyActionsRoute
   WWorkspaceIdNoticesRoute: typeof WWorkspaceIdNoticesRoute
@@ -807,6 +827,7 @@ const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdAuditRoute: WWorkspaceIdAuditRoute,
   WWorkspaceIdBotRoute: WWorkspaceIdBotRoute,
   WWorkspaceIdDocumentsRoute: WWorkspaceIdDocumentsRoute,
+  WWorkspaceIdModHomeRoute: WWorkspaceIdModHomeRoute,
   WWorkspaceIdModerationRoute: WWorkspaceIdModerationRoute,
   WWorkspaceIdMyActionsRoute: WWorkspaceIdMyActionsRoute,
   WWorkspaceIdNoticesRoute: WWorkspaceIdNoticesRoute,

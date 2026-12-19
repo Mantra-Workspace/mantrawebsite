@@ -2,18 +2,7 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import {
-  Activity,
-  ArrowLeft,
-  CalendarDays,
-  Check,
-  ChevronsUpDown,
-  Home,
-  LayoutGrid,
-  Menu,
-  Plus,
-  UsersRound,
-} from "lucide-react";
+import { ArrowLeft, Check, ChevronsUpDown, Home, LayoutGrid, Menu, Plus } from "lucide-react";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
@@ -72,6 +61,46 @@ function WorkspaceLayout() {
   useEffect(() => {
     if (portalParam) setPortal(portalParam);
   }, [portalParam]);
+  const pageNow =
+    current?.pages.find(
+      (pg) => pg.to === sub && (pg.search?.["tab"] ?? null) === (search["tab"] ?? null),
+    ) ?? current?.pages.find((pg) => pg.to === sub);
+  // Straight to the portal's first page, no landing page in between.
+  const openPortal = (id: PortalId) => {
+    setPortal(id);
+    const first = portals.find((p) => p.id === id)?.pages[0];
+    if (!first) return;
+    void navigate({
+      to: `/w/$workspaceId/${first.to}` as "/w/$workspaceId",
+      params: { workspaceId },
+      ...(first.search ? { search: first.search as never } : {}),
+    });
+  };
+  // The phone tab bar follows the open portal: its first pages, plus the overview for staff.
+  const tabItems: {
+    to: string;
+    label: string;
+    icon: typeof Home;
+    search?: Record<string, string>;
+    badge?: number;
+  }[] =
+    !current || current.id === "staff"
+      ? [
+          { to: "", label: "Home", icon: Home },
+          ...(current?.pages ?? []).slice(0, 3).map((pg) => ({
+            to: pg.to,
+            label: pg.tab ?? pg.label,
+            icon: pg.icon,
+            ...(pg.search ? { search: pg.search } : {}),
+          })),
+        ]
+      : current.pages.slice(0, 4).map((pg) => ({
+          to: pg.to,
+          label: pg.tab ?? pg.label,
+          icon: pg.icon,
+          ...(pg.search ? { search: pg.search } : {}),
+          badge: pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0,
+        }));
 
   return (
     <>
@@ -112,17 +141,7 @@ function WorkspaceLayout() {
                       className={`portal-pick ${on ? "is-active" : ""}`}
                       aria-pressed={on}
                       title={p.text}
-                      onClick={() => {
-                        // Straight to the portal's first page, no landing page in between.
-                        setPortal(p.id);
-                        const first = p.pages[0];
-                        if (!first) return;
-                        void navigate({
-                          to: `/w/$workspaceId/${first.to}` as "/w/$workspaceId",
-                          params: { workspaceId },
-                          ...(first.search ? { search: first.search as never } : {}),
-                        });
-                      }}
+                      onClick={() => openPortal(p.id)}
                     >
                       <p.icon size={16} />
                       <span>{p.short}</span>
@@ -176,6 +195,46 @@ function WorkspaceLayout() {
         </aside>
         <div className="side-scrim" onClick={() => setMobile(false)} />
         <div className="app-main">
+          {current && (
+            <div className="mp-where" aria-label="Where you are">
+              <button
+                type="button"
+                className="mp-where-now"
+                onClick={() => setMobile(true)}
+                title="Open the menu"
+              >
+                <current.icon size={15} />
+                <span>
+                  <small>{sub === "" ? (ws.data?.name ?? "Workspace") : current.label}</small>
+                  <strong>{sub === "" ? "Overview" : (pageNow?.label ?? "This page")}</strong>
+                </span>
+                <Menu size={15} />
+              </button>
+              {portals.length > 1 && (
+                <div className="mp-where-portals" role="group" aria-label="Switch portal">
+                  {portals.map((p) => {
+                    const on = p.id === current.id;
+                    const waiting = p.pages.reduce(
+                      (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
+                      0,
+                    );
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`mp-where-portal ${on ? "is-active" : ""}`}
+                        aria-pressed={on}
+                        onClick={() => openPortal(p.id)}
+                      >
+                        <p.icon size={14} /> {p.short}
+                        {waiting > 0 && <span className="side-badge">{waiting}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           <main className="app-content" key={sub}>
             {ws.isPending || !ready ? (
               <Spinner label="Loading workspace" />
@@ -207,33 +266,30 @@ function WorkspaceLayout() {
           </main>
         </div>
         <nav className="tabbar glass" aria-label="Quick navigation">
-          {tabs.map((t) => (
+          {tabItems.map((t) => (
             <Link
-              key={t.to}
+              key={`${t.to}${t.search?.["tab"] ?? ""}`}
               to={(t.to ? `/w/$workspaceId/${t.to}` : "/w/$workspaceId") as "/w/$workspaceId"}
               params={{ workspaceId }}
-              className={`tab ${sub === t.to ? "is-active" : ""}`}
+              {...(t.search ? { search: t.search as never } : {})}
+              className={`tab ${sub === t.to && (t.search?.["tab"] ?? null) === (search["tab"] ?? null) ? "is-active" : ""}`}
             >
-              <t.icon size={20} strokeWidth={1.75} />
-              {t.label}
+              <span className="tab-icon">
+                <t.icon size={20} strokeWidth={1.75} />
+                {t.badge ? <span className="tab-badge">{t.badge}</span> : null}
+              </span>
+              <span className="tab-label">{t.label}</span>
             </Link>
           ))}
           <button className="tab" onClick={() => setMobile(true)}>
             <Menu size={20} strokeWidth={1.75} />
-            More
+            <span className="tab-label">Menu</span>
           </button>
         </nav>
       </div>
     </>
   );
 }
-
-const tabs = [
-  { to: "", label: "Home", icon: Home },
-  { to: "staff", label: "Staff", icon: UsersRound },
-  { to: "sessions", label: "Sessions", icon: CalendarDays },
-  { to: "activity", label: "Activity", icon: Activity },
-];
 
 function WorkspaceSwitcher({ current }: { current: string }) {
   const { user } = useMantraAuth();
