@@ -3,7 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { robloxHeadshots } from "@/lib/mantra/api.functions";
-import { ArrowDownUp, ArrowRight, ChevronRight, Search, type LucideIcon } from "lucide-react";
+import {
+  ArrowDownUp,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Search,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReviewStatus } from "@/lib/mantra/types";
 
 // Building blocks for the moderation portal pages. Every page follows the same shape:
@@ -79,6 +86,11 @@ export function StatRow({
             </strong>
             <span className="mp-stat-label">{s.label}</span>
             <small>{s.sub}</small>
+            {onPick && active === s.key && (
+              <span className="mp-stat-tick" aria-hidden>
+                <Check size={13} strokeWidth={3} />
+              </span>
+            )}
           </>
         );
         return onPick ? (
@@ -461,4 +473,22 @@ export function discordAvatar(userId: string | null | undefined, saved?: string 
   if (!userId || !/^\d{5,25}$/.test(userId)) return null;
   const index = Number((BigInt(userId) >> 22n) % 6n);
   return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
+}
+
+/** Grey placeholder rows that shimmer while a list loads, shaped like the real rows. */
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="mp-skeleton" role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="mp-skel-row" style={{ animationDelay: `${i * 80}ms` }}>
+          <span className="mp-skel mp-skel-face" />
+          <span className="mp-skel-lines">
+            <span className="mp-skel" style={{ width: `${38 + ((i * 17) % 30)}%` }} />
+            <span className="mp-skel" style={{ width: `${62 + ((i * 11) % 25)}%` }} />
+            <span className="mp-skel is-short" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }

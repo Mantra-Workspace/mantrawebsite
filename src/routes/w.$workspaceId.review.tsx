@@ -15,7 +15,7 @@ import {
   ShieldHalf,
   Terminal,
 } from "lucide-react";
-import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
+import { ErrorNote, timeAgo } from "@/components/mantra/ui";
 import { PunishmentCard } from "@/components/mantra/punishment-card";
 import {
   actionName,
@@ -31,6 +31,7 @@ import {
   sortByDate,
   useRobloxHeads,
   type SortOrder,
+  ListSkeleton,
 } from "@/components/mantra/mod-kit";
 import { listReviewQueue, moderationOverview } from "@/lib/mantra/moderation.functions";
 import { useWorkspace } from "@/lib/mantra/hooks";
@@ -266,7 +267,7 @@ function ReviewPage() {
                 <ErrorNote error={q.error} />
               </div>
             ) : !q.data ? (
-              <Spinner />
+              <ListSkeleton />
             ) : !shown.length ? (
               <div className="mp-empty">
                 <span className="mp-icon tone-green">

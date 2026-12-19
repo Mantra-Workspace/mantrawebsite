@@ -28,7 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
+import { ErrorNote, timeAgo } from "@/components/mantra/ui";
 import {
   Chips,
   Face,
@@ -44,6 +44,7 @@ import {
   sortByDate,
   type SortOrder,
   type Tone,
+  ListSkeleton,
 } from "@/components/mantra/mod-kit";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import {
@@ -322,7 +323,7 @@ export function ModHomeTab({
                 <ErrorNote error={all.error} />
               </div>
             ) : !all.data ? (
-              <Spinner />
+              <ListSkeleton />
             ) : !cases.length ? (
               <Nothing
                 icon={Inbox}
@@ -479,7 +480,7 @@ export function MyActionsTab({ focus }: { focus?: string | undefined }) {
               <ErrorNote error={q.error} />
             </div>
           ) : !q.data ? (
-            <Spinner />
+            <ListSkeleton />
           ) : !shown.length ? (
             <Nothing
               icon={Gavel}
@@ -672,7 +673,7 @@ export function ReviewQueueTab({
                 <ErrorNote error={q.error} />
               </div>
             ) : !q.data ? (
-              <Spinner />
+              <ListSkeleton />
             ) : !shown.length ? (
               <Nothing
                 icon={BadgeCheck}
@@ -797,7 +798,7 @@ export function PlayerHistoryTab() {
             text="Type a Discord username, or paste a Discord ID."
           />
         ) : q.isPending ? (
-          <Spinner />
+          <ListSkeleton />
         ) : q.error ? (
           <div className="mp-pad">
             <ErrorNote error={q.error} />
@@ -932,7 +933,7 @@ export function CasesTab() {
             <ErrorNote error={q.error} />
           </div>
         ) : !q.data ? (
-          <Spinner />
+          <ListSkeleton />
         ) : !shown.length ? (
           <Nothing
             icon={Gavel}

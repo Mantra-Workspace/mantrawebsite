@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
+import { ErrorNote, timeAgo } from "@/components/mantra/ui";
 import { asked } from "@/components/mantra/blocks";
 import {
   ActionPill,
@@ -32,6 +32,7 @@ import {
   sortByDate,
   useRobloxHeads,
   type SortOrder,
+  ListSkeleton,
 } from "@/components/mantra/mod-kit";
 import { decideAppeal, listAppeals, type AppealRow } from "@/lib/mantra/moderation.functions";
 import { useWorkspace } from "@/lib/mantra/hooks";
@@ -233,7 +234,7 @@ function AppealsPage() {
                 <ErrorNote error={q.error} />
               </div>
             ) : !q.data ? (
-              <Spinner />
+              <ListSkeleton />
             ) : !shown.length ? (
               <div className="mp-empty">
                 <span className="mp-icon tone-grey">

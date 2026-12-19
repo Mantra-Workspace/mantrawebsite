@@ -12,7 +12,7 @@ import {
   ShieldHalf,
   Undo2,
 } from "lucide-react";
-import { ErrorNote, Spinner } from "@/components/mantra/ui";
+import { ErrorNote } from "@/components/mantra/ui";
 import { PunishmentCard } from "@/components/mantra/punishment-card";
 import {
   Chips,
@@ -27,6 +27,7 @@ import {
   sortByDate,
   useRobloxHeads,
   type SortOrder,
+  ListSkeleton,
 } from "@/components/mantra/mod-kit";
 import { listMyActions } from "@/lib/mantra/moderation.functions";
 import { useWorkspace } from "@/lib/mantra/hooks";
@@ -178,7 +179,7 @@ function MyActionsPage() {
               <ErrorNote error={q.error} />
             </div>
           ) : !q.data ? (
-            <Spinner />
+            <ListSkeleton />
           ) : !shown.length ? (
             <div className="mp-empty">
               <span className="mp-icon tone-grey">

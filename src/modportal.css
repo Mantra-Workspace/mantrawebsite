@@ -343,7 +343,8 @@ button.mp-stat.is-active {
 
 /* ---------- panel ---------- */
 .mp-panel {
-  overflow: hidden;
+  /* clip, not hidden, so the toolbar inside can stick while scrolling */
+  overflow: clip;
   border: 1px solid var(--m-line);
   border-radius: var(--mp-radius);
   background: var(--m-panel);
@@ -2010,4 +2011,134 @@ button.mp-stat.is-active {
 }
 .ov-page .mp-stack .music-row .btn {
   margin-left: auto;
+}
+
+/* =====================================================================
+   Polish: loading placeholders, hover, sticky toolbar, selected tile.
+   ===================================================================== */
+
+/* Shimmering placeholder rows while a list loads */
+.mp-skeleton {
+  display: grid;
+}
+.mp-skel-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  border-top: 1px solid rgb(var(--tc-000000) / 0.07);
+  animation: mp-rise 420ms var(--mp-ease) backwards;
+}
+.mp-skel-lines {
+  display: grid;
+  flex: 1;
+  gap: 9px;
+  padding-top: 3px;
+}
+.mp-skel {
+  display: block;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--tc-000000) / 0.06) 0%,
+    rgb(var(--tc-000000) / 0.12) 40%,
+    rgb(var(--tc-000000) / 0.06) 80%
+  );
+  background-size: 300% 100%;
+  animation: mp-shimmer 1.3s ease-in-out infinite;
+}
+.mp-skel.is-short {
+  width: 22%;
+}
+.mp-skel-face {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+@keyframes mp-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Rows and cards light up under the pointer */
+@media (hover: hover) {
+  .mp-row,
+  .mp-list > .mp-card {
+    transition: background 0.25s var(--mp-ease);
+  }
+  .mp-row:hover,
+  .mp-list > .mp-card:hover {
+    background: rgb(var(--tc-000000) / 0.025);
+  }
+  .mp-card .evidence-thumb {
+    transition:
+      transform 0.3s var(--mp-ease),
+      box-shadow 0.3s var(--mp-ease);
+  }
+  .mp-card .evidence-thumb:hover {
+    transform: scale(1.06);
+    box-shadow: 0 12px 24px -14px rgb(var(--tc-000000) / 0.45);
+  }
+}
+
+/* Search, sort and filters stay in reach while scrolling a long list */
+.mp-panel:has(> .mp-list) > .mp-panel-head {
+  position: sticky;
+  top: 76px;
+  z-index: 6;
+  background: var(--mp-block);
+  border-radius: var(--mp-radius) var(--mp-radius) 0 0;
+}
+.mp-panel:has(> .mp-list) > .mp-panel-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: rgb(var(--tc-000000) / 0.07);
+}
+@media (max-width: 960px) {
+  /* Phones and tablets: the page scrolls under a shorter floating top bar */
+  .mp-panel:has(> .mp-list) > .mp-panel-head {
+    top: 76px;
+  }
+}
+@media (max-width: 640px) {
+  /* On small phones a sticky toolbar takes too much room, so it scrolls away */
+  .mp-panel:has(> .mp-list) > .mp-panel-head {
+    position: static;
+  }
+}
+
+/* The tile you filtered by gets a small tick */
+.mp-stat {
+  position: relative;
+}
+.mp-stat-tick {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--mp-ink, rgb(var(--tc-000000)));
+  color: var(--mp-on-ink, rgb(var(--tc-ffffff)));
+  animation: mp-pop 300ms var(--mp-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-skel,
+  .mp-skel-row,
+  .mp-stat-tick {
+    animation: none;
+  }
 }

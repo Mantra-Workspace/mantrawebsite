@@ -16,7 +16,7 @@ import {
   Undo2,
   UserRoundSearch,
 } from "lucide-react";
-import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
+import { ErrorNote, timeAgo } from "@/components/mantra/ui";
 import {
   ActionPill,
   Face,
@@ -28,6 +28,7 @@ import {
   StatusPill,
   ViewAll,
   useRobloxHeads,
+  ListSkeleton,
 } from "@/components/mantra/mod-kit";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { moderationOverview, moderationSummary } from "@/lib/mantra/moderation.functions";
@@ -237,7 +238,7 @@ function ModHome() {
             }
           >
             {!overview.data ? (
-              <Spinner />
+              <ListSkeleton />
             ) : !overview.data.recent.length ? (
               <div className="mp-empty">
                 <span className="mp-icon tone-grey">
