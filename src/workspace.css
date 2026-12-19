@@ -764,3 +764,40 @@
 .app .app-content .cmd-row {
   border-radius: 0;
 }
+
+/* Dev-only local admin sign-in on /auth (localhost + dev mode only). */
+.auth__dev {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px dashed #9fbfa8;
+  border-radius: 12px;
+  background: rgba(47, 107, 69, 0.06);
+}
+.auth__dev-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border: 1px solid #2f6b45;
+  border-radius: 10px;
+  background: #2f6b45;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auth__dev-btn:hover:not(:disabled) {
+  background: #275a3a;
+}
+.auth__dev-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.auth__dev-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0.75;
+}

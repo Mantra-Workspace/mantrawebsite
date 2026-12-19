@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "./public-env.server";
 import { hasPin } from "./pin.server";
+import { LOCAL_ADMIN_ID } from "./local-dev";
+import { localAdminUser } from "./local-dev.server";
 
 // First-party OAuth (Discord + Roblox) and our own signed session cookie.
 // Supabase is used only as the data store (users, profiles, workspaces); Supabase Auth
@@ -165,6 +167,22 @@ export function clearSessionCookieHeader(request: Request) {
 
 /** Loads the signed-in user from the Supabase user directory and rebuilds their linked identities. */
 export async function loadSessionUser(uid: string): Promise<SessionUser | null> {
+  // Dev-only local admin. Never active in a production build.
+  if (uid === LOCAL_ADMIN_ID && process.env["NODE_ENV"] === "development") {
+    const lu = localAdminUser();
+    const meta = lu.user_metadata as Record<string, unknown>;
+    const discordId = String(meta["discord_id"] ?? "");
+    const robloxId = String(meta["roblox_id"] ?? "");
+    return {
+      id: lu.id,
+      email: lu.email,
+      user_metadata: meta,
+      identities: [
+        { provider: "discord", id: discordId, identity_data: { preferred_username: meta["discord_name"], full_name: meta["full_name"] } },
+        { provider: "custom:roblox", id: robloxId, identity_data: { preferred_username: meta["roblox_username"], sub: robloxId, name: meta["roblox_username"] } },
+      ],
+    };
+  }
   const admin = service();
   const { data, error } = await admin.auth.admin.getUserById(uid);
   if (error || !data.user) return null;

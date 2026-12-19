@@ -29,7 +29,12 @@ import { getPinStatus, verifyMyPin } from "@/lib/mantra/pin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { signInWith, type Provider } from "@/lib/mantra/oauth";
 import { getSetupStatus } from "@/lib/mantra/setup.functions";
-import { cancelLogin, getLoginState, submitLoginPin } from "@/lib/mantra/session.functions";
+import { cancelLogin, getLoginState, localLogin, submitLoginPin } from "@/lib/mantra/session.functions";
+import {
+  isLocalDevClient,
+  LOCAL_ADMIN_EMAIL,
+  LOCAL_ADMIN_PASSWORD,
+} from "@/lib/mantra/local-dev";
 
 /** Only same-site paths are safe to redirect to after login. */
 function safeNext(value: unknown): string | undefined {
@@ -74,7 +79,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 type Mode = "login" | "signup";
-type Busy = Provider | Mode | null;
+type Busy = Provider | Mode | "local" | null;
 
 const COPY: Record<Mode, { title: string; sub: string }> = {
   login: {
@@ -121,6 +126,8 @@ function Auth() {
   const { next, mode: modeParam, error: errorParam } = Route.useSearch();
   const navigate = useNavigate();
   const client = useQueryClient();
+  const localDev = import.meta.env.DEV && isLocalDevClient();
+  const runLocalLogin = useServerFn(localLogin);
   const loadSetup = useServerFn(getSetupStatus);
   const loadState = useServerFn(getLoginState);
   const cancel = useServerFn(cancelLogin);
@@ -264,6 +271,21 @@ function Auth() {
     }
   }
 
+  async function onLocalLogin() {
+    if (busy) return;
+    setError("");
+    setNotice("");
+    setInvalid(null);
+    setBusy("local");
+    try {
+      await runLocalLogin({ data: {} });
+      window.location.assign(next ?? "/dashboard");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Local sign-in failed.");
+      setBusy(null);
+    }
+  }
+
   async function onLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -274,6 +296,22 @@ function Auth() {
     if (!email) return fail("login-email", "Enter your email address.");
     if (!EMAIL_RE.test(email)) return fail("login-email", "Enter a valid email address.");
     if (!loginPassword) return fail("login-password", "Enter your password.");
+
+    // Dev-only local admin credentials (localhost + dev mode). Everything else uses Supabase.
+    if (localDev && email.toLowerCase() === LOCAL_ADMIN_EMAIL) {
+      if (loginPassword !== LOCAL_ADMIN_PASSWORD) {
+        return fail("login-password", "That local admin password is not correct.");
+      }
+      setBusy("local");
+      try {
+        await runLocalLogin({ data: { email, password: loginPassword } });
+        window.location.assign(next ?? "/dashboard");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Local sign-in failed.");
+        setBusy(null);
+      }
+      return;
+    }
 
     setBusy("login");
     const { error: authError } = await supabase.auth.signInWithPassword({
@@ -470,6 +508,27 @@ function Auth() {
                           </button>
                         );
                       })}
+                  </div>
+                )}
+
+                {step === 1 && localDev && mode === "login" && (
+                  <div className="auth__dev">
+                    <button
+                      type="button"
+                      className="auth__dev-btn"
+                      disabled={!!busy || state.isPending}
+                      onClick={() => void onLocalLogin()}
+                    >
+                      {busy === "local" ? (
+                        <Loader2 size={16} className="spin" aria-hidden="true" />
+                      ) : (
+                        <ShieldCheck size={16} aria-hidden="true" />
+                      )}
+                      {busy === "local" ? "Signing in…" : "Local admin sign in (dev only)"}
+                    </button>
+                    <p className="auth__dev-hint">
+                      Localhost dev only · {LOCAL_ADMIN_EMAIL} / {LOCAL_ADMIN_PASSWORD}
+                    </p>
                   </div>
                 )}
 
