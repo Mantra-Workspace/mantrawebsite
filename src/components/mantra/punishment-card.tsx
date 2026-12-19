@@ -14,7 +14,7 @@ import {
 import { toast } from "sonner";
 import { timeAgo } from "./ui";
 import { asked } from "./blocks";
-import { ActionPill, Initial, StatusPill } from "./mod-kit";
+import { ActionPill, Face, StatusPill } from "./mod-kit";
 import { addEvidence, decidePunishment, removeEvidence } from "@/lib/mantra/moderation.functions";
 import type { AdonisLog, ReviewStatus } from "@/lib/mantra/types";
 
@@ -55,9 +55,12 @@ export function PunishmentCard({
   canEdit,
   canReview,
   invalidate,
+  avatar,
 }: {
   workspaceId: string;
   log: AdonisLog;
+  /** The punished player's Roblox headshot, if the page looked it up. */
+  avatar?: string | null | undefined;
   /** Can add or remove evidence (the moderator, or a reviewer). */
   canEdit: boolean;
   /** Can approve or decline. */
@@ -110,7 +113,7 @@ export function PunishmentCard({
   return (
     <article className={`mp-card is-${status}`}>
       <div className="mp-card-head">
-        <Initial name={log.target_username} size={42} />
+        <Face src={avatar} name={log.target_username} size={42} />
         <div className="mp-row-main">
           <div className="mp-row-title">
             <strong>{log.target_username ?? "Unknown player"}</strong>

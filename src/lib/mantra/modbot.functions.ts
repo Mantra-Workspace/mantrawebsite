@@ -70,6 +70,8 @@ export interface ModBotCase {
   number: number;
   user_id: string;
   user_name: string | null;
+  /** Saved by the bot when the case is made (needs the v2 columns in docs/database.sql). */
+  user_avatar?: string | null;
   moderator_name: string | null;
   action: "warn" | "timeout" | "kick" | "ban" | "unban" | "delete";
   reason: string | null;
@@ -421,7 +423,7 @@ export const updateMyModCase = createServerFn({ method: "POST" })
 
 // ------------------------------------------------------------------ reviewers
 // Reviewers are people with a reviewer role in that Discord server (the bot sends the
-// members of those roles), plus Mantra site moderators. Nobody reviews their own case.
+// members of those roles), plus Mantra site moderators. Reviewers can also decide their own cases.
 
 async function reviewerOf(ctx: Ctx & { supabase: Parameters<typeof hasSiteRole>[0] }) {
   const [discord, site, servers] = await Promise.all([
@@ -501,8 +503,6 @@ export const reviewModCase = createServerFn({ method: "POST" })
     } | null;
     if (!c || !c.guild_id || !r.guilds.has(c.guild_id))
       throw new Error("You can't review this case.");
-    if (r.discord && c.moderator_id === r.discord)
-      throw new Error("You can't review your own case.");
     if (c.review_status !== "pending")
       throw new Error("Someone already reviewed it, or it's waiting for changes.");
     if (data.decision === "changes" && !data.note) throw new Error("Say what should change.");
@@ -564,11 +564,9 @@ export const listModCases = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(300);
     if (error) fail(error);
-    return ((data ?? []) as ModBotCase[]).map(
-      (c): ReviewCase => ({
-        ...c,
-        server: r.names.get(c.guild_id ?? "") ?? "Server",
-        mine: !!r.discord && (c as { moderator_id?: string }).moderator_id === r.discord,
-      }),
-    );
+    return ((data ?? []) as ModBotCase[]).map((c): ReviewCase => ({
+      ...c,
+      server: r.names.get(c.guild_id ?? "") ?? "Server",
+      mine: !!r.discord && (c as { moderator_id?: string }).moderator_id === r.discord,
+    }));
   });

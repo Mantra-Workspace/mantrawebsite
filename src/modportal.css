@@ -1654,3 +1654,342 @@ button.mp-stat.is-active {
     flex-direction: column;
   }
 }
+
+/* =====================================================================
+   Plain icons: just the black symbol, nothing behind it.
+   ===================================================================== */
+.mp-icon,
+.mp-icon.sm,
+.mp-todo .mp-icon,
+.mp-quick .mp-icon,
+.mp-empty .mp-icon {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--mp-ink, rgb(var(--tc-000000)));
+}
+.mp-icon svg {
+  stroke-width: 2.1;
+}
+.mp-stat .mp-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.mp-stat .mp-icon {
+  margin-bottom: 16px;
+}
+.mp-empty .mp-icon svg {
+  width: 26px;
+  height: 26px;
+}
+.mp-notice .mp-icon svg {
+  width: 20px;
+  height: 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The pulse needs a box; without one, the icon nods instead. */
+  .mp-notice.tone-amber .mp-icon {
+    animation: mp-nod 2.4s ease-in-out infinite;
+  }
+}
+@keyframes mp-nod {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+/* Real profile pictures */
+.mp-face {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--mp-block-2, rgb(var(--tc-e6e6e6)));
+}
+@media (max-width: 640px) {
+  .mp-card-head .mp-face {
+    width: 36px !important;
+    height: 36px !important;
+  }
+}
+
+/* Switch between cases, flags and pictures, or accounts and workspaces */
+.mp-switch {
+  margin-top: -4px;
+}
+.mp-legacy {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* =====================================================================
+   Workspace overview
+   ===================================================================== */
+.ov-page .mp-hero.has-aside {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+}
+.ov-next {
+  overflow: hidden;
+  font-size: 16px !important;
+  line-height: 1.2 !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--m-text) !important;
+}
+.ov-bar {
+  display: block;
+  height: 8px;
+  margin: -4px 0 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--m-panel);
+}
+.mp-row .ov-bar {
+  margin: 2px 0 0;
+  background: var(--mp-block-2, rgb(var(--tc-e6e6e6)));
+}
+.ov-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mp-ink, rgb(var(--tc-000000)));
+  transition: width 0.8s var(--mp-ease);
+}
+.ov-bar.is-met i {
+  background: var(--mp-green, #2f9a4a);
+}
+.ov-rank {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.ov-lb {
+  align-items: center;
+}
+.ov-portals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 0 14px 14px;
+}
+.ov-portal {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--m-panel);
+  color: var(--m-text);
+  transition:
+    transform 0.35s var(--mp-ease),
+    box-shadow 0.35s var(--mp-ease);
+}
+.ov-portal:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 34px -24px rgb(var(--tc-000000) / 0.4);
+}
+.ov-portal-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.ov-portal strong {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.ov-portal small {
+  color: var(--m-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ov-portal-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ov-checklist {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+.ov-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--m-panel);
+  color: var(--m-text);
+  font-size: 14px;
+  font-weight: 550;
+}
+.ov-check span {
+  flex: 1;
+}
+.ov-check.is-done {
+  color: var(--m-muted);
+  text-decoration: line-through;
+}
+.ov-check.is-done svg {
+  color: var(--mp-green, #2f9a4a);
+}
+.ov-can {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+.ov-can-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--m-panel);
+  color: var(--m-text);
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform 0.2s var(--mp-ease);
+}
+.ov-can-item svg {
+  color: var(--mp-green, #2f9a4a);
+}
+.ov-can-item:active {
+  transform: scale(0.96);
+}
+.mp-row .date-tile {
+  flex: none;
+}
+@media (max-width: 960px) {
+  .ov-page .mp-hero.has-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .ov-portals {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 0 12px 12px;
+    gap: 10px;
+  }
+  .ov-portal {
+    padding: 14px;
+  }
+  .ov-portal small {
+    display: none;
+  }
+}
+
+/* =====================================================================
+   PIN sheet: the "Before you join" sheet, with PIN boxes.
+   ===================================================================== */
+.pin-sheet .pin-sheet-text {
+  margin: -6px 0 0;
+}
+.pin-sheet-fields {
+  display: grid;
+  gap: 14px;
+  padding: 6px 0;
+}
+.pin-sheet-fields.is-shaking {
+  animation: blk-shake 0.42s var(--blk-ease);
+}
+.pin-sheet-field {
+  display: grid;
+  gap: 8px;
+}
+.pin-sheet-field > span {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.pin-sheet .pin-input {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pin-sheet .pin-box {
+  width: 48px !important;
+  height: 60px !important;
+  border-radius: 16px !important;
+  background: rgb(var(--tc-ffffff)) !important;
+  box-shadow: inset 0 0 0 1px rgb(var(--tc-000000) / 0.08) !important;
+  font-size: 24px !important;
+  transition:
+    box-shadow 0.25s var(--blk-ease),
+    transform 0.25s var(--blk-ease);
+}
+.pin-sheet .pin-box:focus {
+  box-shadow: inset 0 0 0 2px rgb(var(--tc-000000)) !important;
+}
+.pin-sheet .pin-box.is-filled {
+  animation: pin-pop 0.28s var(--blk-ease);
+}
+@keyframes pin-pop {
+  50% {
+    transform: scale(1.08);
+  }
+}
+.pin-sheet-cancel {
+  justify-self: center;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: rgb(var(--tc-000000) / 0.6);
+  font: 600 14px var(--m-font);
+  cursor: pointer;
+}
+.pin-sheet-cancel:hover {
+  color: rgb(var(--tc-000000));
+}
+.pin-sheet-hint {
+  margin: 0 !important;
+  color: rgb(var(--tc-000000) / 0.5) !important;
+  font-size: 12.5px !important;
+  text-align: center;
+}
+.pin-pill-initial {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(var(--tc-000000));
+  color: rgb(var(--tc-ffffff));
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pin-sheet > * {
+    animation: blk-rise 520ms var(--blk-ease) backwards;
+  }
+  .pin-sheet > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .pin-sheet > :nth-child(3) {
+    animation-delay: 110ms;
+  }
+  .pin-sheet > :nth-child(4) {
+    animation-delay: 160ms;
+  }
+  .pin-sheet > :nth-child(n + 5) {
+    animation-delay: 210ms;
+  }
+}
+@media (max-width: 380px) {
+  .pin-sheet .pin-box {
+    width: 40px !important;
+    height: 52px !important;
+  }
+}

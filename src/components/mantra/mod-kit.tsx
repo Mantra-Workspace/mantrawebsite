@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { robloxHeadshots } from "@/lib/mantra/api.functions";
 import { ArrowDownUp, ArrowRight, ChevronRight, Search, type LucideIcon } from "lucide-react";
 import type { ReviewStatus } from "@/lib/mantra/types";
 
@@ -409,4 +412,53 @@ export function Initial({ name, size = 40 }: { name: string | null | undefined; 
       {(name ?? "?").slice(0, 1).toUpperCase()}
     </span>
   );
+}
+
+// ------------------------------------------------------------------ profile pictures
+
+/** A profile picture, falling back to the first letter when there is none or it fails to load. */
+export function Face({
+  src,
+  name,
+  size = 40,
+}: {
+  src?: string | null | undefined;
+  name: string | null | undefined;
+  size?: number;
+}) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) return <Initial name={name} size={size} />;
+  return (
+    <img
+      className="mp-face"
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      loading="lazy"
+      style={{ width: size, height: size }}
+      onError={() => setBroken(true)}
+    />
+  );
+}
+
+/** Roblox headshots for a list of user IDs, fetched in one request. */
+export function useRobloxHeads(ids: (number | null | undefined)[]) {
+  const load = useServerFn(robloxHeadshots);
+  const unique = [...new Set(ids.filter((i): i is number => !!i && i > 0))].sort((a, b) => a - b);
+  const q = useQuery({
+    queryKey: ["roblox-heads", unique.join(",")],
+    queryFn: () => load({ data: { userIds: unique.slice(0, 500) } }),
+    enabled: unique.length > 0,
+    staleTime: 3600000,
+  });
+  return (q.data ?? {}) as Record<number, string>;
+}
+
+/** A Discord member's picture: the one the bot saved, or Discord's default for their ID. */
+export function discordAvatar(userId: string | null | undefined, saved?: string | null) {
+  if (saved) return saved;
+  if (!userId || !/^\d{5,25}$/.test(userId)) return null;
+  const index = Number((BigInt(userId) >> 22n) % 6n);
+  return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
 }

@@ -24,7 +24,8 @@ import { canonicalLink, socialMeta } from "@/lib/seo";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
-import { PinInput } from "@/components/mantra/pin-input";
+import { NamePill, PinSheet } from "@/components/mantra/pin-input";
+import { getPinStatus, verifyMyPin } from "@/lib/mantra/pin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { signInWith, type Provider } from "@/lib/mantra/oauth";
 import { getSetupStatus } from "@/lib/mantra/setup.functions";
@@ -123,6 +124,10 @@ function Auth() {
   const loadSetup = useServerFn(getSetupStatus);
   const loadState = useServerFn(getLoginState);
   const cancel = useServerFn(cancelLogin);
+  const loadPin = useServerFn(getPinStatus);
+  const verifyPin = useServerFn(verifyMyPin);
+  // Set after an email sign-in on an account with a PIN: the name for the PIN sheet.
+  const [emailPin, setEmailPin] = useState<string | null>(null);
   const setup = useQuery({
     queryKey: ["setup-status"],
     queryFn: () => loadSetup(),
@@ -280,7 +285,13 @@ function Auth() {
       setBusy(null);
       return;
     }
+    // Accounts with a PIN enter it before going anywhere, like Discord and Roblox sign-ins.
+    const pinState = await loadPin().catch(() => null);
     setBusy(null);
+    if (pinState?.hasPin) {
+      setEmailPin(email.slice(0, email.indexOf("@")) || email);
+      return;
+    }
     navigate({ to: next ?? "/dashboard" });
   }
 
@@ -401,9 +412,30 @@ function Auth() {
                   : copy.sub}
             </p>
 
+            {emailPin && (
+              <PinSheet
+                pill={<NamePill name={emailPin} />}
+                title="Enter your PIN"
+                text={`Hi ${emailPin}. Your account has a PIN, so enter it to finish signing in.`}
+                fields={[{ key: "pin", label: "Your PIN" }]}
+                submitLabel="Continue"
+                doneLabel="You're in"
+                hint="Forgot your PIN? Ask a Mantra admin to reset it. Five wrong tries lock PIN entry for 15 minutes."
+                cancelLabel="Use another account"
+                onSubmit={async (v) => {
+                  await verifyPin({ data: { pin: v["pin"] ?? "" } });
+                }}
+                onCancel={() => {
+                  void supabase.auth.signOut();
+                  setEmailPin(null);
+                }}
+                onDone={() => navigate({ to: next ?? "/dashboard" })}
+              />
+            )}
             {step === 3 ? (
               <PinStep
-                onError={setError}
+                name={pending?.step === "pin" ? pending.name : "there"}
+                onCancel={() => void startOver()}
                 onDone={(to) => {
                   window.location.assign(to);
                 }}
@@ -411,33 +443,33 @@ function Auth() {
             ) : (
               <>
                 {step === 2 && (
-                <div className="auth__social">
-                  {(["discord", "roblox"] as const)
-                    .filter((p) => p !== doneProvider)
-                    .map((p) => {
-                      const Icon = ICONS[p];
-                      return (
-                        <button
-                          key={p}
-                          className="auth__social-btn"
-                          type="button"
-                          disabled={!!busy || state.isPending}
-                          onClick={() => go(p)}
-                        >
-                          {busy === p ? (
-                            <Loader2 size={16} className="spin" aria-hidden="true" />
-                          ) : (
-                            <Icon size={16} />
-                          )}
-                          {busy === p
-                            ? "Redirecting…"
-                            : step === 2
-                              ? `Connect ${NAMES[p]}`
-                              : `Continue with ${NAMES[p]}`}
-                        </button>
-                      );
-                    })}
-                </div>
+                  <div className="auth__social">
+                    {(["discord", "roblox"] as const)
+                      .filter((p) => p !== doneProvider)
+                      .map((p) => {
+                        const Icon = ICONS[p];
+                        return (
+                          <button
+                            key={p}
+                            className="auth__social-btn"
+                            type="button"
+                            disabled={!!busy || state.isPending}
+                            onClick={() => go(p)}
+                          >
+                            {busy === p ? (
+                              <Loader2 size={16} className="spin" aria-hidden="true" />
+                            ) : (
+                              <Icon size={16} />
+                            )}
+                            {busy === p
+                              ? "Redirecting…"
+                              : step === 2
+                                ? `Connect ${NAMES[p]}`
+                                : `Continue with ${NAMES[p]}`}
+                          </button>
+                        );
+                      })}
+                  </div>
                 )}
 
                 {step === 1 && (
@@ -655,45 +687,32 @@ function Auth() {
 }
 
 function PinStep({
-  onError,
+  name,
+  onCancel,
   onDone,
 }: {
-  onError: (m: string) => void;
+  name: string;
+  onCancel: () => void;
   onDone: (to: string) => void;
 }) {
   const submit = useServerFn(submitLoginPin);
-  const [pin, setPin] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function send(value: string) {
-    if (busy || value.length < 4) return;
-    setBusy(true);
-    onError("");
-    try {
-      const r = await submit({ data: { pin: value } });
-      onDone(r.next);
-    } catch (e) {
-      onError(e instanceof Error ? e.message : "That PIN isn't right.");
-      setPin("");
-      setBusy(false);
-    }
-  }
+  const next = useRef("/dashboard");
   return (
-    <form
-      className="auth__pin"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void send(pin);
+    <PinSheet
+      pill={<NamePill name={name} />}
+      title="Enter your PIN"
+      text={`Hi ${name}. Your account has a PIN, so enter it to finish signing in.`}
+      fields={[{ key: "pin", label: "Your PIN" }]}
+      submitLabel="Continue"
+      doneLabel="You're in"
+      hint="Forgot your PIN? Ask a Mantra admin to reset it. Five wrong tries lock PIN entry for 15 minutes."
+      cancelLabel="Start again"
+      onSubmit={async (v) => {
+        const r = await submit({ data: { pin: v["pin"] ?? "" } });
+        next.current = r.next;
       }}
-    >
-      <PinInput value={pin} onChange={setPin} label="Your PIN" autoFocus disabled={busy} />
-      <button className="auth__submit" type="submit" disabled={busy || pin.length < 4}>
-        {busy ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <KeyRound size={16} />}
-        {busy ? "Checking…" : "Continue"}
-      </button>
-      <p className="auth__hint">
-        Forgot your PIN? Ask a Mantra admin to reset it for you. Five wrong tries lock PIN entry for
-        15 minutes.
-      </p>
-    </form>
+      onCancel={onCancel}
+      onDone={() => onDone(next.current)}
+    />
   );
 }

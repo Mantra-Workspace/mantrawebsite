@@ -25,6 +25,7 @@ import {
   StatRow,
   matches,
   sortByDate,
+  useRobloxHeads,
   type SortOrder,
 } from "@/components/mantra/mod-kit";
 import { listMyActions } from "@/lib/mantra/moderation.functions";
@@ -66,6 +67,7 @@ function MyActionsPage() {
       ),
     [all, filter, query, order],
   );
+  const heads = useRobloxHeads(all.map((a) => a.target_user_id));
   if (!ws) return null;
   const count = (s: Filter) =>
     q.data ? (s === "all" ? all.length : all.filter((a) => a.review_status === s).length) : null;
@@ -202,8 +204,9 @@ function MyActionsPage() {
                   key={log.id}
                   workspaceId={workspaceId}
                   log={log}
+                  avatar={log.target_user_id ? heads[log.target_user_id] : null}
                   canEdit
-                  canReview={false}
+                  canReview={ws.my_perms.review}
                   invalidate={[
                     ["my-actions", workspaceId],
                     ["mod-summary", workspaceId],

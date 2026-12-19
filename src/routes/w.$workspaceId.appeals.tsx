@@ -20,7 +20,7 @@ import { asked } from "@/components/mantra/blocks";
 import {
   ActionPill,
   Chips,
-  Initial,
+  Face,
   MatchLine,
   ModHero,
   Notice,
@@ -30,6 +30,7 @@ import {
   StatRow,
   matches,
   sortByDate,
+  useRobloxHeads,
   type SortOrder,
 } from "@/components/mantra/mod-kit";
 import { decideAppeal, listAppeals, type AppealRow } from "@/lib/mantra/moderation.functions";
@@ -75,6 +76,7 @@ function AppealsPage() {
       ),
     [all, tab, query, order],
   );
+  const heads = useRobloxHeads(all.map((a) => a.roblox_user_id));
   if (!ws) return null;
   const link = typeof window === "undefined" ? "/appeal" : `${window.location.origin}/appeal`;
   const count = (s: Tab) =>
@@ -249,7 +251,12 @@ function AppealsPage() {
             ) : (
               <div className="mp-list">
                 {shown.map((a) => (
-                  <AppealCard key={a.id} workspaceId={workspaceId} a={a} />
+                  <AppealCard
+                    key={a.id}
+                    workspaceId={workspaceId}
+                    a={a}
+                    avatar={a.roblox_user_id ? heads[a.roblox_user_id] : null}
+                  />
                 ))}
               </div>
             )}
@@ -266,7 +273,15 @@ const APPEAL_PILL: Record<AppealRow["status"], [string, string]> = {
   declined: ["Declined", "red"],
 };
 
-function AppealCard({ workspaceId, a }: { workspaceId: string; a: AppealRow }) {
+function AppealCard({
+  workspaceId,
+  a,
+  avatar,
+}: {
+  workspaceId: string;
+  a: AppealRow;
+  avatar?: string | null | undefined;
+}) {
   const decide = useServerFn(decideAppeal);
   const client = useQueryClient();
   const run = useMutation({
@@ -297,7 +312,7 @@ function AppealCard({ workspaceId, a }: { workspaceId: string; a: AppealRow }) {
   return (
     <article className={`mp-card is-${a.status}`}>
       <div className="mp-card-head">
-        <Initial name={a.roblox_username} size={42} />
+        <Face src={avatar} name={a.roblox_username} size={42} />
         <div className="mp-row-main">
           <div className="mp-row-title">
             <strong>{a.roblox_username ?? "Unknown player"}</strong>

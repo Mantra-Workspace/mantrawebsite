@@ -19,7 +19,7 @@ import {
 import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
 import {
   ActionPill,
-  Initial,
+  Face,
   ModHero,
   Notice,
   Panel,
@@ -27,6 +27,7 @@ import {
   StatRow,
   StatusPill,
   ViewAll,
+  useRobloxHeads,
 } from "@/components/mantra/mod-kit";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { moderationOverview, moderationSummary } from "@/lib/mantra/moderation.functions";
@@ -60,6 +61,7 @@ function ModHome() {
     enabled: allowed,
     refetchInterval: 60000,
   });
+  const heads = useRobloxHeads((overview.data?.recent ?? []).map((r) => r.target_user_id));
   if (!ws) return null;
 
   const canReview = ws.my_perms.review;
@@ -248,7 +250,10 @@ function ModHome() {
               <ul className="mp-rows">
                 {overview.data.recent.map((r) => (
                   <li key={r.id} className="mp-row">
-                    <Initial name={r.target_username} />
+                    <Face
+                      src={r.target_user_id ? heads[r.target_user_id] : null}
+                      name={r.target_username}
+                    />
                     <div className="mp-row-main">
                       <div className="mp-row-title">
                         <strong>{r.target_username ?? "Unknown player"}</strong>

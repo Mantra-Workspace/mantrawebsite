@@ -283,8 +283,6 @@ export const decidePunishment = createServerFn({ method: "POST" })
     const log = row as AdonisLog & { workspace_id: string };
     if (log.review_status === "approved" || log.review_status === "declined")
       throw new Error("Someone already decided this one.");
-    if (role !== "owner" && robloxIdOf(context) === log.roblox_user_id)
-      throw new Error("Someone else has to review your own actions.");
     if (data.decision === "approve" && !(log.evidence ?? []).length)
       throw new Error("Add evidence before approving. Ask the moderator to upload it.");
     const { error } = await db

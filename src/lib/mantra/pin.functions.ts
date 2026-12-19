@@ -67,3 +67,17 @@ export const adminResetPin = createServerFn({ method: "POST" })
     await deletePin(data.userId);
     return { ok: true };
   });
+
+/**
+ * The PIN check after an email sign-in. Discord and Roblox sign-ins ask for the PIN before a
+ * session exists; email sign-ins get their session from Supabase first, so the sign-in page
+ * asks for the PIN straight after and signs out again if it isn't entered.
+ */
+export const verifyMyPin = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ pin }))
+  .handler(async ({ context, data }) => {
+    const r = await checkPin(context.userId, data.pin);
+    if (!r.ok) throw new Error(r.error ?? "That PIN isn't right.");
+    return { ok: true };
+  });

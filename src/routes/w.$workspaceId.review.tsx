@@ -29,6 +29,7 @@ import {
   StatRow,
   matches,
   sortByDate,
+  useRobloxHeads,
   type SortOrder,
 } from "@/components/mantra/mod-kit";
 import { listReviewQueue, moderationOverview } from "@/lib/mantra/moderation.functions";
@@ -95,6 +96,7 @@ function ReviewPage() {
       ),
     [rows, focus, query, order],
   );
+  const heads = useRobloxHeads(rows.map((l) => l.target_user_id));
   if (!ws) return null;
   const t = overview.data?.totals;
   const pendingRows = tab === "pending" ? rows : null;
@@ -296,6 +298,7 @@ function ReviewPage() {
                     key={log.id}
                     workspaceId={workspaceId}
                     log={log}
+                    avatar={log.target_user_id ? heads[log.target_user_id] : null}
                     canEdit
                     canReview
                     invalidate={[

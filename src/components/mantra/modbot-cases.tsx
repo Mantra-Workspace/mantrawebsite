@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -31,7 +31,8 @@ import { toast } from "sonner";
 import { ErrorNote, Spinner, timeAgo } from "@/components/mantra/ui";
 import {
   Chips,
-  Initial,
+  Face,
+  discordAvatar,
   MatchLine,
   ModHero,
   Notice,
@@ -171,7 +172,7 @@ export function ModHomeTab({
     refetchInterval: 30000,
   });
   const myNeeds = (mine.data?.cases ?? []).filter(needsMe).length;
-  const ready = (queue.data?.cases ?? []).filter((c) => c.review_status === "pending" && !c.mine);
+  const ready = (queue.data?.cases ?? []).filter((c) => c.review_status === "pending");
   const onHold = (queue.data?.cases ?? []).filter((c) => c.review_status === "changes_requested");
   const cases = all.data ?? [];
   const week = Date.now() - 7 * 86400000;
@@ -332,7 +333,10 @@ export function ModHomeTab({
               <ul className="mp-rows">
                 {cases.slice(0, 6).map((c) => (
                   <li key={c.id} className="mp-row">
-                    <Initial name={c.user_name ?? c.user_id} />
+                    <Face
+                      src={discordAvatar(c.user_id, c.user_avatar)}
+                      name={c.user_name ?? c.user_id}
+                    />
                     <div className="mp-row-main">
                       <div className="mp-row-title">
                         <strong>{c.user_name ?? c.user_id}</strong>
@@ -504,7 +508,14 @@ type QueueTab = "ready" | "changes" | "decided";
 type Focus = "all" | "bans" | "evidence" | "auto";
 
 /** Review queue: ready, changes requested and decided, like a workspace's review queue. */
-export function ReviewQueueTab({ focus }: { focus?: string | undefined }) {
+export function ReviewQueueTab({
+  focus,
+  switcher,
+}: {
+  focus?: string | undefined;
+  /** Picks between cases, flags and pictures, shown under the header. */
+  switcher?: ReactNode;
+}) {
   const load = useServerFn(listReviewQueue);
   const q = useQuery({
     queryKey: ["mod-review-queue"],
@@ -538,7 +549,7 @@ export function ReviewQueueTab({ focus }: { focus?: string | undefined }) {
     list.filter((c) => fits(view)(c) && matches(query, searchFields(c))),
     order,
   );
-  const mineReady = ready.filter((c) => !c.mine);
+  const mineReady = ready;
   const oldest = mineReady.length
     ? mineReady.reduce((a, b) => (a.created_at < b.created_at ? a : b))
     : null;
@@ -552,6 +563,7 @@ export function ReviewQueueTab({ focus }: { focus?: string | undefined }) {
         text="Cases from the Mantra Moderation bot. Check the reason and evidence, then approve to keep it, send it back for changes, or decline to undo it in Discord."
         actions={<RefreshBtn busy={q.isFetching} onClick={() => void q.refetch()} />}
       />
+      {switcher}
       {q.data && !q.data.reviewer ? (
         <Notice
           tone="blue"
@@ -569,7 +581,7 @@ export function ReviewQueueTab({ focus }: { focus?: string | undefined }) {
                 tone: "amber",
                 value: q.data ? mineReady.length : null,
                 label: "Ready to review",
-                sub: "Not including your own",
+                sub: "Evidence and reason to check",
               },
               {
                 key: "changes",
@@ -607,7 +619,7 @@ export function ReviewQueueTab({ focus }: { focus?: string | undefined }) {
             }
             sub={
               tab === "ready"
-                ? "Oldest first, so nobody waits too long. Your own cases are reviewed by someone else."
+                ? "Oldest first, so nobody waits too long. Your own cases are in here too."
                 : tab === "changes"
                   ? "These come back here once the moderator updates them."
                   : "Approved and declined cases."
@@ -948,7 +960,11 @@ function CaseHead({ c }: { c: ModBotCase | ReviewCase }) {
   const created = new Date(c.created_at);
   return (
     <div className="mp-card-head">
-      <Initial name={c.user_name ?? c.user_id} size={42} />
+      <Face
+        src={discordAvatar(c.user_id, c.user_avatar)}
+        name={c.user_name ?? c.user_id}
+        size={42}
+      />
       <div className="mp-row-main">
         <div className="mp-row-title">
           <strong>{c.user_name ?? c.user_id}</strong>
@@ -1223,19 +1239,16 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
           <span className="mp-foot-hint">Waiting for the moderator to update it.</span>
         </div>
       )}
-      {pending && c.mine && (
-        <div className="mp-card-foot">
-          <span className="mp-foot-hint">This is your case, so someone else reviews it.</span>
-        </div>
-      )}
-      {pending && !c.mine && (
+      {pending && (
         <div className="mp-card-foot">
           <span className="mp-foot-hint">
             {asking === "changes"
               ? "The moderator gets your note and can update the case."
               : asking === "decline"
                 ? "Declining undoes it in Discord."
-                : "Approve keeps it. Decline undoes it in Discord."}
+                : c.mine
+                  ? "This is your own case. Approve keeps it. Decline undoes it in Discord."
+                  : "Approve keeps it. Decline undoes it in Discord."}
           </span>
           <div className="mp-card-actions">
             {asking ? (
