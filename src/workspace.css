@@ -801,3 +801,1011 @@
   text-align: center;
   opacity: 0.75;
 }
+
+/* =====================================================================
+   Polish pass: cards, quota UI, admin view and form controls.
+   A single card rhythm (12-14px radius, 18-20px padding, hairline border,
+   soft hover) and one clear quota language across the app.
+   ===================================================================== */
+
+:root {
+  --q-green: #15803d;
+  --q-green-fill: #16a34a;
+  --q-amber-fill: #c27a12;
+  --card-radius: 14px;
+}
+:root[data-theme="dark"] {
+  --q-green: #4ade80;
+  --q-green-fill: #3fbf6b;
+  --q-amber-fill: #e0a43b;
+}
+
+/* ------------------------------------------------------------------ quota */
+.quota-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgb(var(--tc-000000) / 0.07);
+  color: var(--m-muted);
+  font: 650 11.5px var(--m-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.quota-status.sm {
+  height: 21px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+.quota-status.is-met {
+  background: color-mix(in srgb, var(--q-green-fill) 15%, transparent);
+  color: var(--q-green);
+}
+.quota-status.is-off {
+  background: rgb(var(--tc-000000) / 0.05);
+  color: var(--m-dim);
+}
+.quota-meter {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(var(--tc-000000) / 0.085);
+}
+.quota-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--q-amber-fill);
+  transition: width 0.7s var(--m-ease);
+}
+.quota-meter.is-met > i {
+  background: var(--q-green-fill);
+}
+.quota-goal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--m-line);
+  border-radius: 999px;
+  background: var(--m-panel);
+  color: var(--m-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.quota-goal-chip b {
+  color: var(--m-text);
+  font-weight: 650;
+}
+.quota-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.quota-row-points {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.quota-row-points b {
+  color: var(--m-text);
+  font-weight: 700;
+  font-size: 13px;
+}
+.quota-row-points small {
+  color: var(--m-dim);
+  font-size: 12px;
+}
+
+/* Overview hero quota card */
+.app .app-content .mp-todo.quota-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--card-radius);
+  background: var(--m-panel);
+}
+.quota-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.quota-card-head small {
+  display: block;
+  color: var(--m-dim);
+  font: 650 11px/1.2 var(--m-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.quota-card-head strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--m-text);
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.quota-card-note {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.quota-card-note .link {
+  color: var(--m-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--m-line-3);
+  text-underline-offset: 2px;
+}
+.quota-card .mp-todo-grid {
+  gap: 8px;
+  margin-top: 2px;
+}
+.quota-card .mp-todo-tile {
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+}
+.quota-card .mp-todo-tile strong {
+  font-size: 18px;
+}
+
+/* Leaderboard rows (overview + activity) */
+.app .app-content .ov-lb {
+  align-items: center;
+  gap: 12px;
+}
+.app .app-content .ov-lb-main {
+  gap: 5px;
+}
+.ov-lb-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.ov-lb-top strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-lb .quota-meter {
+  margin-top: 1px;
+  height: 6px;
+}
+.ov-lb .quota-status {
+  flex: none;
+}
+.app .app-content .quota-row .list-grow {
+  gap: 4px;
+}
+.app .app-content .quota-row .quota-meter {
+  margin-top: 3px;
+  height: 7px;
+}
+.app .app-content .quota-row .quota-status {
+  flex: none;
+}
+
+/* Staff table quota cell */
+.quota-cell {
+  display: grid;
+  gap: 4px;
+  min-width: 132px;
+}
+.quota-cell .quota-row-top {
+  flex-wrap: nowrap;
+}
+.quota-cell .quota-meter {
+  height: 6px;
+}
+
+/* Quota settings block (Settings -> Workspace basics) */
+.app .app-content .quota-settings {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--card-radius);
+  background: var(--m-panel);
+}
+.quota-settings-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.quota-settings-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.quota-settings-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--q-green-fill) 13%, var(--m-panel));
+  color: var(--q-green);
+}
+.quota-settings-title strong {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.quota-settings-title p {
+  max-width: 560px;
+  margin-top: 3px;
+  color: var(--m-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.quota-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.quota-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--m-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.quota-mode:hover {
+  border-color: var(--m-line-3);
+  background: rgb(var(--tc-000000) / 0.03);
+}
+.quota-mode.is-active {
+  border-color: rgb(var(--tc-000000) / 0.55);
+  background: rgb(var(--tc-000000) / 0.04);
+  box-shadow: inset 0 0 0 1px rgb(var(--tc-000000) / 0.55);
+}
+.quota-mode-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 8px;
+  background: rgb(var(--tc-000000) / 0.06);
+  color: var(--m-muted);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.quota-mode.is-active .quota-mode-icon {
+  background: rgb(var(--tc-000000));
+  color: rgb(var(--tc-ffffff));
+}
+.quota-mode strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.quota-mode small {
+  display: block;
+  margin-top: 2px;
+  color: var(--m-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.quota-goal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.quota-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.quota-presets .field-label {
+  display: block;
+}
+.quota-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quota-preset {
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--m-line-2);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--m-text);
+  font: 600 12.5px var(--m-font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.quota-preset:hover {
+  border-color: var(--m-line-3);
+  background: rgb(var(--tc-000000) / 0.04);
+}
+.quota-preset.is-active {
+  border-color: rgb(var(--tc-000000));
+  background: rgb(var(--tc-000000));
+  color: rgb(var(--tc-ffffff));
+}
+.quota-preset:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.quota-preview {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px dashed var(--m-line-2);
+  border-radius: 10px;
+  background: rgb(var(--tc-000000) / 0.02);
+}
+.quota-preview-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.quota-preview-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--m-text);
+  font-size: 13px;
+}
+.quota-preview-item svg {
+  color: var(--m-muted);
+}
+.quota-preview-or {
+  color: var(--m-dim);
+  font-size: 12px;
+}
+.quota-preview p,
+.quota-preview-off {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.quota-preview-off {
+  padding: 12px 14px;
+  border: 1px dashed var(--m-line-2);
+  border-radius: 10px;
+  background: rgb(var(--tc-000000) / 0.02);
+}
+
+/* ------------------------------------------------------------------ cards */
+/* Dashboard workspace cards */
+.ws-card {
+  min-height: 204px;
+  padding: 20px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--card-radius);
+  background: var(--m-panel);
+  box-shadow: none;
+  transition:
+    border-color 0.2s,
+    transform 0.25s var(--m-ease),
+    box-shadow 0.25s var(--m-ease);
+}
+.ws-card:hover {
+  border-color: var(--m-line-3);
+  transform: translateY(-2px);
+  box-shadow: 0 18px 38px -30px rgb(var(--tc-000000) / 0.35);
+}
+.ws-card h3 {
+  margin-top: 12px;
+  font-size: 16.5px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.ws-card p {
+  color: var(--m-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.ws-card .ws-icon,
+.ws-card .ws-icon-fallback {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--m-panel-2);
+  border: 1px solid var(--m-line);
+}
+.ws-card .ws-card-top {
+  gap: 10px;
+}
+.ws-card .ws-chips {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.ws-card .chip {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.ws-card-foot {
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 13px;
+}
+.ws-new {
+  background: transparent;
+  border-style: dashed;
+}
+.ws-new:hover {
+  background: rgb(var(--tc-000000) / 0.025);
+  box-shadow: none;
+}
+.ws-new-icon {
+  border-radius: 10px;
+}
+.dash .card,
+.get-started.card {
+  border: 1px solid var(--m-line);
+  border-radius: var(--card-radius);
+  background: var(--m-panel);
+  padding: 22px;
+}
+
+/* Stat tiles: one quiet tile style everywhere */
+.app .app-content .stat,
+.app .app-content .stat:hover,
+.app .app-content .mp-stat,
+.app .app-content .mp-stat:first-child,
+.app .app-content .mp-panel .mp-stat,
+.portal-main .mp-stat,
+.portal-main .mp-stat:first-child,
+.portal-main .mp-panel .mp-stat {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  padding: 17px 18px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: var(--m-panel);
+  box-shadow: none;
+  transform: none;
+  font: inherit;
+  text-align: left;
+  transition:
+    border-color 0.18s,
+    background 0.18s;
+}
+.app .app-content .stat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.app .app-content .stat:hover,
+.app .app-content .mp-stat:hover,
+.app .app-content .mp-panel .mp-stat:hover,
+.portal-main .mp-stat:hover,
+.portal-main button.mp-stat:hover {
+  border-color: var(--m-line-3);
+  background: var(--m-panel);
+  transform: none;
+}
+.app .app-content button.mp-stat.is-active,
+.portal-main button.mp-stat.is-active {
+  border-color: rgb(var(--tc-000000) / 0.55);
+  background: var(--m-panel);
+  box-shadow: inset 0 -2px 0 rgb(var(--tc-000000));
+}
+.app .app-content .stat strong,
+.app .app-content .mp-stat strong,
+.portal-main .mp-stat strong {
+  color: var(--m-text);
+  font: 700 28px/1.05 var(--m-display);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.stat-label {
+  color: var(--m-muted);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.stat .stat-label svg {
+  color: var(--m-dim);
+}
+.stat-of {
+  color: var(--m-dim);
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.app .app-content .mp-stat-label,
+.portal-main .mp-stat-label {
+  color: var(--m-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.app .app-content .mp-stat small,
+.portal-main .mp-stat small {
+  color: var(--m-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.app .app-content .mp-stat .mp-icon,
+.portal-main .mp-stat .mp-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone, var(--m-muted)) 13%, var(--m-panel));
+  color: var(--tone, var(--m-muted));
+  box-shadow: none;
+}
+.app .app-content .mp-stat .mp-icon svg,
+.portal-main .mp-stat .mp-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.app .app-content .mp-stat-tick {
+  top: 14px;
+  right: 14px;
+}
+
+/* Grouped surfaces inside flat workspace pages */
+.app .app-content .card.form,
+.app .app-content .card.setup-guide {
+  padding: 22px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--card-radius);
+  background: var(--m-panel);
+  box-shadow: none;
+}
+.app .app-content .card.setup-guide .guide-steps button {
+  border-radius: 8px;
+}
+
+/* Form controls: visible borders and a clear focus ring */
+.app .app-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app .app-content select,
+.app .app-content textarea,
+.portal-main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.portal-main select,
+.portal-main textarea {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--m-line-2);
+  border-radius: 8px;
+  background: var(--m-panel);
+  color: var(--m-text);
+  font: 14px var(--m-font);
+  box-shadow: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+.app .app-content textarea,
+.portal-main textarea {
+  height: auto;
+  padding: 10px 12px;
+  line-height: 1.5;
+}
+.app .app-content input:hover:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app .app-content select:hover,
+.app .app-content textarea:hover,
+.portal-main input:hover:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.portal-main select:hover,
+.portal-main textarea:hover {
+  border-color: var(--m-line-3);
+  background: var(--m-panel);
+}
+.app .app-content input:focus-visible:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app .app-content select:focus-visible,
+.app .app-content textarea:focus-visible,
+.portal-main input:focus-visible:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.portal-main select:focus-visible,
+.portal-main textarea:focus-visible {
+  outline: none;
+  border-color: rgb(var(--tc-000000) / 0.55);
+  box-shadow: 0 0 0 3px rgb(var(--tc-000000) / 0.1);
+}
+.app .app-content .search input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.portal-main .search input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  padding-left: 36px;
+  border-radius: 999px;
+}
+.app .app-content select option,
+.portal-main select option,
+.dash select option {
+  background: rgb(var(--tc-ffffff));
+  color: var(--m-text);
+}
+.app .app-content .code-block,
+.portal-main .code-block {
+  border: 1px solid var(--m-line);
+  border-radius: 10px;
+  background: var(--m-panel-2);
+}
+.app .app-content .note {
+  border-radius: 10px;
+}
+
+/* Buttons: one corner radius across workspace and portal pages */
+.btn,
+.mp-btn {
+  border-radius: 8px;
+}
+.btn-sm,
+.btn-lg {
+  border-radius: 8px;
+}
+.mp-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.segmented {
+  border-radius: 10px;
+}
+.segmented button {
+  border-radius: 7px;
+}
+
+/* Portal (site admin/moderation/staff) shell + cards */
+.portal-side {
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: var(--m-panel);
+  box-shadow: 0 14px 34px -30px rgb(var(--tc-000000) / 0.35);
+}
+.portal-side .side-item {
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 13.5px;
+}
+.portal-side .side-item:hover {
+  background: rgb(var(--tc-000000) / 0.045);
+  color: var(--m-text);
+  transform: none;
+}
+.portal-side .side-item.is-active,
+.portal-side .side-item.is-active:hover {
+  background: rgb(var(--tc-000000));
+  color: rgb(var(--tc-ffffff));
+  font-weight: 650;
+}
+.portal-side .side-item.is-active > svg {
+  color: rgb(var(--tc-ffffff));
+}
+.portal-side .side-label {
+  padding: 2px 10px 6px;
+  color: var(--m-dim);
+  font: 650 10.5px/1.2 var(--m-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.portal-group.side-portal-pages {
+  padding-top: 10px;
+  border-top: 1px solid var(--m-line);
+}
+.portal .card {
+  padding: 20px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--card-radius);
+  background: var(--m-panel);
+  box-shadow: none;
+}
+.portal-hero {
+  border: 1px solid var(--m-line);
+  border-radius: 16px;
+  background-color: var(--m-panel);
+}
+.portal .portal-stat {
+  padding: 16px 18px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: var(--m-panel);
+}
+/* Portal overview stat tiles match the workspace stat tiles. */
+.portal-main .stat,
+.portal-main .stat:hover {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 17px 18px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: var(--m-panel);
+  box-shadow: none;
+  transform: none;
+  animation: none;
+}
+.portal-main .stat:hover {
+  border-color: var(--m-line-3);
+}
+.portal-main .stat strong {
+  color: var(--m-text);
+  font: 700 26px/1.05 var(--m-display);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.portal-main .stat-label {
+  color: var(--m-muted);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.portal .portal-stat strong {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* ------------------------------------------------------------------ admin view */
+.app .side-site-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--m-line);
+  border-radius: 8px;
+  background: rgb(var(--tc-000000) / 0.025);
+  color: var(--m-text);
+  font: 600 12.5px var(--m-font);
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.app .side-site-link:hover {
+  border-color: var(--m-line-2);
+  background: rgb(var(--tc-000000) / 0.05);
+}
+.app .side-site-link svg {
+  flex: none;
+  color: var(--m-muted);
+}
+.app .side-site-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-admin-links {
+  display: grid;
+  gap: 0;
+  padding-bottom: 6px;
+}
+.ov-admin-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--m-line);
+  color: var(--m-text);
+}
+.ov-admin-link:last-child {
+  border-bottom: 0;
+}
+.ov-admin-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 9px;
+  background: rgb(var(--tc-000000) / 0.055);
+  color: var(--m-text);
+}
+.ov-admin-text {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.ov-admin-text strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ov-admin-text small {
+  overflow: hidden;
+  color: var(--m-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-admin-link > svg {
+  flex: none;
+  color: var(--m-dim);
+  transition:
+    transform 0.2s var(--m-ease),
+    color 0.15s;
+}
+.ov-admin-link:hover > svg {
+  color: var(--m-text);
+  transform: translateX(2px);
+}
+.ov-admin-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Dashboard site-admin panel */
+.dash-admin {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--card-radius);
+  background: var(--m-panel);
+}
+.dash-admin-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.dash-admin-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--q-green-fill) 13%, var(--m-panel));
+  color: var(--q-green);
+}
+.dash-admin-head .list-grow {
+  gap: 2px;
+  min-width: 200px;
+}
+.dash-admin-head strong {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.dash-admin-head small {
+  color: var(--m-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.dash-admin-head > .btn {
+  margin-left: auto;
+}
+.dash-admin-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.dash-admin-stat {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--m-line);
+  border-radius: 10px;
+  background: rgb(var(--tc-000000) / 0.02);
+  color: var(--m-text);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.dash-admin-stat:hover {
+  border-color: var(--m-line-3);
+  background: rgb(var(--tc-000000) / 0.04);
+}
+.dash-admin-stat svg {
+  color: var(--m-muted);
+}
+.dash-admin-stat strong {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.dash-admin-stat span {
+  color: var(--m-muted);
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------------ mobile */
+@media (max-width: 860px) {
+  .dash-admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .quota-mode-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quota-goal-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .app-content .mp-todo.quota-card {
+    padding: 16px;
+  }
+}
+@media (max-width: 640px) {
+  .app .app-content .mp-stats,
+  .portal-main .mp-stats {
+    gap: 10px;
+  }
+  .app .app-content .mp-stat,
+  .portal-main .mp-stat {
+    padding: 14px;
+  }
+  .app .app-content .stat,
+  .app .app-content .mp-stat strong,
+  .portal-main .mp-stat strong {
+    font-size: 24px;
+  }
+  .quota-cell {
+    min-width: 0;
+    width: 100%;
+  }
+  .ov-lb .quota-status {
+    align-self: center;
+  }
+  .dash-admin {
+    padding: 16px;
+  }
+  .dash-admin-head > .btn {
+    width: 100%;
+    margin-left: 0;
+    justify-content: center;
+  }
+  .portal .card {
+    padding: 16px;
+  }
+}
+@media (max-width: 420px) {
+  .quota-card-head strong {
+    font-size: 15px;
+  }
+  .quota-card .mp-todo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

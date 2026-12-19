@@ -2,7 +2,18 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Check, Copy, KeyRound, LogOut, RefreshCw, Trash2 } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Gamepad2,
+  KeyRound,
+  Layers,
+  LogOut,
+  MessageSquare,
+  RefreshCw,
+  Trash2,
+  Trophy,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   ApiSection,
@@ -18,8 +29,12 @@ import { deleteWorkspace, rotateCode } from "@/lib/mantra/api.functions";
 import { leaveWorkspace } from "@/lib/mantra/workspace.functions";
 import { useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { QuotaMode, WorkspaceSummary } from "@/lib/mantra/types";
-import { Select } from "@/components/mantra/controls";
-import { formatPoints, POINTS_PER_MINUTE, QUOTA_MODES } from "@/lib/mantra/points";
+import {
+  formatPoints,
+  POINTS_PER_MESSAGE,
+  POINTS_PER_MINUTE,
+  QUOTA_MODES,
+} from "@/lib/mantra/points";
 import { confirmed, asked } from "@/components/mantra/blocks";
 import { SaveBar } from "@/components/mantra/blocks";
 import { WorkspacePicture } from "@/components/mantra/workspace-picture";
@@ -127,11 +142,24 @@ function SettingsPage() {
   );
 }
 
+const QUOTA_PRESETS = [0, 120, 240, 360, 540, 720];
+const QUOTA_MODE_ICONS = {
+  game: Gamepad2,
+  discord: MessageSquare,
+  both: Layers,
+} as const;
+
 function General({ ws }: { ws: WorkspaceSummary }) {
   const update = useUpdateWorkspace(ws.id);
   const [quotaMode, setQuotaMode] = useState<QuotaMode>(ws.quota_mode ?? "game");
+  const [quotaPoints, setQuotaPoints] = useState(ws.quota_points ?? 0);
   const [dirty, setDirty] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  const goal = Math.max(0, Math.round(Number(quotaPoints) || 0));
+  const showGame = quotaMode !== "discord";
+  const showMessages = quotaMode !== "game";
+  const goalMinutes = Math.round(goal / POINTS_PER_MINUTE);
+  const goalMessages = Math.round(goal / POINTS_PER_MESSAGE);
   return (
     <section className="card section-card">
       <div className="card-head">
@@ -186,51 +214,148 @@ function General({ ws }: { ws: WorkspaceSummary }) {
           <input name="description" defaultValue={ws.description ?? ""} maxLength={200} />
         </Field>
         <h3 className="form-subhead">Activity</h3>
-        <div className="form-row">
-          <Field
-            label="Lowest staff rank"
-            hint="People at this Roblox rank number or above show up on the Staff page and are tracked in game (1 to 254)."
-          >
-            <input
-              name="min_staff_rank"
-              type="number"
-              min={1}
-              max={254}
-              defaultValue={ws.min_staff_rank}
-              required
-            />
-          </Field>
-          <Field label="What counts towards the quota">
-            <Select
-              value={quotaMode}
-              onChange={setQuotaMode}
-              options={QUOTA_MODES}
-              label="Quota counts"
-            />
-          </Field>
-        </div>
         <Field
-          label="Weekly goal, in points"
-          hint={`A minute in game and a Discord message are worth ${POINTS_PER_MINUTE} points each. Messages count once a minute per person. ${(ws.quota_points ?? 0) > 0 ? `${formatPoints(ws.quota_points)} points is about ${formatMinutes(Math.round(ws.quota_points / POINTS_PER_MINUTE))} in game.` : "0 turns the quota off."}`}
+          label="Lowest staff rank"
+          hint="People at this Roblox rank number or above show up on the Staff page and are tracked in game (1 to 254)."
         >
           <input
-            name="quota_points"
+            name="min_staff_rank"
             type="number"
-            min={0}
-            max={100000}
-            step={1}
-            defaultValue={ws.quota_points ?? 360}
+            min={1}
+            max={254}
+            defaultValue={ws.min_staff_rank}
             required
           />
         </Field>
+
+        <div className="quota-settings">
+          <div className="quota-settings-head">
+            <div className="quota-settings-title">
+              <span className="quota-settings-icon">
+                <Trophy size={17} />
+              </span>
+              <div>
+                <strong>Weekly quota</strong>
+                <p>
+                  How many points each staff member should earn each week. Set it to 0 to turn
+                  the goal off.
+                </p>
+              </div>
+            </div>
+            <span className={`quota-status ${goal > 0 ? "" : "is-off"}`}>
+              {goal > 0 ? `${formatPoints(goal)} pts / week` : "Off"}
+            </span>
+          </div>
+
+          <div className="quota-mode-grid" role="radiogroup" aria-label="What counts towards the quota">
+            {QUOTA_MODES.map((m) => {
+              const Icon = QUOTA_MODE_ICONS[m.value];
+              const on = quotaMode === m.value;
+              return (
+                <button
+                  key={m.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={`quota-mode ${on ? "is-active" : ""}`}
+                  onClick={() => {
+                    setQuotaMode(m.value);
+                    setDirty(true);
+                  }}
+                >
+                  <span className="quota-mode-icon">
+                    <Icon size={16} />
+                  </span>
+                  <span>
+                    <strong>{m.label}</strong>
+                    <small>{m.hint}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="quota-goal-row">
+            <Field label="Weekly goal, in points" hint="Set to 0 to turn the weekly goal off.">
+              <input
+                name="quota_points"
+                type="number"
+                min={0}
+                max={100000}
+                step={1}
+                required
+                value={quotaPoints}
+                onChange={(e) => {
+                  const v = e.target.value === "" ? 0 : Number(e.target.value);
+                  setQuotaPoints(Number.isFinite(v) ? v : 0);
+                  setDirty(true);
+                }}
+              />
+            </Field>
+            <div className="quota-presets">
+              <span className="field-label">Quick pick</span>
+              <div className="quota-preset-row" role="group" aria-label="Quick goals">
+                {QUOTA_PRESETS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    className={`quota-preset ${goal === p ? "is-active" : ""}`}
+                    aria-pressed={goal === p}
+                    onClick={() => {
+                      setQuotaPoints(p);
+                      setDirty(true);
+                    }}
+                  >
+                    {p === 0 ? "Off" : formatPoints(p)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {goal > 0 ? (
+            <div className="quota-preview">
+              <div className="quota-preview-items">
+                {showGame && (
+                  <span className="quota-preview-item">
+                    <Gamepad2 size={15} />
+                    <strong>{formatMinutes(goalMinutes)}</strong> in game
+                  </span>
+                )}
+                {showGame && showMessages && <span className="quota-preview-or">or</span>}
+                {showMessages && (
+                  <span className="quota-preview-item">
+                    <MessageSquare size={15} />
+                    <strong>{formatPoints(goalMessages)}</strong> messages
+                  </span>
+                )}
+              </div>
+              <p>
+                A minute in game and a counted Discord message are worth {POINTS_PER_MINUTE}{" "}
+                points each. Messages count once a minute per person. So {formatPoints(goal)}{" "}
+                points is about {formatMinutes(goalMinutes)} in game, or {formatPoints(goalMessages)}{" "}
+                messages.
+              </p>
+            </div>
+          ) : (
+            <p className="quota-preview-off">
+              The weekly quota is off. Staff still earn points, but nobody is marked below a goal.
+            </p>
+          )}
+        </div>
         {update.error && <ErrorNote error={update.error} />}
       </form>
       <SaveBar
-        dirty={dirty || quotaMode !== (ws.quota_mode ?? "game")}
+        dirty={
+          dirty ||
+          quotaMode !== (ws.quota_mode ?? "game") ||
+          quotaPoints !== (ws.quota_points ?? 0)
+        }
         saving={update.isPending}
         form="ws-general"
         onDiscard={() => {
           setQuotaMode(ws.quota_mode ?? "game");
+          setQuotaPoints(ws.quota_points ?? 0);
           setDirty(false);
           setFormKey((k) => k + 1);
         }}

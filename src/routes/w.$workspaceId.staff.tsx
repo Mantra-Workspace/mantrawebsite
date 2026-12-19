@@ -26,7 +26,8 @@ import {
   useWorkspace,
 } from "@/lib/mantra/hooks";
 import type { StaffMember, WorkspaceSummary } from "@/lib/mantra/types";
-import { formatPoints } from "@/lib/mantra/points";
+import { formatPoints, QUOTA_MODES } from "@/lib/mantra/points";
+import { QuotaBar, quotaState } from "@/components/mantra/mod-kit";
 import { Checkbox } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/staff")({
@@ -121,6 +122,8 @@ function StaffPage() {
   );
   const ranks = [...new Set((staff.data ?? []).map((s) => s.rank_name))];
   const quota = ws?.quota_points ?? 0;
+  const hasQuota = quota > 0;
+  const quotaMode = QUOTA_MODES.find((m) => m.value === ws?.quota_mode)?.label ?? "Gameplay";
   const rows = (staff.data ?? []).filter(
     (s) =>
       (showInactive || s.status !== "inactive") &&
@@ -193,7 +196,11 @@ function StaffPage() {
             : source === "both"
               ? `Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group, plus everyone with a Discord staff role.`
               : `Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group.`
-        } Weekly quota: ${quota ? `${formatPoints(quota)} points` : "not set"}.`}
+        } Weekly quota: ${
+          hasQuota
+            ? `${formatPoints(quota)} points (${quotaMode.toLowerCase()})`
+            : "not set"
+        }.`}
         actions={
           <>
             {rows.length > 0 && (
@@ -289,7 +296,7 @@ function StaffPage() {
             <tbody>
               {rows.map((s) => {
                 const m = points.get(Number(s.roblox_user_id)) ?? 0;
-                const pct = quota ? Math.min(100, (m / quota) * 100) : 100;
+                const st = quotaState(m, quota);
                 return (
                   <tr
                     key={s.id}
@@ -321,11 +328,25 @@ function StaffPage() {
                       </span>
                     </td>
                     <td data-label="This week">
-                      <div className="quota">
-                        <span>{formatPoints(m)} pts</span>
-                        <span className={`quota-bar ${pct >= 100 ? "is-met" : ""}`}>
-                          <i style={{ width: `${pct}%` }} />
-                        </span>
+                      <div className="quota-cell">
+                        <div className="quota-row-top">
+                          <span className="quota-row-points">
+                            <b>{formatPoints(m)}</b>
+                            <small>{hasQuota ? ` / ${formatPoints(quota)} pts` : " pts"}</small>
+                          </span>
+                          {hasQuota && (
+                            <span className={`quota-status sm ${st.met ? "is-met" : ""}`}>
+                              {st.label}
+                            </span>
+                          )}
+                        </div>
+                        {hasQuota && (
+                          <QuotaBar
+                            value={m}
+                            quota={quota}
+                            label={`${s.display_name ?? s.roblox_username}: ${m} of ${quota} points`}
+                          />
+                        )}
                       </div>
                     </td>
                     <td data-label="Status">
