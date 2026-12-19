@@ -5,7 +5,11 @@ Everything that has to be switched on outside the code. Your Supabase project is
 
 ## 1. Database
 
-Supabase → **SQL Editor** → paste all of `docs/database.sql` → **Run**.
+Supabase → **SQL Editor** → paste all of `docs/setup-all.sql` → **Run**.
+
+`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v10,
+plan inquiries, support requests, bucket seeds, functions, triggers, policies and seed rows.
+`docs/database.sql` is kept as the history of each block.
 
 It runs as one transaction and is safe to run again after every update. If it fails, nothing
 is changed; send the error and it can be fixed.
