@@ -15,14 +15,14 @@ export const Route = createFileRoute("/features")({
   head: () => ({
     links: [canonicalLink("/features")],
     meta: [
-      { title: "Features | Mantra" },
+      { title: "Mantra Features" },
       {
         name: "description",
         content:
           "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups.",
       },
       ...socialMeta(
-        "Features | Mantra",
+        "Mantra Features",
         "Sessions, promotions, leave, activity points, rank roles, verification and moderation for Roblox groups.",
         "/features",
       ),

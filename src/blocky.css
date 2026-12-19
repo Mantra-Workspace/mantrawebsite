@@ -12,8 +12,8 @@
   --blk-grey: rgb(var(--tc-efefef));
   --blk-grey-2: rgb(var(--tc-e6e6e6));
   --blk-ink: rgb(var(--tc-000000));
-  --blk-radius: 28px;
-  --blk-radius-sm: 18px;
+  --blk-radius: 14px;
+  --blk-radius-sm: 10px;
   --blk-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -21,7 +21,7 @@
 .btn {
   height: 44px;
   padding: 0 20px;
-  border-radius: 14px;
+  border-radius: 8px;
   font-weight: 650;
   font-size: 14.5px;
   transition:
@@ -39,7 +39,7 @@
 .btn-lg {
   height: 54px;
   padding: 0 26px;
-  border-radius: 16px;
+  border-radius: 9px;
   font-size: 16px;
 }
 .btn-light,
@@ -98,7 +98,7 @@
 /* Stats: grey tiles with a big number. */
 .stat {
   border: 0;
-  border-radius: 22px;
+  border-radius: 10px;
   background: var(--blk-grey);
   padding: 20px;
 }
@@ -151,7 +151,7 @@ textarea {
   height: 46px;
   padding: 0 14px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: rgb(var(--tc-ffffff));
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
   font-size: 14.5px;
@@ -187,7 +187,7 @@ textarea:focus {
 /* Segmented controls: a grey track with a black thumb. */
 .segmented {
   border: 0;
-  border-radius: 16px;
+  border-radius: 9px;
   background: var(--blk-grey);
   padding: 4px;
 }
@@ -234,7 +234,7 @@ textarea:focus {
 .note,
 .banner {
   border: 0;
-  border-radius: 20px;
+  border-radius: 10px;
   background: var(--blk-grey);
 }
 
@@ -269,7 +269,7 @@ textarea:focus {
 .team-admin-row,
 .rank-row {
   border: 0;
-  border-radius: 20px;
+  border-radius: 10px;
   background: rgb(var(--tc-ffffff));
 }
 .card .rank-row,
@@ -315,7 +315,7 @@ textarea:focus {
   box-shadow: none;
 }
 .team-photo {
-  border-radius: 20px;
+  border-radius: 10px;
   background: rgb(var(--tc-e2e2e2));
 }
 
@@ -369,7 +369,7 @@ textarea:focus {
   width: 52px;
   height: 52px;
   margin-bottom: 18px;
-  border-radius: 16px;
+  border-radius: 9px;
   background: rgb(var(--tc-000000));
   color: rgb(var(--tc-ffffff));
   animation: blk-icon-in 620ms var(--blk-ease) 80ms both;
@@ -434,7 +434,7 @@ textarea:focus {
   flex: none;
   padding: 0;
   border: 0;
-  border-radius: 28px;
+  border-radius: 12px;
   overflow: hidden;
   background: rgb(var(--tc-ffffff));
   color: rgb(var(--tc-000000) / 0.4);
@@ -518,7 +518,7 @@ textarea:focus {
 .pic-compare span {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 20px;
+  border-radius: 10px;
   object-fit: cover;
   background: rgb(var(--tc-e2e2e2));
 }
@@ -620,14 +620,14 @@ textarea:focus {
   align-items: center;
   gap: 14px;
   padding: 12px 14px;
-  border-radius: 20px;
+  border-radius: 10px;
   background: rgb(var(--tc-ffffff));
   animation: blk-rise 520ms var(--blk-ease) backwards;
 }
 .server-row img {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 8px;
   object-fit: cover;
 }
 .server-row .list-grow {
@@ -672,7 +672,7 @@ textarea:focus {
 }
 .portal-stat {
   border: 0;
-  border-radius: 20px;
+  border-radius: 10px;
   background: rgb(var(--tc-ffffff));
 }
 
@@ -690,7 +690,7 @@ textarea:focus {
   width: 100%;
   padding: 10px 12px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   background: rgb(var(--tc-ffffff));
   color: rgb(var(--tc-000000));
   font: inherit;
@@ -829,7 +829,7 @@ textarea:focus {
 .inbox-row.is-broadcast {
   margin: 4px 0;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 9px;
   background: rgb(var(--tc-ffffff));
 }
 .inbox-row.is-broadcast small {
@@ -846,7 +846,7 @@ textarea:focus {
   justify-items: start;
   padding: 14px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   background: rgb(var(--tc-ffffff));
   color: rgb(var(--tc-000000));
   font: inherit;
@@ -884,7 +884,7 @@ textarea:focus {
 }
 .popup {
   position: relative;
-  border-radius: 22px;
+  border-radius: 10px;
   background: rgb(var(--tc-111111));
   color: rgb(var(--tc-ffffff));
   box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.55);
@@ -1063,7 +1063,7 @@ textarea:focus {
   width: 44px;
   height: 44px;
   padding: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: rgb(var(--tc-000000));
   color: rgb(var(--tc-ffffff));
 }
@@ -1111,7 +1111,7 @@ textarea:focus {
   gap: 8px;
   padding: 10px 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: rgb(var(--tc-f3f3f3));
 }
 .app .side-plan p {
@@ -1162,7 +1162,7 @@ textarea:focus {
   display: grid;
   gap: 14px;
   padding: 16px;
-  border-radius: 18px;
+  border-radius: 9px;
   background: rgb(var(--tc-ffffff));
 }
 .trello-actions {
@@ -1176,7 +1176,7 @@ textarea:focus {
 .blk-input {
   margin-top: 18px;
   height: 52px !important;
-  border-radius: 16px !important;
+  border-radius: 9px !important;
   font-size: 15.5px !important;
 }
 textarea.blk-input {
@@ -1198,7 +1198,7 @@ textarea.blk-input {
 }
 .app .side {
   padding: 14px 12px;
-  border-radius: 26px;
+  border-radius: 12px;
 }
 .app .side-nav {
   gap: 0;
@@ -1254,7 +1254,7 @@ textarea.blk-input {
   width: 100%;
   padding: 14px 16px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   background: rgb(var(--tc-ffffff));
   color: rgb(var(--tc-000000));
   font: inherit;
@@ -1313,7 +1313,7 @@ textarea.blk-input {
   gap: 8px 14px;
   margin-bottom: 16px;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: 9px;
   background: rgb(var(--tc-ffffff));
   font-size: 14px;
 }

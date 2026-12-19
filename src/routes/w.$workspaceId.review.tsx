@@ -12,7 +12,7 @@ import { useWorkspace } from "@/lib/mantra/hooks";
 
 export const Route = createFileRoute("/w/$workspaceId/review")({
   head: () => ({
-    meta: [{ title: "Review queue | Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Mantra Review queue" }, { name: "robots", content: "noindex" }],
   }),
   component: ReviewPage,
 });

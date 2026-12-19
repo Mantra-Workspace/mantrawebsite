@@ -71,22 +71,28 @@
 .hf-dot {
   fill: none;
   stroke: var(--m-accent);
-  stroke-width: 5.5;
+  stroke-width: 4.4;
   stroke-linecap: round;
   stroke-dasharray: 0.01 49.99;
   stroke-dashoffset: 0;
   opacity: 0;
-  animation: hf-flow 4800ms linear infinite;
+  animation: hf-flow 5200ms linear infinite;
 }
 
 @keyframes hf-flow {
   0% {
     stroke-dashoffset: 0;
-    opacity: 1;
+    opacity: 0;
+  }
+  9% {
+    opacity: 0.95;
+  }
+  90% {
+    opacity: 0.95;
   }
   100% {
     stroke-dashoffset: -100;
-    opacity: 1;
+    opacity: 0;
   }
 }
 
@@ -181,7 +187,7 @@
 }
 
 .hf-core.is-merging strong {
-  animation: hf-label-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 4020ms both;
+  animation: hf-label-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 4220ms both;
 }
 
 @keyframes hf-label-in {

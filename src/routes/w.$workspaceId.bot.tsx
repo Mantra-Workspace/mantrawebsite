@@ -31,7 +31,7 @@ import {
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/bot")({
-  head: () => ({ meta: [{ title: "Bot & roles | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Bot & roles" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (
     search: Record<string, unknown>,
   ): { tab?: "members" | "channels" | "commands" | "safety" } =>

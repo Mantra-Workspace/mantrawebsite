@@ -25,7 +25,7 @@ import {
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/announcements")({
-  head: () => ({ meta: [{ title: "Announcements | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Announcements" }, { name: "robots", content: "noindex" }] }),
   component: AnnouncementsPage,
 });
 

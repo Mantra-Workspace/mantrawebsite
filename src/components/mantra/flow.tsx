@@ -32,7 +32,7 @@ import {
  * that box so they stay on the lines at any width.
  */
 /** Clean holding time: the three founder logos hold still long enough to read. */
-const HOLD_MS = 1400;
+const HOLD_MS = 1600;
 /** Melt duration: the clean artwork eases into liquid; the pull starts after. */
 const MELT_MS = 300;
 /** Total merge time: hold, then the original 3200ms pull and landing. */
@@ -69,6 +69,11 @@ const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+/** Eases past the target a little, then settles back: a soft bounce. */
+const easeOutBack = (t: number, s = 1.7) => {
+  const c = s + 1;
+  return 1 + c * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+};
 
 type Phase = "pending" | "merge" | "done";
 
@@ -145,7 +150,7 @@ function MergeScene({
       // Logos are shown a bit larger during the hold, then ease to normal size
       // as they move in.
       const intro = 1.32 - 0.32 * easeInOutSine(seg(u, 300, 760));
-      const swell = 1 + 0.06 * easeInOutSine(seg(u, 900, 1850));
+      const swell = 1 + 0.07 * easeOutBack(seg(u, 900, 1850), 2.2);
 
       FOUNDERS.forEach((f, i) => {
         const g = founderRefs.current[i];
@@ -185,7 +190,7 @@ function MergeScene({
       // The crisp Mantra mark grows out of the black blob while the founders
       // fade away beneath it (black on black, so the seam is invisible). No
       // filtered copy of the mark is drawn, so its edges stay sharp and clean.
-      const markScale = 0.55 + 0.45 * easeOutCubic(seg(u, 1900, 3100));
+      const markScale = 0.55 + 0.45 * easeOutBack(seg(u, 1900, 3100), 1.9);
       const markTransform = `translate(${cx.toFixed(2)} ${cy.toFixed(2)}) scale(${((markW / 1170) * markScale).toFixed(5)}) translate(-585 -355)`;
       const crispIn = easeOutCubic(seg(u, 1900, 2350));
       if (crispMarkRef.current) {

@@ -26,7 +26,7 @@ import type { Notice, Session, StaffAction, StaffMember, WallPost } from "@/lib/
 export const Route = createFileRoute("/w/$workspaceId/")({
   head: () => ({
     meta: [
-      { title: "Overview | Mantra" },
+      { title: "Mantra Overview" },
       { name: "description", content: "Your workspace at a glance." },
       { name: "robots", content: "noindex" },
     ],

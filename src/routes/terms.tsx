@@ -7,13 +7,13 @@ export const Route = createFileRoute("/terms")({
   head: () => ({
     links: [canonicalLink("/terms")],
     meta: [
-      { title: "Terms | Mantra" },
+      { title: "Mantra Terms" },
       {
         name: "description",
         content: "The rules for using Mantra, the Mantra bot and the Mantra API.",
       },
       ...socialMeta(
-        "Terms | Mantra",
+        "Mantra Terms",
         "The rules for using Mantra, the Mantra bot and the Mantra API.",
         "/terms",
       ),

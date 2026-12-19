@@ -28,7 +28,7 @@ import type { ActionKind, StaffAction, StaffMember } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/actions")({
-  head: () => ({ meta: [{ title: "Staff record | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Staff record" }, { name: "robots", content: "noindex" }] }),
   component: ActionsPage,
 });
 

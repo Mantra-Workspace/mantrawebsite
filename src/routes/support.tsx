@@ -34,9 +34,9 @@ export const Route = createFileRoute("/support")({
   head: () => ({
     links: [canonicalLink("/support")],
     meta: [
-      { title: "Support | Mantra" },
+      { title: "Mantra Support" },
       { name: "description", content: "Get help with Mantra." },
-      ...socialMeta("Support | Mantra", "Get help with Mantra from the Mantra team.", "/support"),
+      ...socialMeta("Mantra Support", "Get help with Mantra from the Mantra team.", "/support"),
     ],
   }),
   component: SupportCentral,

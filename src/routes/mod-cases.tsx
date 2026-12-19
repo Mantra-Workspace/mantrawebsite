@@ -13,7 +13,7 @@ import { listMyModCases } from "@/lib/mantra/modbot.functions";
 
 export const Route = createFileRoute("/mod-cases")({
   head: () => ({
-    meta: [{ title: "Moderation portal | Mantra" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Mantra Moderation portal" }, { name: "robots", content: "noindex" }],
   }),
   validateSearch: (s: Record<string, unknown>): { case?: string } =>
     typeof s["case"] === "string" ? { case: s["case"] } : {},

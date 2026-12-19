@@ -46,7 +46,7 @@ import { useWorkspace } from "@/lib/mantra/hooks";
 export const Route = createFileRoute("/w/$workspaceId/integrations")({
   head: () => ({
     meta: [
-      { title: "Integrations | Mantra" },
+      { title: "Mantra Integrations" },
       { name: "description", content: "Connect your Roblox group and Discord server." },
       { name: "robots", content: "noindex" },
     ],

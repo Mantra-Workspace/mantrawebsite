@@ -6,14 +6,14 @@ export const Route = createFileRoute("/help")({
   head: () => ({
     links: [canonicalLink("/help")],
     meta: [
-      { title: "Docs | Mantra" },
+      { title: "Mantra Docs" },
       {
         name: "description",
         content:
           "Mantra docs: sign in, create a workspace, connect the Discord bot, rank roles, activity tracking, moderation, API and plans.",
       },
       ...socialMeta(
-        "Docs | Mantra",
+        "Mantra Docs",
         "Mantra docs: sign in, create a workspace, connect the Discord bot, rank roles, activity tracking, moderation, API and plans.",
         "/help",
       ),

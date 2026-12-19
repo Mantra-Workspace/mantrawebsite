@@ -14,13 +14,13 @@ export const Route = createFileRoute("/pricing")({
   head: () => ({
     links: [canonicalLink("/pricing")],
     meta: [
-      { title: "Pricing | Mantra" },
+      { title: "Mantra Pricing" },
       {
         name: "description",
         content: "Mantra is free to start. Pro and Ultra add room for bigger teams.",
       },
       ...socialMeta(
-        "Pricing | Mantra",
+        "Mantra Pricing",
         "Mantra is free to start. Pro and Ultra add room for bigger teams.",
         "/pricing",
       ),

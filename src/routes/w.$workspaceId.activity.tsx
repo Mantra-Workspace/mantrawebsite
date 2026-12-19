@@ -21,7 +21,7 @@ import {
 } from "@/lib/mantra/points";
 
 export const Route = createFileRoute("/w/$workspaceId/activity")({
-  head: () => ({ meta: [{ title: "Activity | Mantra" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Mantra Activity" }, { name: "robots", content: "noindex" }] }),
   component: ActivityPage,
 });
 

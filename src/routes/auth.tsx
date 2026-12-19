@@ -57,13 +57,13 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     links: [canonicalLink("/auth")],
     meta: [
-      { title: "Log In or Sign Up | Mantra" },
+      { title: "Mantra Auth" },
       {
         name: "description",
         content: "Log in or create your Mantra account with Roblox, Discord or email.",
       },
       ...socialMeta(
-        "Log In or Sign Up | Mantra",
+        "Mantra Auth",
         "Log in or create your Mantra account with Roblox, Discord or email.",
         "/auth",
       ),

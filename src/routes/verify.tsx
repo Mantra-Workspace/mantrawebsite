@@ -14,9 +14,9 @@ import { socialMeta } from "@/lib/seo";
 export const Route = createFileRoute("/verify")({
   head: () => ({
     meta: [
-      { title: "Verify | Mantra" },
+      { title: "Mantra Verify" },
       { name: "description", content: "Link your Discord and Roblox accounts." },
-      ...socialMeta("Verify | Mantra", "Link your Discord and Roblox accounts."),
+      ...socialMeta("Mantra Verify", "Link your Discord and Roblox accounts."),
     ],
   }),
   component: Verify,

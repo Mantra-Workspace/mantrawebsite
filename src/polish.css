@@ -470,7 +470,7 @@ html[data-theme="dark"] .mk-brand img {
 @media (max-width: 380px) {
   .terms-sheet {
     padding: 22px 18px;
-    border-radius: 24px;
+    border-radius: 12px;
   }
 }
 
@@ -760,7 +760,7 @@ html[data-theme="dark"] .mk-brand img {
 }
 .modbot-rule {
   border: 1px solid var(--m-line);
-  border-radius: 14px;
+  border-radius: 8px;
   padding: 14px;
   transition:
     border-color 0.2s,
@@ -864,7 +864,7 @@ html[data-theme="dark"] .mk-brand img {
   display: flex;
   gap: 14px;
   padding: 16px;
-  border-radius: 14px;
+  border-radius: 8px;
   background: #313338;
   color: #dbdee1;
   font-family: "gg sans", var(--m-font);
@@ -967,7 +967,7 @@ html[data-theme="dark"] .mk-brand img {
   gap: 12px;
   padding: 12px 14px;
   border: 1px solid var(--m-line);
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--m-surface, transparent);
   color: var(--m-text);
   font: inherit;
@@ -1133,7 +1133,7 @@ html[data-theme="dark"] .mk-brand img {
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid var(--m-line);
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--m-bg);
 }
 .modportal-icon {
@@ -1160,7 +1160,7 @@ html[data-theme="dark"] .mk-brand img {
   gap: 10px;
   padding: 8px 8px 8px 14px;
   border: 1px solid var(--m-line);
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--m-bg);
 }
 .modcase-search input {
@@ -1295,7 +1295,7 @@ html[data-theme="dark"] .mk-brand img {
   }
   .price-card {
     padding: 22px 18px;
-    border-radius: 18px;
+    border-radius: 9px;
   }
   .price strong {
     font-size: 34px;
@@ -1415,3 +1415,71 @@ html[data-theme="dark"] .mk-brand img {
 .integration-guide .connect-steps { margin-top: 10px; }
 .verify-code { font-family: ui-monospace, monospace; font-size: 0.95rem; letter-spacing: 0.08em; padding: 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.06); }
 .integration-preview { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+
+
+/* ROUND 4: SHARPER UI */
+:root {
+  --blk-radius: 14px;
+  --blk-radius-sm: 10px;
+}
+.side {
+  border-radius: 12px;
+  padding: 14px 12px;
+  gap: 10px;
+}
+.side-nav {
+  gap: 12px;
+}
+.side-item {
+  border-radius: 7px;
+  padding: 8px 11px;
+  gap: 10px;
+  line-height: 1.25;
+}
+.side-label {
+  padding: 0 11px 5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.switcher-btn {
+  border-radius: 9px;
+  padding: 8px 9px;
+}
+.side-plan {
+  border-radius: 10px;
+  padding: 12px;
+}
+.portal-pick {
+  border-radius: 7px;
+}
+.card,
+.app .card,
+.dash .card,
+.portal .card {
+  border-radius: 12px;
+  padding: 22px;
+}
+.btn {
+  border-radius: 8px;
+}
+.btn-sm {
+  border-radius: 7px;
+}
+.btn-lg {
+  border-radius: 9px;
+}
+.stat {
+  border-radius: 10px;
+}
+input,
+textarea,
+select,
+.field input,
+.field textarea,
+.field select {
+  border-radius: 7px;
+}
+.chip,
+.pill {
+  border-radius: 999px;
+}
