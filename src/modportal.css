@@ -738,8 +738,6 @@ button.mp-stat.is-active {
   color: var(--m-muted);
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .mp-quote-label .mp-pill {
   text-transform: none;

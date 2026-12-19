@@ -1438,8 +1438,6 @@ html[data-theme="dark"] .mk-brand img {
 }
 .side-label {
   padding: 0 11px 5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .switcher-btn {
   border-radius: 9px;
