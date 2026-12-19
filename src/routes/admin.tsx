@@ -326,6 +326,43 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
 const level = { staff: 1, moderator: 2, admin: 3 } as const;
 /** Pages laid out like a workspace's Moderation portal; they draw their own header. */
 const MOD_PAGES: Tab[] = ["modhome", "modactions", "modreview", "modhistory", "modcases", "people"];
+/**
+ * Admin pages that belong together share one sidebar entry, with a switch between them under
+ * the title, so the sidebar stays short. Each page keeps its own link (?tab=...).
+ */
+const GROUPS: { label: string; icon: typeof LayoutGrid; text: string; tabs: Tab[] }[] = [
+  {
+    label: "Site settings",
+    icon: SlidersHorizontal,
+    text: "Maintenance, sign-ups, and what Mantra needs to run.",
+    tabs: ["site", "configure"],
+  },
+  {
+    label: "Bots & server",
+    icon: ShieldCheck,
+    text: "The Mantra Moderation bot and the official Mantra server and group.",
+    tabs: ["modbot", "mantra"],
+  },
+  {
+    label: "Posts & messages",
+    icon: Megaphone,
+    text: "Mantra updates in Discord, dashboard banners, and messages to people's inboxes.",
+    tabs: ["updates", "announcements", "messages"],
+  },
+  {
+    label: "Plans & requests",
+    icon: Tag,
+    text: "Plans and prices, people asking about Pro or Ultra, and feature requests.",
+    tabs: ["plans", "inquiries", "requests"],
+  },
+  {
+    label: "Website pages",
+    icon: Scale,
+    text: "The team section and the legal pages.",
+    tabs: ["team", "legal"],
+  },
+];
+const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t)) ?? null;
 /** Old links to pages that now live inside another one. */
 const MOVED: Partial<Record<Tab, { to: Tab; view: string }>> = {
   moderation: { to: "modreview", view: "flags" },
@@ -394,6 +431,8 @@ function PortalPage() {
   );
   const portal = portals.find((p) => p.tabs.includes(current)) ?? null;
   const info = TAB[current];
+  const group = groupOf(current);
+  const groupTabs = group ? group.tabs.filter(open) : [];
 
   if (!ready || meQ.isPending)
     return (
@@ -455,15 +494,20 @@ function PortalPage() {
               <div className="portal-group side-portal-pages" key={portal.id}>
                 <span className="side-label">{portal.label} portal</span>
                 {portal.tabs.map((t) => {
+                  const g = groupOf(t);
+                  // A group shows once, at its first page this person can open.
+                  const members = g ? g.tabs.filter(open) : [t];
+                  if (g && members[0] !== t) return null;
                   const T = TAB[t];
+                  const Icon = g ? g.icon : T.icon;
                   return (
                     <button
                       key={t}
-                      className={`side-item ${current === t ? "is-active" : ""}`}
-                      onClick={() => setTab(t)}
+                      className={`side-item ${members.includes(current) ? "is-active" : ""}`}
+                      onClick={() => setTab(members.includes(current) ? current : t)}
                     >
-                      <T.icon size={16} strokeWidth={1.8} />
-                      {T.label}
+                      <Icon size={16} strokeWidth={1.8} />
+                      {g && members.length > 1 ? g.label : T.label}
                     </button>
                   );
                 })}
@@ -497,6 +541,21 @@ function PortalPage() {
               </div>
             ) : current === "overview" ? (
               <PortalHero role={role} />
+            ) : group && groupTabs.length > 1 ? (
+              <>
+                <PageHeader
+                  eyebrow={portal ? `${portal.label} portal` : "Mantra"}
+                  title={group.label}
+                  text={info.text}
+                />
+                <div className="mp-page admin-switch">
+                  <Chips
+                    value={current}
+                    onChange={setTab}
+                    options={groupTabs.map((t) => ({ key: t, label: TAB[t].label }))}
+                  />
+                </div>
+              </>
             ) : (
               <PageHeader
                 eyebrow={portal ? `${portal.label} portal` : "Mantra"}

@@ -1993,3 +1993,11 @@ button.mp-stat.is-active {
     height: 52px !important;
   }
 }
+
+/* Switch between pages that share one sidebar entry in the /admin Admin portal. */
+.admin-switch {
+  margin: -6px 0 18px;
+}
+.admin-switch > * {
+  animation-delay: 60ms;
+}
