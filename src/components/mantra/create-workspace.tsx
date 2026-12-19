@@ -188,7 +188,7 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
                     <span className="group-option-text">
                       <strong>{g.name}</strong>
                       <small>
-                        <UsersRound size={11} /> {g.memberCount.toLocaleString()} ·{" "}
+                        <UsersRound size={11} /> {g.memberCount.toLocaleString()},{" "}
                         {g.rank === 255 ? "Owner" : g.roleName}
                       </small>
                     </span>

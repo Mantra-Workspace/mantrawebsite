@@ -1,27 +1,42 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  Activity,
   ArrowRight,
-  CalendarDays,
+  CalendarPlus,
+  ClipboardCheck,
+  Megaphone,
+  TrendingUp,
+  UserPlus,
+  BadgeCheck,
+  CalendarClock,
   Check,
   Circle,
-  Gavel,
+  Gauge,
+  Hourglass,
+  MessageCircle,
   Plane,
+  Trophy,
   UsersRound,
 } from "lucide-react";
-import { DateTile, PageHeader, timeAgo } from "@/components/mantra/ui";
+import { DateTile, timeAgo } from "@/components/mantra/ui";
 import { MusicCornerCard } from "@/components/mantra/music-corner";
 import { portalsFor } from "@/components/mantra/portals";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { useDisplayName } from "@/components/mantra/user-menu";
+import { ModHero, Notice, Panel, QuickLink, StatRow, ViewAll } from "@/components/mantra/mod-kit";
 import { PERMS, type Perm } from "@/lib/mantra/perms";
 import { activitySummary } from "@/lib/mantra/api.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
 import { formatPoints } from "@/lib/mantra/points";
 import { useRecords, useWorkspace } from "@/lib/mantra/hooks";
-import type { Notice, Session, StaffAction, StaffMember, WallPost } from "@/lib/mantra/types";
+import type {
+  Notice as LeaveNotice,
+  Session,
+  StaffAction,
+  StaffMember,
+  WallPost,
+} from "@/lib/mantra/types";
 
 export const Route = createFileRoute("/w/$workspaceId/")({
   head: () => ({
@@ -42,6 +57,7 @@ const PERM_PAGE: Partial<Record<Perm, string>> = {
   leave_review: "notices",
   records: "actions",
   moderation: "moderation",
+  review: "review",
   announce: "announcements",
   documents: "documents",
   wall: "wall",
@@ -57,19 +73,27 @@ const ROLE_TEXT = {
 
 function Overview() {
   const { workspaceId } = Route.useParams();
+  const navigate = useNavigate();
   const ws = useWorkspace(workspaceId).data;
   const { user } = useMantraAuth();
   const { name } = useDisplayName();
   const load = useServerFn(activitySummary);
+  const loadSummary = useServerFn(moderationSummary);
   const activity = useQuery({
     queryKey: ["activity", workspaceId, 7],
     queryFn: () => load({ data: { id: workspaceId, days: 7 } }),
   });
+  const summary = useQuery({
+    queryKey: ["mod-summary", workspaceId],
+    queryFn: () => loadSummary({ data: { id: workspaceId } }),
+  });
   const staff = useRecords<StaffMember>("staff_members", workspaceId);
   const sessions = useRecords<Session>("sessions", workspaceId);
-  const notices = useRecords<Notice>("notices", workspaceId);
+  const notices = useRecords<LeaveNotice>("notices", workspaceId);
   const actions = useRecords<StaffAction>("staff_actions", workspaceId);
   const wall = useRecords<WallPost>("wall_posts", workspaceId);
+
+  if (!ws) return null;
 
   const upcoming = (sessions.data ?? [])
     .filter(
@@ -78,28 +102,9 @@ function Overview() {
     .slice(0, 4);
   const activeStaff = (staff.data ?? []).filter((s) => s.status !== "inactive");
   const pending = (notices.data ?? []).filter((n) => n.status === "pending");
-  const quota = ws?.quota_points ?? 0;
-
-  const checklist = [
-    { done: !!ws?.roblox_group_id, label: "Link your Roblox group", to: "integrations" },
-    { done: activeStaff.length > 0, label: "Load your staff from the group", to: "staff" },
-    {
-      done: Object.keys(ws?.rank_access ?? {}).length > 0 || (ws?.join_min_rank ?? 0) > 0,
-      label: "Decide what each rank can do",
-      to: "settings",
-      search: { tab: "access" },
-    },
-    { done: !!ws?.bot_connected_at, label: "Add the Discord bot", to: "integrations" },
-    {
-      done: !!ws?.game_key_hash || ws?.quota_mode === "discord",
-      label: "Track time in your Roblox game",
-      to: "settings",
-      search: { tab: "connections" },
-    },
-    { done: !!ws?.adonis_enabled, label: "Log Adonis commands (optional)", to: "adonis" },
-  ];
-  const isAdmin = !!ws?.my_perms.admin;
-  const can = PERMS.filter((p) => ws?.my_perms[p.key] && p.key !== "admin");
+  const quota = ws.quota_points ?? 0;
+  const isAdmin = ws.my_perms.admin;
+  const can = PERMS.filter((p) => ws.my_perms[p.key] && p.key !== "admin");
   const myName = String(user?.user_metadata?.["roblox_username"] ?? "").toLowerCase();
   const mine = activity.data?.people.find((p) => p.roblox_username.toLowerCase() === myName);
   const myNext = (sessions.data ?? [])
@@ -111,363 +116,454 @@ function Overview() {
     )
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
   const mySlot = myNext?.slots?.find((x) => x.user_id === user?.id)?.name;
+  const myPoints = mine?.points ?? 0;
+
+  const checklist = [
+    { done: !!ws.roblox_group_id, label: "Link your Roblox group", to: "integrations" },
+    { done: activeStaff.length > 0, label: "Load your staff from the group", to: "staff" },
+    {
+      done: Object.keys(ws.rank_access ?? {}).length > 0 || (ws.join_min_rank ?? 0) > 0,
+      label: "Decide what each rank can do",
+      to: "settings",
+      search: { tab: "access" },
+    },
+    { done: !!ws.bot_connected_at, label: "Add the Discord bot", to: "integrations" },
+    {
+      done: !!ws.game_key_hash || ws.quota_mode === "discord",
+      label: "Track time in your Roblox game",
+      to: "settings",
+      search: { tab: "connections" },
+    },
+    { done: !!ws.adonis_enabled, label: "Log Adonis commands (optional)", to: "adonis" },
+  ];
   const progress = checklist.filter((c) => c.done).length;
 
-  const stats = [
-    {
-      label: "Staff",
-      value: staff.data ? activeStaff.length.toString() : "–",
-      icon: UsersRound,
-      to: "staff",
-    },
-    {
-      label: "Points, 7 days",
-      value: activity.data ? formatPoints(activity.data.totalPoints) : "–",
-      icon: Activity,
-      to: "activity",
-    },
-    {
-      label: "Upcoming sessions",
-      value: sessions.data ? upcoming.length.toString() : "–",
-      icon: CalendarDays,
-      to: "sessions",
-    },
-    {
-      label: "Pending notices",
-      value: notices.data ? pending.length.toString() : "–",
-      icon: Plane,
-      to: "notices",
-    },
-  ];
+  const s = summary.data;
+  const waiting = s
+    ? [
+        { n: s.needsEvidence, label: "of your punishments need evidence", to: "my-actions" },
+        { n: s.pendingReview, label: "punishments waiting for review", to: "review" },
+        { n: s.pendingAppeals, label: "appeals waiting for a decision", to: "appeals" },
+      ].filter((i) => i.n > 0)
+    : [];
+  const go = (to: string) =>
+    void navigate({ to: `/w/$workspaceId/${to}` as "/w/$workspaceId", params: { workspaceId } });
 
   return (
-    <div className="page">
-      <PageHeader
-        eyebrow={ws?.name ?? "Overview"}
+    <div className="page mp-page ov-page">
+      <ModHero
+        icon={Gauge}
+        eyebrow={ws.name}
         title={`Hi, ${name.split(" ")[0]}`}
-        text={
-          ws
-            ? `You're ${ROLE_TEXT[ws.my_role]} here. ${ws.description ?? "This page shows what's happening this week and where to go next."}`
-            : "Loading…"
+        text={`You're ${ROLE_TEXT[ws.my_role]} here. ${ws.description ?? "Here's your week, what's waiting on you and where everything lives."}`}
+        aside={
+          <div className="mp-todo">
+            <div className="mp-todo-head">
+              <div>
+                <small>Your week</small>
+                <strong>
+                  {quota
+                    ? myPoints >= quota
+                      ? "Quota met. Nice!"
+                      : `${formatPoints(Math.max(0, quota - myPoints))} points to go`
+                    : "No weekly goal set"}
+                </strong>
+              </div>
+              <span className="mp-icon">
+                <Trophy size={18} />
+              </span>
+            </div>
+            {quota > 0 && (
+              <span className={`ov-bar ${myPoints >= quota ? "is-met" : ""}`}>
+                <i style={{ width: `${Math.min(100, (myPoints / quota) * 100)}%` }} />
+              </span>
+            )}
+            <div className="mp-todo-grid">
+              <Link
+                to="/w/$workspaceId/activity"
+                params={{ workspaceId }}
+                className="mp-todo-tile tone-green"
+              >
+                <strong>{activity.data ? formatPoints(myPoints) : "..."}</strong>
+                <small>Your points</small>
+              </Link>
+              <Link
+                to="/w/$workspaceId/sessions"
+                params={{ workspaceId }}
+                className="mp-todo-tile tone-blue"
+              >
+                <strong className="ov-next">{myNext ? myNext.title : "None yet"}</strong>
+                <small>
+                  {myNext
+                    ? `${new Date(myNext.starts_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}, ${mySlot ?? "Host"}`
+                    : "Your next session"}
+                </small>
+              </Link>
+            </div>
+          </div>
         }
       />
 
-      {ws && (
-        <div className="two-col">
-          <section className="card you-card">
-            <div className="card-head">
-              <div>
-                <h2>Your week</h2>
-                <p>How you're doing, and what's next for you.</p>
-              </div>
-            </div>
-            <div className="you-stats">
-              <Link to="/w/$workspaceId/activity" params={{ workspaceId }} className="you-stat">
-                <span>Your points</span>
-                <strong>{mine ? formatPoints(mine.points) : "0"}</strong>
-                <small>
-                  {quota
-                    ? (mine?.points ?? 0) >= quota
-                      ? "Quota met. Nice!"
-                      : `${formatPoints(Math.max(0, quota - (mine?.points ?? 0)))} to go this week`
-                    : "No weekly quota set"}
-                </small>
-              </Link>
-              <Link to="/w/$workspaceId/sessions" params={{ workspaceId }} className="you-stat">
-                <span>Your next session</span>
-                <strong className="you-next">{myNext ? myNext.title : "None yet"}</strong>
-                <small>
-                  {myNext
-                    ? `${new Date(myNext.starts_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })} · ${mySlot ?? "Host"}`
-                    : "Sign up for an open slot on Sessions"}
-                </small>
-              </Link>
-            </div>
-          </section>
-          <section className="card">
-            <div className="card-head">
-              <div>
-                <h2>What you can do here</h2>
+      {waiting.length > 0 ? (
+        <Notice
+          tone="amber"
+          icon={Hourglass}
+          title="Waiting on you"
+          text={waiting.map((w) => `${w.n} ${w.label}`).join(", ")}
+          action={
+            <button type="button" className="mp-btn is-ghost" onClick={() => go(waiting[0]!.to)}>
+              Start <ArrowRight size={14} />
+            </button>
+          }
+        />
+      ) : isAdmin && progress < checklist.length ? (
+        <Notice
+          tone="blue"
+          icon={Circle}
+          title={`Setup is ${progress} of ${checklist.length} done`}
+          text="Finish the checklist below so everything works for your staff."
+        />
+      ) : (
+        <Notice
+          tone="green"
+          icon={BadgeCheck}
+          title="You're all caught up"
+          text="Nothing is waiting on you right now."
+        />
+      )}
+
+      <QuickActions workspaceId={workspaceId} perms={ws.my_perms} waiting={s} />
+
+      <StatRow
+        onPick={go}
+        items={[
+          {
+            key: "staff",
+            icon: UsersRound,
+            tone: "green",
+            value: staff.data ? activeStaff.length : null,
+            label: "Staff",
+            sub: "Active on the team",
+          },
+          {
+            key: "activity",
+            icon: Trophy,
+            tone: "green",
+            value: activity.data ? formatPoints(activity.data.totalPoints) : null,
+            label: "Points",
+            sub: "Everyone, last 7 days",
+          },
+          {
+            key: "sessions",
+            icon: CalendarClock,
+            tone: "blue",
+            value: sessions.data ? upcoming.length : null,
+            label: "Coming up",
+            sub: "Sessions planned",
+          },
+          {
+            key: "notices",
+            icon: Plane,
+            tone: "amber",
+            value: notices.data ? pending.length : null,
+            label: "Leave requests",
+            sub: "Waiting for a decision",
+          },
+        ]}
+      />
+
+      <PortalGrid workspaceId={workspaceId} waitingBy={s} />
+
+      <div className="mp-split">
+        <div className="mp-stack">
+          <Panel
+            title="Coming up"
+            sub="The next sessions on the calendar."
+            tools={<ViewAll workspaceId={workspaceId} to="sessions" label="All sessions" />}
+          >
+            {upcoming.length ? (
+              <ul className="mp-rows">
+                {upcoming.map((x) => (
+                  <li key={x.id} className="mp-row">
+                    <DateTile iso={x.starts_at} />
+                    <div className="mp-row-main">
+                      <div className="mp-row-title">
+                        <strong>{x.title}</strong>
+                        <span className="mp-pill tone-grey">{x.kind}</span>
+                      </div>
+                      <small className="mp-meta">
+                        <span>
+                          {new Date(x.starts_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                        <span>{x.host_name ?? "No host yet"}</span>
+                      </small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="mp-empty">
+                <span className="mp-icon">
+                  <CalendarClock size={18} />
+                </span>
+                <strong>Nothing scheduled</strong>
                 <p>
-                  {isAdmin
-                    ? "Everything. You can also change what each rank can do in Settings."
-                    : "Based on your Roblox rank. Ask an admin if something's missing."}
+                  <Link to="/w/$workspaceId/sessions" params={{ workspaceId }} className="link">
+                    Plan a session
+                  </Link>{" "}
+                  so staff can sign up.
                 </p>
               </div>
-            </div>
-            <div className="can-list">
+            )}
+          </Panel>
+
+          {activity.data && activity.data.people.length > 0 && (
+            <Panel
+              title="This week's leaderboard"
+              sub={
+                quota
+                  ? `${activity.data.people.filter((p) => p.points >= quota).length} of ${activity.data.people.length} active people met the ${formatPoints(quota)} point goal.`
+                  : "The most active people over the last 7 days."
+              }
+              tools={<ViewAll workspaceId={workspaceId} to="activity" label="Full list" />}
+            >
+              <ul className="mp-rows">
+                {activity.data.people.slice(0, 5).map((p, i) => {
+                  const pct = quota ? Math.min(100, (p.points / quota) * 100) : 100;
+                  return (
+                    <li key={p.key} className="mp-row ov-lb">
+                      <span className="ov-rank">{i + 1}</span>
+                      <div className="mp-row-main">
+                        <strong>{p.roblox_username}</strong>
+                        <span className={`ov-bar ${pct >= 100 ? "is-met" : ""}`}>
+                          <i style={{ width: `${pct}%` }} />
+                        </span>
+                      </div>
+                      <span
+                        className={`mp-pill ${quota && p.points >= quota ? "tone-green" : "tone-grey"}`}
+                      >
+                        {formatPoints(p.points)} pts
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          )}
+
+          <Panel
+            title="Recent staff actions"
+            sub="Promotions, demotions, warnings and notes."
+            tools={<ViewAll workspaceId={workspaceId} to="actions" label="View log" />}
+          >
+            {actions.data?.length ? (
+              <ul className="mp-rows">
+                {actions.data.slice(0, 5).map((a) => (
+                  <li key={a.id} className="mp-row">
+                    <div className="mp-row-main">
+                      <div className="mp-row-title">
+                        <strong>{a.target_name}</strong>
+                        <span className="mp-pill tone-grey">
+                          {a.kind}
+                          {a.to_rank ? ` to ${a.to_rank}` : ""}
+                        </span>
+                      </div>
+                      {a.reason && <p className="mp-row-text">{a.reason}</p>}
+                    </div>
+                    <small className="mp-row-time">{timeAgo(a.created_at)}</small>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mp-pad mp-foot-hint">No promotions or warnings logged yet.</p>
+            )}
+          </Panel>
+
+          {/* Fills the space under the left column instead of a full-width row at the end. */}
+          <MusicCornerCard ws={ws} />
+        </div>
+
+        <div className="mp-stack">
+          {isAdmin && progress < checklist.length && (
+            <Panel
+              title="Finish setting up"
+              sub={`${progress} of ${checklist.length} done. Only admins see this.`}
+            >
+              <div className="ov-checklist">
+                {checklist.map((c) => (
+                  <Link
+                    key={c.label}
+                    to={`/w/$workspaceId/${c.to}` as "/w/$workspaceId"}
+                    params={{ workspaceId }}
+                    {...("search" in c ? { search: c.search as never } : {})}
+                    className={`ov-check ${c.done ? "is-done" : ""}`}
+                  >
+                    {c.done ? <Check size={16} /> : <Circle size={16} />}
+                    <span>{c.label}</span>
+                    {!c.done && <ArrowRight size={14} />}
+                  </Link>
+                ))}
+              </div>
+            </Panel>
+          )}
+
+          <Panel
+            title="What you can do"
+            sub={
+              isAdmin
+                ? "Everything. You can change what each rank can do in Settings."
+                : "Based on your Roblox rank. Ask an admin if something's missing."
+            }
+          >
+            <div className="ov-can">
               {can.map((p) => (
                 <Link
                   key={p.key}
                   to={`/w/$workspaceId/${PERM_PAGE[p.key] ?? ""}` as "/w/$workspaceId"}
                   params={{ workspaceId }}
-                  className="can-item"
+                  className="ov-can-item"
                   title={p.text}
                 >
                   <Check size={13} /> {p.label}
                 </Link>
               ))}
-              {!can.length && <p className="muted">You can look around, but not change things.</p>}
+              {!can.length && (
+                <p className="mp-foot-hint">You can look around, but not change things.</p>
+              )}
             </div>
-          </section>
-        </div>
-      )}
+          </Panel>
 
-      {ws && <AttentionCard workspaceId={workspaceId} />}
-
-      {ws && <PortalMap workspaceId={workspaceId} />}
-
-      {ws && <MusicCornerCard ws={ws} />}
-
-      <div className="stat-grid">
-        {stats.map((s, i) => (
-          <Link
-            key={s.label}
-            to={`/w/$workspaceId/${s.to}` as "/w/$workspaceId"}
-            params={{ workspaceId }}
-            className="stat"
-            style={{ animationDelay: `${i * 0.05}s` }}
+          <Panel
+            title="On the wall"
+            sub="The latest casual posts from the team."
+            tools={<ViewAll workspaceId={workspaceId} to="wall" label="Open wall" />}
           >
-            <span className="stat-label">
-              <s.icon size={15} /> {s.label}
-            </span>
-            <strong>{s.value}</strong>
-          </Link>
-        ))}
-      </div>
-
-      {isAdmin && progress < checklist.length && (
-        <section className="card setup-card">
-          <div className="card-head">
-            <div>
-              <h2>Finish setting up</h2>
-              <p>
-                {progress} of {checklist.length} done. Only admins see this. Each step opens the
-                right page.
-              </p>
-            </div>
-            <div className="progress">
-              <i style={{ width: `${(progress / checklist.length) * 100}%` }} />
-            </div>
-          </div>
-          <div className="checklist">
-            {checklist.map((c) => (
-              <Link
-                key={c.label}
-                to={`/w/$workspaceId/${c.to}` as "/w/$workspaceId"}
-                params={{ workspaceId }}
-                {...("search" in c ? { search: c.search as never } : {})}
-                className={`check-item ${c.done ? "is-done" : ""}`}
-              >
-                {c.done ? <Check size={15} /> : <Circle size={15} />}
-                <span>{c.label}</span>
-                {!c.done && <ArrowRight size={14} />}
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <div className="two-col">
-        <section className="card">
-          <div className="card-head">
-            <h2>Coming up</h2>
-            <Link to="/w/$workspaceId/sessions" params={{ workspaceId }} className="link">
-              All sessions <ArrowRight size={13} />
-            </Link>
-          </div>
-          {upcoming.length ? (
-            <div className="list">
-              {upcoming.map((s) => (
-                <div key={s.id} className="list-row upcoming-row">
-                  <DateTile iso={s.starts_at} />
-                  <div className="list-grow">
-                    <strong>{s.title}</strong>
-                    <small>
-                      {new Date(s.starts_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      · {s.host_name ?? "No host yet"}
-                    </small>
-                  </div>
-                  <span className="chip">{s.kind}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="muted">
-              Nothing scheduled.{" "}
-              <Link to="/w/$workspaceId/sessions" params={{ workspaceId }} className="link">
-                Plan a session
-              </Link>
-            </p>
-          )}
-        </section>
-
-        <section className="card">
-          <div className="card-head">
-            <h2>Latest on the wall</h2>
-            <Link to="/w/$workspaceId/wall" params={{ workspaceId }} className="link">
-              Open wall <ArrowRight size={13} />
-            </Link>
-          </div>
-          {wall.data?.length ? (
-            <div className="list">
-              {wall.data.slice(0, 3).map((p) => (
-                <div key={p.id} className="list-row list-top">
-                  <div className="list-grow">
-                    <strong>{p.author_name}</strong>
-                    <p className="clamp">{p.content}</p>
-                  </div>
-                  <small className="muted">{timeAgo(p.created_at)}</small>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="muted">No posts yet.</p>
-          )}
-        </section>
-      </div>
-
-      {activity.data && activity.data.people.length > 0 && (
-        <section className="card">
-          <div className="card-head">
-            <div>
-              <h2>This week</h2>
-              <p>
-                {quota
-                  ? `${activity.data.people.filter((p) => p.points >= quota).length} of ${activity.data.people.length} active people met the ${formatPoints(quota)} point quota`
-                  : "Most active people over the last 7 days"}
-              </p>
-            </div>
-            <Link to="/w/$workspaceId/activity" params={{ workspaceId }} className="link">
-              Leaderboard <ArrowRight size={13} />
-            </Link>
-          </div>
-          <div className="list">
-            {activity.data.people.slice(0, 5).map((p, i) => {
-              const pct = quota ? Math.min(100, (p.points / quota) * 100) : 100;
-              return (
-                <div key={p.key} className="list-row">
-                  <span className="lb-rank">{i + 1}</span>
-                  <div className="list-grow">
-                    <strong>{p.roblox_username}</strong>
-                    <span className={`quota-bar ${pct >= 100 ? "is-met" : ""}`}>
-                      <i style={{ width: `${pct}%` }} />
+            {wall.data?.length ? (
+              <ul className="mp-rows">
+                {wall.data.slice(0, 3).map((p) => (
+                  <li key={p.id} className="mp-row">
+                    <span className="mp-icon">
+                      <MessageCircle size={17} />
                     </span>
-                  </div>
-                  <span className={`chip ${quota && p.points >= quota ? "chip-active" : ""}`}>
-                    {formatPoints(p.points)} pts
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <section className="card">
-        <div className="card-head">
-          <h2>Recent staff actions</h2>
-          <Link to="/w/$workspaceId/actions" params={{ workspaceId }} className="link">
-            View log <ArrowRight size={13} />
-          </Link>
+                    <div className="mp-row-main">
+                      <strong>{p.author_name}</strong>
+                      <p className="mp-row-text clamp">{p.content}</p>
+                    </div>
+                    <small className="mp-row-time">{timeAgo(p.created_at)}</small>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mp-pad mp-foot-hint">No posts yet.</p>
+            )}
+          </Panel>
         </div>
-        {actions.data?.length ? (
-          <div className="list">
-            {actions.data.slice(0, 5).map((a) => (
-              <div key={a.id} className="list-row action-row">
-                <span className={`action-dot action-${a.kind}`}>
-                  <Gavel size={13} />
-                </span>
-                <div className="list-grow">
-                  <strong>{a.target_name}</strong>{" "}
-                  <span className="muted">
-                    · {a.kind}
-                    {a.to_rank ? ` to ${a.to_rank}` : ""}
-                  </span>
-                  <small>{a.reason}</small>
-                </div>
-                <small className="muted">{timeAgo(a.created_at)}</small>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="muted">No promotions or infractions logged yet.</p>
-        )}
-      </section>
+      </div>
     </div>
   );
 }
 
-/** Moderation work waiting on this person: evidence to add, punishments and appeals to review. */
-function AttentionCard({ workspaceId }: { workspaceId: string }) {
-  const load = useServerFn(moderationSummary);
-  const q = useQuery({
-    queryKey: ["mod-summary", workspaceId],
-    queryFn: () => load({ data: { id: workspaceId } }),
-  });
-  const d = q.data;
-  if (!d) return null;
+/** The everyday jobs this person's rank can do, one click each. */
+function QuickActions({
+  workspaceId,
+  perms,
+  waiting,
+}: {
+  workspaceId: string;
+  perms: Record<string, boolean>;
+  waiting: { pendingReview: number } | undefined;
+}) {
   const items = [
-    {
-      n: d.needsEvidence,
-      label: "of your punishments need evidence",
-      to: "my-actions",
+    perms["review"] && {
+      to: "review",
+      icon: ClipboardCheck,
+      title: "Review punishments",
+      text: "Keep or undo what moderators did in game.",
+      badge: waiting?.pendingReview,
     },
-    { n: d.pendingReview, label: "punishments waiting for review", to: "review" },
-    { n: d.pendingAppeals, label: "appeals waiting for a decision", to: "appeals" },
-  ].filter((i) => i.n > 0);
+    perms["sessions"] && {
+      to: "sessions",
+      icon: CalendarPlus,
+      title: "Plan a session",
+      text: "Pick a time and open slots for co-hosts and helpers.",
+    },
+    perms["records"] && {
+      to: "actions",
+      icon: TrendingUp,
+      title: "Promote or warn someone",
+      text: "Add a promotion, demotion, warning or note.",
+    },
+    perms["announce"] && {
+      to: "announcements",
+      icon: Megaphone,
+      title: "Post an announcement",
+      text: "Tell every staff member something important.",
+    },
+    perms["admin"] && {
+      to: "settings",
+      search: { tab: "access" },
+      icon: UserPlus,
+      title: "Invite staff",
+      text: "Share an invite and choose what each rank can do.",
+    },
+    perms["leave_request"] && {
+      to: "notices",
+      icon: Plane,
+      title: "Ask for time off",
+      text: "So nobody counts you as inactive while you're away.",
+    },
+  ].filter(Boolean) as {
+    to: string;
+    icon: typeof Plane;
+    title: string;
+    text: string;
+    badge?: number;
+    search?: Record<string, string>;
+  }[];
   if (!items.length) return null;
   return (
-    <section className="card attention-card">
-      <div className="card-head">
-        <div>
-          <h2>Needs your attention</h2>
-          <p>Moderation work that's waiting on you.</p>
-        </div>
-      </div>
-      <div className="attention-list">
-        {items.map((i) => (
-          <Link
-            key={i.to}
-            to={`/w/$workspaceId/${i.to}` as "/w/$workspaceId"}
-            params={{ workspaceId }}
-            className="attention-item"
-          >
-            <strong>{i.n}</strong>
-            <span>{i.label}</span>
-            <ArrowRight size={14} />
-          </Link>
+    <Panel title="Quick actions" sub="The things you do most, one click away.">
+      <div className="mp-quick-list ov-quick">
+        {items.slice(0, 6).map((i) => (
+          <QuickLink
+            key={i.title}
+            workspaceId={workspaceId}
+            to={i.to}
+            icon={i.icon}
+            title={i.title}
+            text={i.text}
+            badge={i.badge}
+            search={i.search}
+          />
         ))}
       </div>
-    </section>
+    </Panel>
   );
 }
 
-/** The workspace's portals at a glance, so people know where everything lives. */
-function PortalMap({ workspaceId }: { workspaceId: string }) {
+/** The workspace's portals, so people know where everything lives. */
+function PortalGrid({
+  workspaceId,
+  waitingBy,
+}: {
+  workspaceId: string;
+  waitingBy: Record<string, unknown> | undefined;
+}) {
   const ws = useWorkspace(workspaceId).data;
-  const load = useServerFn(moderationSummary);
-  const summary = useQuery({
-    queryKey: ["mod-summary", workspaceId],
-    queryFn: () => load({ data: { id: workspaceId } }),
-  });
   const portals = portalsFor(ws?.my_perms);
   if (!portals.length) return null;
   return (
-    <section className="portal-map">
-      <div className="portal-map-head">
-        <h2>Where everything is</h2>
-        <p className="muted">
-          Your workspace is split into portals. You see the ones your rank can use.
-        </p>
-      </div>
-      <div className="portal-map-grid">
+    <Panel
+      title="Where everything is"
+      sub="Your workspace is split into portals. You only see the ones your rank can use."
+    >
+      <div className="ov-portals">
         {portals.map((p) => {
           const waiting = p.pages.reduce(
-            (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
+            (n, pg) => n + (pg.badge ? Number(waitingBy?.[pg.badge] ?? 0) : 0),
             0,
           );
           return (
@@ -475,21 +571,23 @@ function PortalMap({ workspaceId }: { workspaceId: string }) {
               key={p.id}
               to="/w/$workspaceId/portal/$portal"
               params={{ workspaceId, portal: p.id }}
-              className={`portal-card portal-${p.id}`}
+              className="ov-portal"
             >
-              <span className="portal-card-icon">
-                <p.icon size={20} />
+              <span className="ov-portal-top">
+                <span className="mp-icon">
+                  <p.icon size={20} />
+                </span>
+                {waiting > 0 && <span className="mp-count">{waiting}</span>}
               </span>
-              <strong>
-                {p.label}
-                {waiting > 0 && <span className="side-badge">{waiting}</span>}
-              </strong>
+              <strong>{p.label}</strong>
               <small>{p.text}</small>
-              <span className="portal-card-pages">{p.pages.map((pg) => pg.label).join(", ")}</span>
+              <span className="ov-portal-pages">
+                {p.pages.length} {p.pages.length === 1 ? "page" : "pages"} <ArrowRight size={13} />
+              </span>
             </Link>
           );
         })}
       </div>
-    </section>
+    </Panel>
   );
 }

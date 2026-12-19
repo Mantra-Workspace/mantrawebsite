@@ -28,7 +28,7 @@ import {
 } from "@/lib/mantra/platform.functions";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/mantra/push";
 import { signOut } from "@/lib/mantra/oauth";
-import { PinInput } from "@/components/mantra/pin-input";
+import { PinSheet } from "@/components/mantra/pin-input";
 import { getPinStatus, removeAccountPin, setAccountPin } from "@/lib/mantra/pin.functions";
 import { useTheme, type ThemeChoice } from "@/lib/mantra/theme";
 import { socialMeta } from "@/lib/seo";
@@ -85,7 +85,7 @@ function SettingsPage() {
                 <h2>{name}</h2>
                 <p>
                   @{handle}
-                  {q.data.email ? ` · ${q.data.email}` : ""}
+                  {q.data.email ? `, ${q.data.email}` : ""}
                 </p>
                 <small>
                   Your name and picture come from Discord and Roblox. Change them there and they
@@ -312,38 +312,27 @@ function PinSettings() {
   const save = useServerFn(setAccountPin);
   const drop = useServerFn(removeAccountPin);
   const client = useQueryClient();
+  const { name } = useDisplayName();
+  const { user } = useMantraAuth();
+  const handle = String(user?.user_metadata?.["preferred_username"] ?? name);
   const q = useQuery({ queryKey: ["pin-status"], queryFn: () => load() });
   const [editing, setEditing] = useState<"set" | "remove" | null>(null);
-  const [current, setCurrent] = useState("");
-  const [pin, setPin] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const reset = () => {
-    setEditing(null);
-    setCurrent("");
-    setPin("");
-    setConfirm("");
-  };
-  const done = (msg: string) => {
-    toast.success(msg);
-    reset();
-    void client.invalidateQueries({ queryKey: ["pin-status"] });
-  };
-  const setM = useMutation({
-    mutationFn: () => save({ data: { pin, ...(q.data?.hasPin ? { current } : {}) } }),
-    onSuccess: () => done("PIN saved. You'll enter it every time you log in."),
-    onError: (e) => toast.error(e.message),
-  });
-  const removeM = useMutation({
-    mutationFn: () => drop({ data: { current } }),
-    onSuccess: () => done("PIN removed."),
-    onError: (e) => toast.error(e.message),
-  });
   if (q.error) return null;
   if (!q.data) return null;
   const s = q.data;
   const who = s.siteRole
     ? `As Mantra ${s.siteRole}${s.owner ? " and a workspace owner" : ""}`
     : "As a workspace owner";
+  const finish = (msg: string) => {
+    toast.success(msg);
+    setEditing(null);
+    void client.invalidateQueries({ queryKey: ["pin-status"] });
+  };
+  const pill = (
+    <>
+      <LinkedAvatar name={name} size={32} />@{handle}
+    </>
+  );
   return (
     <section className="settings-group">
       <h2 className="settings-title">Sign-in PIN</h2>
@@ -356,11 +345,21 @@ function PinSettings() {
             <strong>{s.hasPin ? "PIN is on" : "PIN is off"}</strong>
             <p>
               {s.eligible
-                ? `${who}, you can add a PIN. After logging in with Roblox and Discord you'll also type it, so someone who gets into those accounts still can't open yours. It's optional.`
+                ? `${who}, you can add a PIN of 4 to 8 numbers. You type it every time you log in, with Discord, Roblox or email, so someone who gets into those accounts still can't open yours. It's optional.`
                 : "PINs are for workspace owners and the Mantra team. Create a workspace to use one."}
             </p>
+            {s.lockedUntil && (
+              <p className="bad">
+                Too many wrong tries. PIN entry unlocks{" "}
+                {new Date(s.lockedUntil).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                .
+              </p>
+            )}
           </div>
-          {s.eligible && !editing && (
+          {s.eligible && (
             <div className="row-actions">
               {s.hasPin && (
                 <button className="btn btn-ghost btn-sm" onClick={() => setEditing("remove")}>
@@ -373,56 +372,46 @@ function PinSettings() {
             </div>
           )}
         </div>
-        {editing && (
-          <form
-            className="pin-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (editing === "remove") return removeM.mutate();
-              if (pin !== confirm) return toast.error("The two new PINs don't match.");
-              setM.mutate();
-            }}
-          >
-            {s.hasPin && (
-              <div className="pin-field">
-                <span>Current PIN</span>
-                <PinInput value={current} onChange={setCurrent} label="Current PIN" autoFocus />
-              </div>
-            )}
-            {editing === "set" && (
-              <>
-                <div className="pin-field">
-                  <span>New PIN</span>
-                  <PinInput value={pin} onChange={setPin} label="New PIN" autoFocus={!s.hasPin} />
-                </div>
-                <div className="pin-field">
-                  <span>Type it again</span>
-                  <PinInput value={confirm} onChange={setConfirm} label="Confirm new PIN" />
-                </div>
-                <small className="muted">
-                  Avoid easy ones like 1234 or 0000. Five wrong tries lock PIN entry for 15 minutes.
-                </small>
-              </>
-            )}
-            <div className="form-actions">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
-                Cancel
-              </button>
-              <button
-                className={`btn btn-sm ${editing === "remove" ? "btn-danger" : "btn-light"}`}
-                disabled={
-                  setM.isPending ||
-                  removeM.isPending ||
-                  (s.hasPin && current.length < 4) ||
-                  (editing === "set" && (pin.length < 4 || confirm.length < 4))
-                }
-              >
-                {editing === "remove" ? "Remove PIN" : "Save PIN"}
-              </button>
-            </div>
-          </form>
-        )}
       </div>
+      {editing === "set" && (
+        <PinSheet
+          pill={pill}
+          title={s.hasPin ? "Change your PIN" : "Add a PIN"}
+          text="Pick 4 to 8 numbers you'll remember. Avoid easy ones like 1234 or 0000."
+          fields={[
+            ...(s.hasPin ? [{ key: "current", label: "Current PIN" }] : []),
+            { key: "pin", label: "New PIN" },
+            { key: "confirm", label: "Type it again" },
+          ]}
+          submitLabel="Save PIN"
+          doneLabel="PIN saved"
+          hint="Five wrong tries lock PIN entry for 15 minutes. Forgot it? A Mantra admin can reset it."
+          onSubmit={async (v) => {
+            if (v["pin"] !== v["confirm"]) throw new Error("The two new PINs don't match.");
+            await save({
+              data: { pin: v["pin"] ?? "", ...(s.hasPin ? { current: v["current"] ?? "" } : {}) },
+            });
+          }}
+          onCancel={() => setEditing(null)}
+          onDone={() => finish("PIN saved. You'll enter it every time you log in.")}
+        />
+      )}
+      {editing === "remove" && (
+        <PinSheet
+          pill={pill}
+          title="Remove your PIN"
+          text="Enter your current PIN to turn it off. You can add a new one any time."
+          fields={[{ key: "current", label: "Current PIN" }]}
+          submitLabel="Remove PIN"
+          doneLabel="PIN removed"
+          danger
+          onSubmit={async (v) => {
+            await drop({ data: { current: v["current"] ?? "" } });
+          }}
+          onCancel={() => setEditing(null)}
+          onDone={() => finish("PIN removed.")}
+        />
+      )}
     </section>
   );
 }

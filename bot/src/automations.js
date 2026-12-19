@@ -115,29 +115,41 @@ export async function handleSlotButton(i, ws) {
   const [, , sessionId, rawName] = i.customId.split(':');
   const name = rawName === '-' ? null : decodeURIComponent(rawName ?? '');
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  if (!hasFeature(ws, 'slot_claims')) return i.editReply({ content: 'Claiming slots from Discord is part of Mantra Pro.' });
+  // Every answer is a small Components V2 card: green when it worked, grey when it didn't.
+  const say = (body, ok = false) =>
+    i.editReply(
+      msg(
+        card({
+          eyebrow: 'Session slots',
+          title: ok ? 'Done' : "Can't do that",
+          body,
+          color: ok ? Color.good : Color.muted,
+        }),
+      ),
+    );
+  if (!hasFeature(ws, 'slot_claims')) return say('Claiming slots from Discord is part of Mantra Pro.');
   const { data: link } = await db.from('verified_accounts').select('user_id, roblox_username').eq('discord_id', i.user.id).maybeSingle();
-  if (!link?.user_id) return i.editReply({ content: 'Log in to the Mantra website with Roblox and Discord first, then try again.' });
-  if (!(await canAttend(ws, link.user_id))) return i.editReply({ content: "You're not in this workspace, or your rank can't sign up for slots." });
+  if (!link?.user_id) return say('Log in to the Mantra website with Roblox and Discord first, then try again.');
+  if (!(await canAttend(ws, link.user_id))) return say("You're not in this workspace, or your rank can't sign up for slots.");
   const { data: s } = await db.from('sessions').select('*').eq('id', sessionId).eq('workspace_id', ws.id).maybeSingle();
-  if (!s) return i.editReply({ content: 'That session was deleted.' });
-  if (s.status === 'cancelled' || s.status === 'completed') return i.editReply({ content: 'That session is over.' });
+  if (!s) return say('That session was deleted.');
+  if (s.status === 'cancelled' || s.status === 'completed') return say('That session is over.');
   const slots = [...(s.slots ?? [])];
   const mine = slots.findIndex((x) => x.user_id === link.user_id);
   if (name === null) {
-    if (mine < 0) return i.editReply({ content: "You don't have a slot on this session." });
+    if (mine < 0) return say("You don't have a slot on this session.");
     slots[mine] = { ...slots[mine], user_id: null, member_name: null };
   } else {
-    if (mine >= 0) return i.editReply({ content: `You're already ${slots[mine].name} on this session. Leave it first to switch.` });
+    if (mine >= 0) return say(`You're already ${slots[mine].name} on this session. Leave it first to switch.`);
     const open = slots.findIndex((x) => x.name === name && !x.user_id);
-    if (open < 0) return i.editReply({ content: `There are no ${name} slots left.` });
+    if (open < 0) return say(`There are no ${name} slots left.`);
     slots[open] = { ...slots[open], user_id: link.user_id, member_name: link.roblox_username ?? i.user.username };
   }
   await db.from('sessions').update({ slots }).eq('id', s.id);
   // Refresh the post so everyone sees who's in.
   const ping = i.message?.guild?.roles.cache.find((r) => r.name === 'Session Ping');
   await i.message?.edit(msg(sessionPost({ ...s, slots }, ws, ping?.id ?? null), { mentions: { parse: [] } })).catch(() => {});
-  return i.editReply({ content: name === null ? 'You left your slot.' : `You're down as ${name}. See you there!` });
+  return say(name === null ? 'You left your slot.' : `You're down as ${name}. See you there!`, true);
 }
 
 // ------------------------------------------------------------------ timers

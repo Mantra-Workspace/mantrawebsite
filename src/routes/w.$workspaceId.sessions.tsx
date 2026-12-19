@@ -275,7 +275,10 @@ function SessionsPage() {
 }
 
 function icsStamp(d: Date) {
-  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  return d
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "Z");
 }
 
 function icsText(v: string) {
@@ -311,10 +314,12 @@ function downloadIcs(s: Session) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${s.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "session"}.ics`;
+  a.download = `${
+    s.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "session"
+  }.ics`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -376,7 +381,7 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
       <div className="session-meta">
         <span>
           <Clock size={13} />{" "}
-          {new Date(s.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} ·{" "}
+          {new Date(s.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })},{" "}
           {s.duration_minutes} min
         </span>
         <span>
@@ -465,42 +470,44 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
         </button>
         {planner && (
           <>
-          <Select
-            size="sm"
-            label="Session status"
-            value={s.status}
-            searchable={false}
-            options={[...statuses]}
-            onChange={(v) => save.mutate({ recordId: s.id, values: { status: v } })}
-          />
-          <button
-            className="btn btn-outline btn-sm"
-            title={
-              !ws?.bot_connected_at
-                ? "Connect the bot first"
-                : !ws.session_channel_id
-                  ? "Pick a session channel on the Bot page first"
-                  : "Post in Discord"
-            }
-            disabled={!ws?.bot_connected_at || !ws.session_channel_id}
-            onClick={() =>
-              queue.mutate({ values: { kind: "announce_session", payload: { session_id: s.id } } })
-            }
-          >
-            <Megaphone size={14} /> {s.announced ? "Post again" : "Post"}
-          </button>
-          <button
-            className="icon-btn bad"
-            aria-label="Delete session"
-            onClick={() =>
-              void confirmed("Delete this session?", {
-                confirmLabel: "Delete",
-                danger: true,
-              }).then((ok) => ok && remove.mutate(s.id))
-            }
-          >
-            <Trash2 size={15} />
-          </button>
+            <Select
+              size="sm"
+              label="Session status"
+              value={s.status}
+              searchable={false}
+              options={[...statuses]}
+              onChange={(v) => save.mutate({ recordId: s.id, values: { status: v } })}
+            />
+            <button
+              className="btn btn-outline btn-sm"
+              title={
+                !ws?.bot_connected_at
+                  ? "Connect the bot first"
+                  : !ws.session_channel_id
+                    ? "Pick a session channel on the Bot page first"
+                    : "Post in Discord"
+              }
+              disabled={!ws?.bot_connected_at || !ws.session_channel_id}
+              onClick={() =>
+                queue.mutate({
+                  values: { kind: "announce_session", payload: { session_id: s.id } },
+                })
+              }
+            >
+              <Megaphone size={14} /> {s.announced ? "Post again" : "Post"}
+            </button>
+            <button
+              className="icon-btn bad"
+              aria-label="Delete session"
+              onClick={() =>
+                void confirmed("Delete this session?", {
+                  confirmLabel: "Delete",
+                  danger: true,
+                }).then((ok) => ok && remove.mutate(s.id))
+              }
+            >
+              <Trash2 size={15} />
+            </button>
           </>
         )}
       </div>

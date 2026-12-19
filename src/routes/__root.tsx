@@ -99,7 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "author", content: "Mantra" },
       ...socialMeta(
-        "Mantra Home · Discord and Roblox, in one workspace",
+        "Mantra Home, Discord and Roblox, in one workspace",
         "Staff management, activity tracking, sessions and a Discord bot for Roblox communities.",
       ),
     ],
@@ -158,7 +158,9 @@ function RootComponent() {
       frame = 0;
       for (const box of document.querySelectorAll(".segmented")) {
         if (!box.scrollWidth || box.scrollWidth <= box.clientWidth + 1) continue;
-        const active = box.querySelector(".is-active, [aria-selected='true'], [aria-checked='true']");
+        const active = box.querySelector(
+          ".is-active, [aria-selected='true'], [aria-checked='true']",
+        );
         if (!active || shown.get(box) === active) continue;
         shown.set(box, active);
         const left = (active as HTMLElement).offsetLeft;

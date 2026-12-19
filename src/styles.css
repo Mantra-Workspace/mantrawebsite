@@ -19,6 +19,8 @@
 @import "./scroll.css";
 @import "./features.css";
 @import "./polish.css";
+@import "./modportal.css";
+@import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
 

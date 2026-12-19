@@ -421,7 +421,7 @@ export const setCustomBot = createServerFn({ method: "POST" })
       workspace_id: data.id,
       application_id: me.id,
       token_cipher: await encryptSecret(data.token),
-      token_hint: `${me.username} · ends in ${data.token.slice(-4)}`,
+      token_hint: `${me.username}, ends in ${data.token.slice(-4)}`,
       status: "pending",
       status_message: "Waiting for Mantra to start your bot.",
       updated_by: context.userId,

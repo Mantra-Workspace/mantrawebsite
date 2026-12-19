@@ -2467,6 +2467,13 @@ create index if not exists support_requests_created_idx on public.support_reques
 alter table public.support_requests enable row level security;
 grant all on public.support_requests to service_role;
 
+-- ------------------------------------------------------------------ Mantra Moderation v2: profile pictures
+-- The moderation bot saves the member's and moderator's Discord picture with each case,
+-- so the website's moderation pages show real faces. Older cases fall back to Discord's
+-- default picture for that ID.
+alter table public.modbot_cases
+  add column if not exists user_avatar text,
+  add column if not exists moderator_avatar text;
 
 -- =====================================================================
 -- v10: Integrations. Roblox group verification, the Roblox API key for ranking,

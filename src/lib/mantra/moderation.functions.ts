@@ -161,6 +161,83 @@ export const moderationSummary = createServerFn({ method: "GET" })
     };
   });
 
+// ------------------------------------------------------------------ overview
+/** Workspace-wide punishment totals and the latest few, for the moderation home page. */
+export const moderationOverview = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    const { role, perms } = await memberPerms(context.supabase, data.id, context.userId);
+    if (!role) throw new Error("Workspace not found, or you are not a member.");
+    if (!perms.moderation && !perms.review)
+      throw new Error("You don't have permission to see moderation.");
+    const db = context.supabase;
+    const count = (status?: ReviewStatusValue) => {
+      let q = db
+        .from("adonis_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", data.id)
+        .eq("is_punishment", true);
+      if (status) q = q.eq("review_status", status);
+      return q;
+    };
+    const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+    const [total, needsEvidence, pending, approved, declined, week, recent] = await Promise.all([
+      count(),
+      count("needs_evidence"),
+      count("pending"),
+      count("approved"),
+      count("declined"),
+      count().gte("created_at", weekAgo),
+      db
+        .from("adonis_logs")
+        .select(
+          "id, command, args, target_username, target_user_id, roblox_username, review_status, created_at, evidence",
+        )
+        .eq("workspace_id", data.id)
+        .eq("is_punishment", true)
+        .order("created_at", { ascending: false })
+        .limit(6),
+    ]);
+    if (recent.error) fail(recent.error, "Recent moderation could not be loaded.");
+    type Recent = Pick<
+      AdonisLog,
+      | "id"
+      | "command"
+      | "args"
+      | "target_username"
+      | "target_user_id"
+      | "roblox_username"
+      | "created_at"
+    > & { review_status: NonNullable<AdonisLog["review_status"]>; evidenceCount: number };
+    return {
+      totals: {
+        all: total.count ?? 0,
+        needsEvidence: needsEvidence.count ?? 0,
+        pending: pending.count ?? 0,
+        approved: approved.count ?? 0,
+        declined: declined.count ?? 0,
+        lastWeek: week.count ?? 0,
+      },
+      recent: ((recent.data ?? []) as (AdonisLog & { evidence: Evidence[] | null })[]).map(
+        ({ evidence, ...r }): Recent => ({
+          id: r.id,
+          command: r.command,
+          args: r.args,
+          target_username: r.target_username ?? null,
+          target_user_id: r.target_user_id ?? null,
+          roblox_username: r.roblox_username,
+          review_status: r.review_status ?? "none",
+          created_at: r.created_at,
+          evidenceCount: (evidence ?? []).length,
+        }),
+      ),
+      canReview: perms.review,
+      canModerate: perms.moderation,
+    };
+  });
+type ReviewStatusValue = "needs_evidence" | "pending" | "approved" | "declined";
+
 // ------------------------------------------------------------------ review queue
 const queueStatus = z.enum(["pending", "needs_evidence", "decided"]);
 
@@ -206,8 +283,6 @@ export const decidePunishment = createServerFn({ method: "POST" })
     const log = row as AdonisLog & { workspace_id: string };
     if (log.review_status === "approved" || log.review_status === "declined")
       throw new Error("Someone already decided this one.");
-    if (role !== "owner" && robloxIdOf(context) === log.roblox_user_id)
-      throw new Error("Someone else has to review your own actions.");
     if (data.decision === "approve" && !(log.evidence ?? []).length)
       throw new Error("Add evidence before approving. Ask the moderator to upload it.");
     const { error } = await db

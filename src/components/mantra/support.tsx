@@ -42,8 +42,8 @@ export function TicketList({
           <div className="list-grow">
             <strong>{t.subject}</strong>
             <small>
-              #{t.number} · {topicInfo[t.topic]?.label ?? t.topic}
-              {showOpener ? ` · ${t.opener_name}` : ""}
+              #{t.number}, {topicInfo[t.topic]?.label ?? t.topic}
+              {showOpener ? `, ${t.opener_name}` : ""}
             </small>
           </div>
           <span className={`chip chip-${statusTone[t.status]}`}>{statusLabel[t.status]}</span>
@@ -113,7 +113,7 @@ export function TicketThread({
       <div className="ticket-head">
         <div>
           <span className="eyebrow">
-            Ticket #{ticket.number} · {topicInfo[ticket.topic]?.label ?? ticket.topic}
+            Ticket #{ticket.number}, {topicInfo[ticket.topic]?.label ?? ticket.topic}
           </span>
           <h1>{ticket.subject}</h1>
           <p className="muted ticket-opener">

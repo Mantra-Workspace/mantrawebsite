@@ -303,7 +303,7 @@ export function RanksAccess({ ws }: { ws: WorkspaceSummary }) {
                     <span className="list-grow">
                       <strong>{r.name}</strong>
                       <small>
-                        {roleLabel} · {inWorkspace(r.rank)} in workspace
+                        {roleLabel}, {inWorkspace(r.rank)} in workspace
                       </small>
                     </span>
                   </button>
@@ -314,10 +314,10 @@ export function RanksAccess({ ws }: { ws: WorkspaceSummary }) {
 
           {current && (
             <div className="ra-detail">
-              <span className="eyebrow">Selected rank · {current.rank}</span>
+              <span className="eyebrow">Selected rank, {current.rank}</span>
               <h3>{current.name}</h3>
               <p className="muted">
-                {current.memberCount.toLocaleString()} in the Roblox group ·{" "}
+                {current.memberCount.toLocaleString()} in the Roblox group,{" "}
                 {inWorkspace(current.rank)} in this workspace
               </p>
 
@@ -463,7 +463,7 @@ export function MembersList({ ws }: { ws: WorkspaceSummary }) {
                 </strong>
                 <small>
                   {m.roblox_username ? `@${m.roblox_username}` : "Roblox not linked"}
-                  {m.roblox_rank != null ? ` · rank ${m.roblox_rank}` : ""}
+                  {m.roblox_rank != null ? `, rank ${m.roblox_rank}` : ""}
                 </small>
               </div>
               {m.role === "owner" || m.user_id === user?.id ? (

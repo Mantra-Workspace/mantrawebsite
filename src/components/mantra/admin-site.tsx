@@ -351,7 +351,7 @@ export function TeamTab() {
                 </strong>
                 <small>
                   {p.role}
-                  {!p.user_id && " · not linked to an account, edit to pick one"}
+                  {!p.user_id && ", not linked to an account, edit to pick one"}
                 </small>
               </div>
               <button
@@ -546,7 +546,7 @@ function AccountPicker({
                 <small>
                   {[u.roblox_username && `@${u.roblox_username}`, `joined ${timeAgo(u.created_at)}`]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(", ")}
                 </small>
               </span>
               <Plus size={16} />
@@ -705,7 +705,7 @@ export function PicturesTab() {
               r.icon_submitted_at && timeAgo(r.icon_submitted_at),
             ]
               .filter(Boolean)
-              .join(" · ")}
+              .join(", ")}
           </small>
           {declining === r.id ? (
             <div className="pic-decline">
@@ -875,7 +875,7 @@ export function MessagesTab() {
             <div className={`inbox-row is-unread is-broadcast style-${style}`}>
               <span className="list-grow">
                 <span className="broadcast-tag">
-                  <span className="style-dot" /> {STYLES.find((s) => s.value === style)?.label} ·
+                  <span className="style-dot" /> {STYLES.find((s) => s.value === style)?.label},
                   Mantra
                 </span>
                 <strong>{title || "Your title"}</strong>

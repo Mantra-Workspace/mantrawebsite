@@ -16,7 +16,7 @@ import type { AdonisLog, WorkspaceSummary } from "@/lib/mantra/types";
 
 export const Route = createFileRoute("/w/$workspaceId/adonis")({
   head: () => ({
-    meta: [{ title: "Mantra In-game commands" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Mantra In-game log" }, { name: "robots", content: "noindex" }],
   }),
   component: AdonisPage,
 });
@@ -52,7 +52,7 @@ function AdonisPage() {
     <div className="page">
       <PageHeader
         eyebrow="Safety"
-        title="In-game commands"
+        title="In-game log"
         text="Every Adonis admin command used in your Roblox game, with who used it and on whom. Pick which ones are posted to Discord."
       />
       {!allowed ? (
@@ -510,7 +510,7 @@ function Logs({ ws }: { ws: WorkspaceSummary }) {
               <div className="list-grow">
                 <strong>
                   {l.roblox_username}
-                  {l.roblox_rank != null && <span className="muted"> · rank {l.roblox_rank}</span>}
+                  {l.roblox_rank != null && <span className="muted">, rank {l.roblox_rank}</span>}
                 </strong>
                 <small>{l.args || l.message || "No arguments"}</small>
               </div>

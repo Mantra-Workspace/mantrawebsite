@@ -32,6 +32,7 @@ import {
   UserRound,
   UserSearch,
   UsersRound,
+  LayoutDashboard,
 } from "lucide-react";
 import {
   LegalTab,
@@ -59,8 +60,10 @@ import {
 import { Select } from "@/components/mantra/controls";
 import { FlagQueue } from "@/components/mantra/flags";
 import { ModBotTab, UpdatesTab } from "@/components/mantra/modbot-admin";
+import { Chips, ModHero } from "@/components/mantra/mod-kit";
 import {
   CasesTab,
+  ModHomeTab,
   MyActionsTab,
   PlayerHistoryTab,
   ReviewQueueTab,
@@ -124,10 +127,12 @@ export const Route = createFileRoute("/admin")({
 type Tab =
   | "overview"
   | "support"
+  | "modhome"
   | "modactions"
   | "modreview"
   | "modhistory"
   | "modcases"
+  | "people"
   | "moderation"
   | "updates"
   | "pictures"
@@ -154,6 +159,12 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
     text: "Questions and problems people sent to Mantra Support. Answer them here.",
     icon: LifeBuoy,
   },
+  modhome: {
+    label: "Moderation home",
+    hint: "What needs you",
+    text: "",
+    icon: LayoutDashboard,
+  },
   modactions: {
     label: "My actions",
     hint: "Add evidence",
@@ -177,6 +188,12 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
     hint: "Warns, kicks and bans",
     text: "Every warning, timeout, kick and ban from Mantra Moderation. Each one has a number, so you can pull up anyone's history in seconds.",
     icon: Gavel,
+  },
+  people: {
+    label: "Accounts & workspaces",
+    hint: "People and workspaces",
+    text: "",
+    icon: UsersRound,
   },
   moderation: {
     label: "Flags",
@@ -283,10 +300,12 @@ const tabLabel = Object.fromEntries(Object.entries(TAB).map(([k, v]) => [k, v.la
 const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   overview: "staff",
   support: "staff",
+  modhome: "staff",
   modactions: "staff",
   modreview: "moderator",
   modhistory: "moderator",
   modcases: "moderator",
+  people: "moderator",
   moderation: "moderator",
   updates: "moderator",
   pictures: "moderator",
@@ -305,6 +324,52 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   configure: "admin",
 };
 const level = { staff: 1, moderator: 2, admin: 3 } as const;
+/** Pages laid out like a workspace's Moderation portal; they draw their own header. */
+const MOD_PAGES: Tab[] = ["modhome", "modactions", "modreview", "modhistory", "modcases", "people"];
+/**
+ * Admin pages that belong together share one sidebar entry, with a switch between them under
+ * the title, so the sidebar stays short. Each page keeps its own link (?tab=...).
+ */
+const GROUPS: { label: string; icon: typeof LayoutGrid; text: string; tabs: Tab[] }[] = [
+  {
+    label: "Site settings",
+    icon: SlidersHorizontal,
+    text: "Maintenance, sign-ups, and what Mantra needs to run.",
+    tabs: ["site", "configure"],
+  },
+  {
+    label: "Bots & server",
+    icon: ShieldCheck,
+    text: "The Mantra Moderation bot and the official Mantra server and group.",
+    tabs: ["modbot", "mantra"],
+  },
+  {
+    label: "Posts & messages",
+    icon: Megaphone,
+    text: "Mantra updates in Discord, dashboard banners, and messages to people's inboxes.",
+    tabs: ["updates", "announcements", "messages"],
+  },
+  {
+    label: "Plans & requests",
+    icon: Tag,
+    text: "Plans and prices, people asking about Pro or Ultra, and feature requests.",
+    tabs: ["plans", "inquiries", "requests"],
+  },
+  {
+    label: "Website pages",
+    icon: Scale,
+    text: "The team section and the legal pages.",
+    tabs: ["team", "legal"],
+  },
+];
+const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t)) ?? null;
+/** Old links to pages that now live inside another one. */
+const MOVED: Partial<Record<Tab, { to: Tab; view: string }>> = {
+  moderation: { to: "modreview", view: "flags" },
+  pictures: { to: "modreview", view: "pictures" },
+  accounts: { to: "people", view: "accounts" },
+  workspaces: { to: "people", view: "workspaces" },
+};
 
 type PortalId = "staff" | "moderation" | "admin";
 /** Three portals, like a workspace: each one only shows its own pages. */
@@ -314,23 +379,14 @@ const PORTALS: { id: PortalId; label: string; icon: typeof LayoutGrid; tabs: Tab
     id: "moderation",
     label: "Moderation",
     icon: ShieldCheck,
-    tabs: [
-      "modactions",
-      "modreview",
-      "modhistory",
-      "modcases",
-      "moderation",
-      "updates",
-      "pictures",
-      "accounts",
-      "workspaces",
-    ],
+    tabs: ["modhome", "modactions", "modreview", "modhistory", "modcases", "people"],
   },
   {
     id: "admin",
     label: "Admin",
     icon: Settings2,
     tabs: [
+      "updates",
       "site",
       "modbot",
       "mantra",
@@ -356,7 +412,9 @@ function PortalPage() {
   const navigate = useNavigate();
   const me = useServerFn(getMe);
   const meQ = useQuery({ queryKey: ["me", user?.id], queryFn: () => me(), enabled: !!user });
-  const tab: Tab = Route.useSearch().tab ?? "overview";
+  const asked: Tab = Route.useSearch().tab ?? "overview";
+  const moved = MOVED[asked];
+  const tab: Tab = moved?.to ?? asked;
   const focusCase = Route.useSearch().case;
   const setTab = (t: Tab) =>
     navigate({ to: "/admin", search: t === "overview" ? {} : { tab: t }, replace: true });
@@ -373,6 +431,8 @@ function PortalPage() {
   );
   const portal = portals.find((p) => p.tabs.includes(current)) ?? null;
   const info = TAB[current];
+  const group = groupOf(current);
+  const groupTabs = group ? group.tabs.filter(open) : [];
 
   if (!ready || meQ.isPending)
     return (
@@ -434,15 +494,20 @@ function PortalPage() {
               <div className="portal-group side-portal-pages" key={portal.id}>
                 <span className="side-label">{portal.label} portal</span>
                 {portal.tabs.map((t) => {
+                  const g = groupOf(t);
+                  // A group shows once, at its first page this person can open.
+                  const members = g ? g.tabs.filter(open) : [t];
+                  if (g && members[0] !== t) return null;
                   const T = TAB[t];
+                  const Icon = g ? g.icon : T.icon;
                   return (
                     <button
                       key={t}
-                      className={`side-item ${current === t ? "is-active" : ""}`}
-                      onClick={() => setTab(t)}
+                      className={`side-item ${members.includes(current) ? "is-active" : ""}`}
+                      onClick={() => setTab(members.includes(current) ? current : t)}
                     >
-                      <T.icon size={16} strokeWidth={1.8} />
-                      {T.label}
+                      <Icon size={16} strokeWidth={1.8} />
+                      {g && members.length > 1 ? g.label : T.label}
                     </button>
                   );
                 })}
@@ -450,8 +515,47 @@ function PortalPage() {
             )}
           </aside>
           <div className="portal-main" key={current}>
-            {current === "overview" ? (
+            {MOD_PAGES.includes(current) ? (
+              <div className="mp-page">
+                {current === "modhome" && (
+                  <ModHomeTab canReview={level[role] >= level.moderator} onOpen={setTab} />
+                )}
+                {current === "modactions" && <MyActionsTab focus={focusCase} />}
+                {current === "modreview" && (
+                  <ReviewHub
+                    focus={focusCase}
+                    start={
+                      moved?.view === "flags" || moved?.view === "pictures" ? moved.view : "cases"
+                    }
+                  />
+                )}
+                {current === "people" && (
+                  <PeopleHub
+                    myId={meQ.data!.userId}
+                    isAdmin={role === "admin"}
+                    start={moved?.view === "workspaces" ? "workspaces" : "accounts"}
+                  />
+                )}
+                {current === "modhistory" && <PlayerHistoryTab />}
+                {current === "modcases" && <CasesTab />}
+              </div>
+            ) : current === "overview" ? (
               <PortalHero role={role} />
+            ) : group && groupTabs.length > 1 ? (
+              <>
+                <PageHeader
+                  eyebrow={portal ? `${portal.label} portal` : "Mantra"}
+                  title={group.label}
+                  text={info.text}
+                />
+                <div className="mp-page admin-switch">
+                  <Chips
+                    value={current}
+                    onChange={setTab}
+                    options={groupTabs.map((t) => ({ key: t, label: TAB[t].label }))}
+                  />
+                </div>
+              </>
             ) : (
               <PageHeader
                 eyebrow={portal ? `${portal.label} portal` : "Mantra"}
@@ -461,17 +565,8 @@ function PortalPage() {
             )}
             {current === "overview" && <Overview />}
             {current === "support" && <SupportTab />}
-            {current === "moderation" && <ModerationTab />}
             {current === "modbot" && <ModBotTab />}
-            {current === "modactions" && <MyActionsTab focus={focusCase} />}
-            {current === "modreview" && <ReviewQueueTab focus={focusCase} />}
-            {current === "modhistory" && <PlayerHistoryTab />}
-            {current === "modcases" && <CasesTab />}
             {current === "updates" && <UpdatesTab />}
-            {current === "accounts" && (
-              <AccountsTab myId={meQ.data!.userId} isAdmin={role === "admin"} />
-            )}
-            {current === "workspaces" && <WorkspacesTab isAdmin={role === "admin"} />}
             {current === "plans" && <PlansTab />}
             {current === "requests" && <RequestsTab />}
             {current === "inquiries" && <InquiriesTab />}
@@ -481,12 +576,100 @@ function PortalPage() {
             {current === "team" && <TeamTab />}
             {current === "legal" && <LegalTab />}
             {current === "mantra" && <MantraWorkspaceTab />}
-            {current === "pictures" && <PicturesTab />}
             {current === "messages" && <MessagesTab />}
           </div>
         </div>
       </main>
     </div>
+  );
+}
+
+/** One review queue for everything: Discord cases, reported workspaces and pictures. */
+function ReviewHub({
+  focus,
+  start,
+}: {
+  focus?: string | undefined;
+  start: "cases" | "flags" | "pictures";
+}) {
+  const [view, setView] = useState(start);
+  const switcher = (
+    <div className="mp-switch">
+      <Chips
+        label="Review"
+        icon={ClipboardCheck}
+        value={view}
+        onChange={setView}
+        options={[
+          { key: "cases", label: "Discord cases" },
+          { key: "flags", label: "Flags" },
+          { key: "pictures", label: "Pictures" },
+        ]}
+      />
+    </div>
+  );
+  if (view === "cases") return <ReviewQueueTab focus={focus} switcher={switcher} />;
+  return (
+    <>
+      <ModHero
+        icon={ClipboardCheck}
+        eyebrow="Mantra Moderation"
+        title="Review queue"
+        text={
+          view === "flags"
+            ? "Workspaces and posts people reported, or Mantra flagged by itself. Look at each one and decide."
+            : "Workspace pictures waiting for a look before anyone else sees them."
+        }
+      />
+      {switcher}
+      <div className="mp-legacy">{view === "flags" ? <ModerationTab /> : <PicturesTab />}</div>
+    </>
+  );
+}
+
+/** Accounts and workspaces on one page, with a switch between them. */
+function PeopleHub({
+  myId,
+  isAdmin,
+  start,
+}: {
+  myId: string;
+  isAdmin: boolean;
+  start: "accounts" | "workspaces";
+}) {
+  const [view, setView] = useState(start);
+  return (
+    <>
+      <ModHero
+        icon={UsersRound}
+        eyebrow="Mantra Moderation"
+        title="Accounts & workspaces"
+        text={
+          view === "accounts"
+            ? "Everyone with a Mantra account. Give people a site role here."
+            : "Every workspace on Mantra: who owns it, its plan and whether the bot is connected."
+        }
+      />
+      <div className="mp-switch">
+        <Chips
+          label="Show"
+          icon={UsersRound}
+          value={view}
+          onChange={setView}
+          options={[
+            { key: "accounts", label: "Accounts" },
+            { key: "workspaces", label: "Workspaces" },
+          ]}
+        />
+      </div>
+      <div className="mp-legacy">
+        {view === "accounts" ? (
+          <AccountsTab myId={myId} isAdmin={isAdmin} />
+        ) : (
+          <WorkspacesTab isAdmin={isAdmin} />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -515,7 +698,7 @@ function PortalHero({ role }: { role: Exclude<SiteRole, null> }) {
         {stats.map((s) => (
           <div key={s.label} className="portal-stat">
             <s.icon size={17} />
-            <strong>{s.value === undefined ? "–" : s.value.toLocaleString()}</strong>
+            <strong>{s.value === undefined ? "..." : s.value.toLocaleString()}</strong>
             <span>{s.label}</span>
           </div>
         ))}
@@ -653,11 +836,11 @@ function SupportTab() {
                 <div className="list-grow">
                   <strong>{g.subject}</strong>
                   <small className="muted">
-                    {g.name} ·{" "}
+                    {g.name},{" "}
                     <a className="link" href={`mailto:${g.email}`}>
                       {g.email}
-                    </a>{" "}
-                    · {topicInfo[g.topic]?.label ?? g.topic} · {timeAgo(g.created_at)}
+                    </a>
+                    , {topicInfo[g.topic]?.label ?? g.topic}, {timeAgo(g.created_at)}
                   </small>
                 </div>
                 <Select
@@ -970,9 +1153,9 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
                           {w.name}
                         </Link>
                         <small>
-                          {w.roblox_group_name ?? "No group"} ·{" "}
+                          {w.roblox_group_name ?? "No group"},{" "}
                           {w.bot_connected_at ? "bot connected" : "no bot"}
-                          {w.suspended_at ? " · suspended" : ""}
+                          {w.suspended_at ? ", suspended" : ""}
                         </small>
                       </span>
                     </div>
@@ -1261,8 +1444,8 @@ function PlanCard({ p }: { p: PlanLimits }) {
         <div>
           <h2>{planLabel(draft)}</h2>
           <p>
-            <code>{p.plan}</code> · based on {draft.base_tier}
-            {draft.is_public ? "" : " · private"}
+            <code>{p.plan}</code>, based on {draft.base_tier}
+            {draft.is_public ? "" : ", private"}
           </p>
         </div>
         {!builtIn && (
@@ -1446,7 +1629,7 @@ function RequestsTab() {
               #{r.number} {r.title}
             </strong>
             <small>
-              {r.workspace?.name ?? "Workspace"} · {r.kind === "bot" ? "Bot" : "Website"} ·{" "}
+              {r.workspace?.name ?? "Workspace"}, {r.kind === "bot" ? "Bot" : "Website"},{" "}
               {timeAgo(r.created_at)}
             </small>
             <p className="request-details">{r.details}</p>
@@ -1523,7 +1706,7 @@ function AnnouncementsTab() {
               <div className="list-grow">
                 <strong>{a.title}</strong>
                 <small>
-                  {a.body || "No extra text"} · {timeAgo(a.created_at)}
+                  {a.body || "No extra text"}, {timeAgo(a.created_at)}
                 </small>
               </div>
               <Toggle
@@ -1633,8 +1816,8 @@ function InquiriesTab() {
                   <small className="muted">
                     <a className="link" href={`mailto:${r.email}`}>
                       {r.email}
-                    </a>{" "}
-                    · {timeAgo(r.created_at)}
+                    </a>
+                    , {timeAgo(r.created_at)}
                   </small>
                 </div>
                 <span className={`chip ${r.plan === "ultra" ? "chip-plan" : ""}`}>

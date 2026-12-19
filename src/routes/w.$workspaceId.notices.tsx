@@ -113,7 +113,7 @@ function NoticesPage() {
               <div className="list-grow">
                 <strong>{n.member_name}</strong>{" "}
                 <span className="muted">
-                  · {fmt(n.starts_on)} – {fmt(n.ends_on)}
+                  , {fmt(n.starts_on)} to {fmt(n.ends_on)}
                 </span>
                 <small>{n.reason}</small>
               </div>
@@ -137,8 +137,7 @@ function NoticesPage() {
                         confirmLabel: "Deny",
                         danger: true,
                       }).then(
-                        (ok) =>
-                          ok && save.mutate({ recordId: n.id, values: { status: "denied" } }),
+                        (ok) => ok && save.mutate({ recordId: n.id, values: { status: "denied" } }),
                       )
                     }
                   >

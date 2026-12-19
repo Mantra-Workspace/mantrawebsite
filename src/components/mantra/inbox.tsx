@@ -116,7 +116,7 @@ function InboxRow({ n, index, onOpen }: { n: Notification; index: number; onOpen
       <span className="list-grow">
         {broadcast && (
           <span className="broadcast-tag">
-            <span className="style-dot" /> {STYLE_LABEL[n.style ?? "info"]} · {n.sender ?? "Mantra"}
+            <span className="style-dot" /> {STYLE_LABEL[n.style ?? "info"]}, {n.sender ?? "Mantra"}
           </span>
         )}
         <strong>{n.title}</strong>

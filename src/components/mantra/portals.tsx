@@ -8,6 +8,7 @@ import {
   Gavel,
   History,
   KeyRound,
+  LayoutDashboard,
   LayoutGrid,
   ListChecks,
   Megaphone,
@@ -42,6 +43,8 @@ export interface PortalPage {
   /** A sentence for the portal's home page. */
   about: string;
   icon: LucideIcon;
+  /** One word for the phone tab bar, when the label is too long. */
+  tab?: string;
   perm?: Perm;
   badge?: BadgeKey;
   search?: Record<string, string>;
@@ -98,6 +101,7 @@ export const PORTALS: Portal[] = [
       {
         to: "announcements",
         label: "Announcements",
+        tab: "News",
         hint: "Updates for all staff",
         about: "Important updates from leadership. Some ask you to confirm you've read them.",
         icon: Megaphone,
@@ -127,9 +131,17 @@ export const PORTALS: Portal[] = [
     visible: (p) => p.moderation || p.review,
     pages: [
       {
+        to: "mod-home",
+        label: "Moderation home",
+        tab: "Home",
+        hint: "What needs you today",
+        about: "What's waiting on you, the team's latest punishments and a shortcut to every page.",
+        icon: LayoutDashboard,
+      },
+      {
         to: "my-actions",
         label: "My actions",
-        hint: "Add evidence",
+        hint: "Your punishments and evidence",
         about:
           "Punishments you gave in the game. Upload a screenshot or clip so they can be approved.",
         icon: Upload,
@@ -138,7 +150,8 @@ export const PORTALS: Portal[] = [
       {
         to: "review",
         label: "Review queue",
-        hint: "Approve or decline",
+        tab: "Review",
+        hint: "Keep or undo punishments",
         about:
           "Check the evidence on punishments. Approve keeps them, decline undoes them in the game.",
         icon: ClipboardCheck,
@@ -148,7 +161,7 @@ export const PORTALS: Portal[] = [
       {
         to: "appeals",
         label: "Appeals",
-        hint: "Second looks",
+        hint: "Players asking for a second look",
         about: "Players asking for a punishment to be undone. Read their side, then decide.",
         icon: Scale,
         perm: "review",
@@ -157,6 +170,7 @@ export const PORTALS: Portal[] = [
       {
         to: "players",
         label: "Player history",
+        tab: "Players",
         hint: "Look anyone up",
         about: "Everything that ever happened to a player, in your game and your Discord server.",
         icon: UserSearch,
@@ -164,8 +178,8 @@ export const PORTALS: Portal[] = [
       },
       {
         to: "adonis",
-        label: "In-game commands",
-        hint: "Adonis log and setup",
+        label: "In-game log",
+        hint: "Every Adonis command, and setup",
         about: "Every Adonis command used in your game, and how they're logged and reviewed.",
         icon: Terminal,
         perm: "moderation",
@@ -191,6 +205,7 @@ export const PORTALS: Portal[] = [
       {
         to: "actions",
         label: "Promotions & warnings",
+        tab: "Records",
         hint: "Staff records",
         about: "Promote, demote, warn and note things on a staff member's record.",
         icon: Gavel,
@@ -199,6 +214,7 @@ export const PORTALS: Portal[] = [
       {
         to: "notices",
         label: "Leave approvals",
+        tab: "Leave",
         hint: "Approve time off",
         about: "Approve or decline the time off your staff asked for.",
         icon: Plane,
@@ -225,6 +241,7 @@ export const PORTALS: Portal[] = [
       {
         to: "settings",
         label: "Start here",
+        tab: "Start",
         hint: "What to set up next",
         about: "A checklist of what's set up and what isn't, with a button to each page.",
         icon: ListChecks,
@@ -233,6 +250,7 @@ export const PORTALS: Portal[] = [
       {
         to: "settings",
         label: "Workspace basics",
+        tab: "Basics",
         hint: "Name, group, weekly goal",
         about: "Your workspace name and picture, Roblox group, weekly goal and Music Corner.",
         icon: Settings,
@@ -240,6 +258,7 @@ export const PORTALS: Portal[] = [
       {
         to: "settings",
         label: "Who can do what",
+        tab: "Access",
         hint: "Invites, ranks, permissions",
         about: "Invite people, and decide what each Roblox rank can see and do.",
         icon: KeyRound,
@@ -248,6 +267,7 @@ export const PORTALS: Portal[] = [
       {
         to: "settings",
         label: "Session types",
+        tab: "Types",
         hint: "Trainings, shifts, slots",
         about: "The kinds of sessions you run and their co-host and helper slots.",
         icon: CalendarDays,
@@ -264,6 +284,7 @@ export const PORTALS: Portal[] = [
       {
         to: "bot",
         label: "Discord bot",
+        tab: "Bot",
         hint: "Server, roles, commands",
         about: "Connect your server, give ranks their roles and decide who can use each command.",
         icon: Bot,

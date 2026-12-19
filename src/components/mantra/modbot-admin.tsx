@@ -724,7 +724,7 @@ export function UpdatesTab() {
             </Field>
             <Field
               label="What changed"
-              hint="Plain sentences. **bold** and - lists work in Discord."
+              hint="Plain sentences. Bold text and lists work in Discord."
             >
               <textarea
                 rows={6}

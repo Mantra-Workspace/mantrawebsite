@@ -133,7 +133,7 @@ function Verify() {
                 <Icon p={have} size={20} />
                 <span>
                   <strong>{nameOf(have)}</strong>
-                  <small>{label(have)} · found automatically</small>
+                  <small>{label(have)}, found automatically</small>
                 </span>
                 <Check size={17} className="ok" />
               </div>

@@ -141,7 +141,7 @@ function ServerRow({
             `linked ${timeAgo(s.linked_at)}`,
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(", ")}
         </small>
       </div>
       <span className={`chip ${s.kind === "main" ? "chip-active" : ""}`}>

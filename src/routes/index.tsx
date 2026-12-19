@@ -34,7 +34,7 @@ export const Route = createFileRoute("/")({
           "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
       },
       ...socialMeta(
-        "Mantra Home · Discord and Roblox, in one workspace",
+        "Mantra Home, Discord and Roblox, in one workspace",
         "Staff management for Roblox groups. Sessions, promotions, activity and quota, plus a Discord bot for verification and roles.",
         "/",
       ),

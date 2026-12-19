@@ -291,7 +291,7 @@ function Connection({ ws }: { ws: WorkspaceSummary }) {
           <div>
             <strong>{ws.discord_guild_name ?? "Discord server"}</strong>
             <small>
-              Connected {timeAgo(ws.bot_connected_at!)} · {ws.discord_roles.length} roles ·{" "}
+              Connected {timeAgo(ws.bot_connected_at!)}, {ws.discord_roles.length} roles,{" "}
               {ws.discord_channels.length} channels
             </small>
           </div>

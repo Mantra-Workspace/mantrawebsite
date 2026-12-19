@@ -2,7 +2,7 @@ export const SITE_URL = "https://mantra.bydeer.dev";
 export const OG_IMAGE = `${SITE_URL}/og-image.png`;
 export const OG_IMAGE_WIDTH = "1200";
 export const OG_IMAGE_HEIGHT = "630";
-export const OG_IMAGE_ALT = "Mantra — staff management for Roblox groups";
+export const OG_IMAGE_ALT = "Mantra, staff management for Roblox groups";
 
 /** Social preview tags shared by every public page. */
 export function socialMeta(title: string, description: string, path = "/") {

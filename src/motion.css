@@ -1,0 +1,179 @@
+/* =====================================================================
+   Motion for workspaces and the website's /admin portal, in the spirit of
+   the "Before you join" sheet: blocks rise into place one after another,
+   pills pop, and things settle when pressed. Lighter than the moderation
+   portal so pages feel related, not identical.
+   ===================================================================== */
+
+/* Page header eyebrow: a small outlined pill, a lighter cousin of the sheet's handle pill. */
+.page-header .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  border: 1.5px solid rgb(var(--tc-dcdcdc));
+  border-radius: 999px;
+  color: var(--m-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Things you can tap lift a little and settle when pressed. */
+.ws-card,
+a.stat,
+button.stat,
+.list-row,
+.portal-pick,
+.side-item,
+.segmented button,
+.chip {
+  transition:
+    transform 0.3s var(--blk-ease),
+    background 0.3s var(--blk-ease),
+    color 0.3s var(--blk-ease),
+    box-shadow 0.3s var(--blk-ease);
+}
+.ws-card:hover,
+a.stat:hover,
+button.stat:hover {
+  transform: translateY(-2px);
+}
+.ws-card:active,
+a.stat:active,
+button.stat:active,
+.portal-pick:active,
+.side-item:active,
+.segmented button:active {
+  transform: scale(0.97);
+}
+
+@keyframes mt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mt-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Page blocks arrive one after another. */
+  .page:not(.mp-page) > *,
+  .page-wide > *,
+  .portal-stack > * {
+    animation: mt-rise 500ms var(--blk-ease) backwards;
+  }
+  .page:not(.mp-page) > :nth-child(2),
+  .page-wide > :nth-child(2),
+  .portal-stack > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .page:not(.mp-page) > :nth-child(3),
+  .page-wide > :nth-child(3),
+  .portal-stack > :nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .page:not(.mp-page) > :nth-child(4),
+  .page-wide > :nth-child(4),
+  .portal-stack > :nth-child(4) {
+    animation-delay: 180ms;
+  }
+  .page:not(.mp-page) > :nth-child(n + 5),
+  .page-wide > :nth-child(n + 5),
+  .portal-stack > :nth-child(n + 5) {
+    animation-delay: 240ms;
+  }
+
+  /* Header: pill, then headline, then text, then buttons. */
+  .page-header > div > * {
+    animation: mt-rise 480ms var(--blk-ease) backwards;
+  }
+  .page-header > div > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .page-header > div > :nth-child(3) {
+    animation-delay: 110ms;
+  }
+  .page-header .page-actions {
+    animation: mt-rise 480ms var(--blk-ease) 160ms backwards;
+  }
+
+  /* Stat tiles, rows, workspace cards and settings come in order (first eight). */
+  .stat-grid > *,
+  .list > .list-row,
+  .modcase-list > *,
+  .punish-list > *,
+  .ws-grid > *,
+  .settings-list > .setting {
+    animation: mt-rise 440ms var(--blk-ease) backwards;
+  }
+  .stat-grid > :nth-child(2),
+  .list > .list-row:nth-child(2),
+  .modcase-list > :nth-child(2),
+  .punish-list > :nth-child(2),
+  .ws-grid > :nth-child(2),
+  .settings-list > .setting:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .stat-grid > :nth-child(3),
+  .list > .list-row:nth-child(3),
+  .modcase-list > :nth-child(3),
+  .punish-list > :nth-child(3),
+  .ws-grid > :nth-child(3),
+  .settings-list > .setting:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .stat-grid > :nth-child(4),
+  .list > .list-row:nth-child(4),
+  .modcase-list > :nth-child(4),
+  .punish-list > :nth-child(4),
+  .ws-grid > :nth-child(4),
+  .settings-list > .setting:nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .list > .list-row:nth-child(n + 5),
+  .modcase-list > :nth-child(n + 5),
+  .punish-list > :nth-child(n + 5),
+  .ws-grid > :nth-child(n + 5),
+  .settings-list > .setting:nth-child(n + 5) {
+    animation-delay: 200ms;
+  }
+
+  /* Sidebar: a portal's pages slide in when you switch to it. */
+  .side-portal-pages > .side-item {
+    animation: mt-slide 360ms var(--blk-ease) backwards;
+  }
+  .side-portal-pages > .side-item:nth-child(3) {
+    animation-delay: 40ms;
+  }
+  .side-portal-pages > .side-item:nth-child(4) {
+    animation-delay: 80ms;
+  }
+  .side-portal-pages > .side-item:nth-child(5) {
+    animation-delay: 120ms;
+  }
+  .side-portal-pages > .side-item:nth-child(n + 6) {
+    animation-delay: 160ms;
+  }
+
+  /* Empty states: the icon settles like the confirm box icon. */
+  .empty .empty-icon {
+    animation: blk-icon-in 620ms var(--blk-ease) 120ms backwards;
+  }
+}
