@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { isPlatformAdmin } from "./access.server";
+import { hasSiteRole, isPlatformAdmin } from "./access.server";
 import { serviceClient } from "./service.server";
 
 // Every function here checks platform admin status itself. For Supabase-token sessions the
@@ -168,7 +168,8 @@ export const adminUsers = createServerFn({ method: "GET" })
   .inputValidator(search)
   .handler(async ({ context, data }) => {
     if (context.session === "cookie") {
-      if (!(await isPlatformAdmin(context.supabase, context.userId))) notAdmin();
+      if (!(await hasSiteRole(context.supabase, context.userId, "moderator")))
+        notAdmin();
       const db = context.supabase;
       const searchText = data.search.toLowerCase();
       const [usersRes, profilesRes, adminsRes, staffRes] = await Promise.all([
@@ -234,6 +235,7 @@ export const adminUsers = createServerFn({ method: "GET" })
           (u) =>
             !searchText ||
             (u.display_name ?? "").toLowerCase().includes(searchText) ||
+            (u.roblox_username ?? "").toLowerCase().includes(searchText) ||
             u.id === data.search,
         )
         .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
@@ -244,7 +246,24 @@ export const adminUsers = createServerFn({ method: "GET" })
       p_search: data.search,
     });
     if (error) fail(error);
-    return rows as AdminUser[];
+    const list = (rows ?? []) as AdminUser[];
+    // The database function does not return the account plan yet, so read it from profiles.
+    const { data: planRows } = list.length
+      ? await context.supabase
+          .from("profiles")
+          .select("id, plan")
+          .in(
+            "id",
+            list.map((u) => u.id),
+          )
+      : { data: [] };
+    const plans = new Map(
+      ((planRows ?? []) as { id: string; plan?: string | null }[]).map((row) => [
+        row.id,
+        row.plan,
+      ]),
+    );
+    return list.map((u) => ({ ...u, plan: plans.get(u.id) ?? u.plan ?? "free" }));
   });
 
 export const adminWorkspaces = createServerFn({ method: "GET" })
@@ -252,7 +271,8 @@ export const adminWorkspaces = createServerFn({ method: "GET" })
   .inputValidator(search)
   .handler(async ({ context, data }) => {
     if (context.session === "cookie") {
-      if (!(await isPlatformAdmin(context.supabase, context.userId))) notAdmin();
+      if (!(await hasSiteRole(context.supabase, context.userId, "moderator")))
+        notAdmin();
       const db = context.supabase;
       const searchText = data.search.toLowerCase();
       const [wsRes, profilesRes] = await Promise.all([
