@@ -2431,3 +2431,38 @@ create index if not exists modbot_cases_moderator_idx on public.modbot_cases(mod
 create index if not exists modbot_cases_dirty_idx on public.modbot_cases(review_dirty) where review_dirty;
 
 commit;
+
+
+-- =====================================================================
+-- v9: Plan limit fallback and guest support messages.
+-- =====================================================================
+-- An account on a plan with no row in plan_limits (or with no profile yet) falls back
+-- to the Free plan limit instead of a zero limit.
+create or replace function public.mantra_workspace_limit(u uuid) returns int
+language plpgsql stable security definer set search_path = public as $$
+declare o int; p text; lim int;
+begin
+  select workspace_limit_override, plan into o, p from public.profiles where id = u;
+  if o is not null then return o; end if;
+  select max_workspaces into lim from public.plan_limits where plan = coalesce(p, 'free');
+  if not found then
+    select max_workspaces into lim from public.plan_limits where plan = 'free';
+    if not found then return null; end if;
+  end if;
+  return lim;
+end $$;
+
+-- Support messages from people who cannot log in. Written by the website server only.
+create table if not exists public.support_requests (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 80),
+  email text not null check (char_length(email) between 3 and 160),
+  topic text not null default 'general' check (topic in ('account', 'workspace', 'bot', 'report', 'billing', 'general')),
+  subject text not null check (char_length(subject) between 2 and 120),
+  message text not null check (char_length(message) between 5 and 4000),
+  status text not null default 'new' check (status in ('new', 'replied', 'closed')),
+  created_at timestamptz not null default now()
+);
+create index if not exists support_requests_created_idx on public.support_requests(created_at desc);
+alter table public.support_requests enable row level security;
+grant all on public.support_requests to service_role;

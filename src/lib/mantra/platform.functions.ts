@@ -313,14 +313,32 @@ export const markNotifications = createServerFn({ method: "POST" })
 export const acceptTerms = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    const db = serviceClient();
-    const { data, error } = await db.auth.admin.getUserById(context.userId);
-    if (error || !data.user) throw new Error("Please sign in again.");
     const at = new Date().toISOString();
-    const { error: upError } = await db.auth.admin.updateUserById(context.userId, {
-      user_metadata: { ...(data.user!.user_metadata ?? {}), terms_accepted_at: at },
+    try {
+      const db = serviceClient();
+      const { data, error } = await db.auth.admin.getUserById(context.userId);
+      if (error || !data.user) throw new Error("Please sign in again.");
+      const { error: upError } = await db.auth.admin.updateUserById(context.userId, {
+        user_metadata: { ...(data.user!.user_metadata ?? {}), terms_accepted_at: at },
+      });
+      if (upError) throw new Error("That didn't save. Try again.");
+      return { at };
+    } catch (e) {
+      // No admin key on this server (local dev): save with the member's own session instead.
+      if (context.session !== "supabase") throw e;
+    }
+    const url = supabaseUrl();
+    const key = supabasePublishableKey();
+    const token = getRequest().headers.get("authorization");
+    if (!url || !key || !token) throw new Error("That didn't save. Try again.");
+    const res = await fetch(`${url}/auth/v1/user`, {
+      method: "PUT",
+      headers: { apikey: key, Authorization: token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        data: { ...(context.user.user_metadata ?? {}), terms_accepted_at: at },
+      }),
     });
-    if (upError) throw new Error("That didn't save. Try again.");
+    if (!res.ok) throw new Error("That didn't save. Try again.");
     return { at };
   });
 

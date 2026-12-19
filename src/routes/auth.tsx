@@ -1,7 +1,15 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import {
-  Check,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from "react";
+import {
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   Lock,
@@ -17,6 +25,7 @@ import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { PinInput } from "@/components/mantra/pin-input";
+import { supabase } from "@/integrations/supabase/client";
 import { signInWith, type Provider } from "@/lib/mantra/oauth";
 import { getSetupStatus } from "@/lib/mantra/setup.functions";
 import { cancelLogin, getLoginState, submitLoginPin } from "@/lib/mantra/session.functions";
@@ -51,11 +60,11 @@ export const Route = createFileRoute("/auth")({
       { title: "Log In or Sign Up | Mantra" },
       {
         name: "description",
-        content: "Log in or create your Mantra account with Roblox and Discord.",
+        content: "Log in or create your Mantra account with Roblox, Discord or email.",
       },
       ...socialMeta(
         "Log In or Sign Up | Mantra",
-        "Log in or create your Mantra account with Roblox and Discord.",
+        "Log in or create your Mantra account with Roblox, Discord or email.",
         "/auth",
       ),
     ],
@@ -64,15 +73,16 @@ export const Route = createFileRoute("/auth")({
 });
 
 type Mode = "login" | "signup";
+type Busy = Provider | Mode | null;
 
 const COPY: Record<Mode, { title: string; sub: string }> = {
   login: {
     title: "Welcome Back.",
-    sub: "Log in with both your Roblox and Discord accounts.",
+    sub: "Log in with your email address and password.",
   },
   signup: {
     title: "Create Your Account.",
-    sub: "Connect your Roblox and Discord accounts. That's your whole sign-up.",
+    sub: "Sign up with your name, email address and a password.",
   },
 };
 
@@ -80,6 +90,30 @@ const NAMES: Record<Provider, string> = { discord: "Discord", roblox: "Roblox" }
 const ICONS: Record<Provider, typeof DiscordIcon> = { discord: DiscordIcon, roblox: RobloxIcon };
 /** If the OAuth redirect has not left the page after this long, unlock the buttons. */
 const REDIRECT_TIMEOUT_MS = 9000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function friendly(message: string) {
+  const m = message.toLowerCase();
+  if (m.includes("invalid login credentials")) return "Email or password is incorrect.";
+  if (m.includes("email not confirmed")) return "Confirm your email first. Check your inbox.";
+  if (m.includes("already registered") || m.includes("already been registered"))
+    return "An account with this email already exists. Log in instead.";
+  if (m.includes("password should be at least"))
+    return "Use at least 8 characters for your password.";
+  if (m.includes("invalid email") || m.includes("unable to validate email"))
+    return "Enter a valid email address.";
+  if (m.includes("rate limit") || m.includes("too many")) {
+    return "Too many attempts. Wait a minute and try again.";
+  }
+  if (
+    m.includes("signups not allowed") ||
+    m.includes("provider is not enabled") ||
+    m.includes("not enabled")
+  ) {
+    return "Email sign-in is not enabled yet. Use Roblox or Discord for now.";
+  }
+  return message || "Something went wrong. Try again.";
+}
 
 function Auth() {
   const { user, ready } = useMantraAuth();
@@ -102,9 +136,18 @@ function Auth() {
   const pending = state.data?.pending ?? null;
 
   const [mode, setMode] = useState<Mode>(modeParam === "signup" ? "signup" : "login");
-  const [busy, setBusy] = useState<Provider | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [invalid, setInvalid] = useState<string | null>(null);
+
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [signupName, setSignupName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
 
   const tabsRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLSpanElement>(null);
@@ -136,7 +179,7 @@ function Auth() {
   useEffect(() => {
     const unlock = () => {
       clearRedirectTimer();
-      setBusy(null);
+      setBusy((b) => (b === "discord" || b === "roblox" ? null : b));
     };
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) unlock();
@@ -169,6 +212,8 @@ function Auth() {
   function switchMode(target: Mode) {
     if (target === mode) return;
     setError("");
+    setNotice("");
+    setInvalid(null);
     setMode(target);
     navigate({
       to: "/auth",
@@ -180,10 +225,24 @@ function Auth() {
     });
   }
 
+  function fail(id: string, message: string) {
+    setInvalid(id);
+    setError(message);
+    setNotice("");
+    window.requestAnimationFrame(() => document.getElementById(id)?.focus());
+  }
+
+  function clearOnInput(id: string) {
+    if (invalid === id) setInvalid(null);
+    if (error) setError("");
+    if (notice) setNotice("");
+  }
+
   async function go(p: Provider) {
     if (busy) return;
     setError("");
     setNotice("");
+    setInvalid(null);
     setBusy(p);
     clearRedirectTimer();
     redirectTimer.current = window.setTimeout(() => {
@@ -198,6 +257,71 @@ function Auth() {
       setError(e instanceof Error ? e.message : "Sign-in failed.");
       setBusy(null);
     }
+  }
+
+  async function onLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setError("");
+    setNotice("");
+    setInvalid(null);
+    const email = loginEmail.trim();
+    if (!email) return fail("login-email", "Enter your email address.");
+    if (!EMAIL_RE.test(email)) return fail("login-email", "Enter a valid email address.");
+    if (!loginPassword) return fail("login-password", "Enter your password.");
+
+    setBusy("login");
+    const { error: authError } = await supabase.auth.signInWithPassword({
+      email,
+      password: loginPassword,
+    });
+    if (authError) {
+      setError(friendly(authError.message));
+      setBusy(null);
+      return;
+    }
+    setBusy(null);
+    navigate({ to: next ?? "/dashboard" });
+  }
+
+  async function onSignup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setError("");
+    setNotice("");
+    setInvalid(null);
+    const name = signupName.trim();
+    const email = signupEmail.trim();
+    if (name.length < 2) return fail("signup-name", "Enter your name.");
+    if (!email) return fail("signup-email", "Enter your email address.");
+    if (!EMAIL_RE.test(email)) return fail("signup-email", "Enter a valid email address.");
+    if (signupPassword.length < 8) {
+      return fail("signup-password", "Use at least 8 characters for your password.");
+    }
+
+    setBusy("signup");
+    const { data, error: authError } = await supabase.auth.signUp({
+      email,
+      password: signupPassword,
+      options: {
+        data: { full_name: name },
+        emailRedirectTo: `${window.location.origin}${next ?? "/dashboard"}`,
+      },
+    });
+    if (authError) {
+      setError(friendly(authError.message));
+      setBusy(null);
+      return;
+    }
+    if (data.session) {
+      setBusy(null);
+      navigate({ to: next ?? "/dashboard" });
+      return;
+    }
+    setBusy(null);
+    setNotice(
+      `Check your inbox. We sent a confirmation link to ${email}. Open it to finish, then log in.`,
+    );
   }
 
   async function startOver() {
@@ -277,27 +401,6 @@ function Auth() {
                   : copy.sub}
             </p>
 
-            <ol className="auth-steps" aria-label="Sign-in steps">
-              {(["discord", "roblox"] as const).map((p) => {
-                const Icon = ICONS[p];
-                const done = doneProvider === p || step === 3;
-                return (
-                  <li key={p} className={done ? "is-done" : ""}>
-                    <span className="auth-step-icon">
-                      {done ? <Check size={14} strokeWidth={3} /> : <Icon size={14} />}
-                    </span>
-                    {NAMES[p]}
-                  </li>
-                );
-              })}
-              <li className={step === 3 ? "is-current" : "is-optional"}>
-                <span className="auth-step-icon">
-                  <KeyRound size={13} />
-                </span>
-                PIN{step === 3 ? "" : " (if you set one)"}
-              </li>
-            </ol>
-
             {step === 3 ? (
               <PinStep
                 onError={setError}
@@ -306,33 +409,204 @@ function Auth() {
                 }}
               />
             ) : (
-              <div className="auth__social">
-                {(["discord", "roblox"] as const)
-                  .filter((p) => p !== doneProvider)
-                  .map((p) => {
-                    const Icon = ICONS[p];
-                    return (
-                      <button
-                        key={p}
-                        className="auth__social-btn"
-                        type="button"
-                        disabled={!!busy || state.isPending}
-                        onClick={() => go(p)}
+              <>
+                {step === 2 && (
+                <div className="auth__social">
+                  {(["discord", "roblox"] as const)
+                    .filter((p) => p !== doneProvider)
+                    .map((p) => {
+                      const Icon = ICONS[p];
+                      return (
+                        <button
+                          key={p}
+                          className="auth__social-btn"
+                          type="button"
+                          disabled={!!busy || state.isPending}
+                          onClick={() => go(p)}
+                        >
+                          {busy === p ? (
+                            <Loader2 size={16} className="spin" aria-hidden="true" />
+                          ) : (
+                            <Icon size={16} />
+                          )}
+                          {busy === p
+                            ? "Redirecting…"
+                            : step === 2
+                              ? `Connect ${NAMES[p]}`
+                              : `Continue with ${NAMES[p]}`}
+                        </button>
+                      );
+                    })}
+                </div>
+                )}
+
+                {step === 1 && (
+                  <>
+                    {mode === "signup" ? (
+                      <form
+                        className="auth__form"
+                        id="signup-form"
+                        noValidate
+                        onSubmit={onSignup}
+                        key="signup"
                       >
-                        {busy === p ? (
-                          <Loader2 size={16} className="spin" aria-hidden="true" />
-                        ) : (
-                          <Icon size={16} />
-                        )}
-                        {busy === p
-                          ? "Redirecting…"
-                          : step === 2
-                            ? `Connect ${NAMES[p]}`
-                            : `Continue with ${NAMES[p]}`}
-                      </button>
-                    );
-                  })}
-              </div>
+                        <div className="auth__field">
+                          <label htmlFor="signup-name">Name</label>
+                          <input
+                            className="auth__input"
+                            id="signup-name"
+                            name="name"
+                            type="text"
+                            autoComplete="name"
+                            maxLength={60}
+                            required
+                            value={signupName}
+                            aria-invalid={invalid === "signup-name" ? "true" : undefined}
+                            onChange={(e) => {
+                              setSignupName(e.target.value);
+                              clearOnInput("signup-name");
+                            }}
+                          />
+                        </div>
+                        <div className="auth__field">
+                          <label htmlFor="signup-email">Email</label>
+                          <input
+                            className="auth__input"
+                            id="signup-email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            inputMode="email"
+                            spellCheck={false}
+                            autoCapitalize="none"
+                            required
+                            value={signupEmail}
+                            aria-invalid={invalid === "signup-email" ? "true" : undefined}
+                            onChange={(e) => {
+                              setSignupEmail(e.target.value);
+                              clearOnInput("signup-email");
+                            }}
+                          />
+                        </div>
+                        <div className="auth__field">
+                          <label htmlFor="signup-password">Password</label>
+                          <div className="auth__password">
+                            <input
+                              className="auth__input"
+                              id="signup-password"
+                              name="password"
+                              type={showSignupPassword ? "text" : "password"}
+                              autoComplete="new-password"
+                              minLength={8}
+                              aria-describedby="signup-hint"
+                              required
+                              value={signupPassword}
+                              aria-invalid={invalid === "signup-password" ? "true" : undefined}
+                              onChange={(e) => {
+                                setSignupPassword(e.target.value);
+                                clearOnInput("signup-password");
+                              }}
+                            />
+                            <button
+                              type="button"
+                              className="auth__eye"
+                              onClick={() => setShowSignupPassword((v) => !v)}
+                              aria-label={showSignupPassword ? "Hide password" : "Show password"}
+                            >
+                              {showSignupPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                            </button>
+                          </div>
+                          <p className="auth__hint" id="signup-hint">
+                            Use at least 8 characters.
+                          </p>
+                        </div>
+                        <button className="auth__submit" type="submit" disabled={!!busy}>
+                          {busy === "signup" ? (
+                            <>
+                              <Loader2 size={16} className="spin" aria-hidden="true" />
+                              Creating Account…
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus size={16} aria-hidden="true" />
+                              Create Account
+                            </>
+                          )}
+                        </button>
+                      </form>
+                    ) : (
+                      <form
+                        className="auth__form"
+                        id="login-form"
+                        noValidate
+                        onSubmit={onLogin}
+                        key="login"
+                      >
+                        <div className="auth__field">
+                          <label htmlFor="login-email">Email</label>
+                          <input
+                            className="auth__input"
+                            id="login-email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            inputMode="email"
+                            spellCheck={false}
+                            autoCapitalize="none"
+                            required
+                            value={loginEmail}
+                            aria-invalid={invalid === "login-email" ? "true" : undefined}
+                            onChange={(e) => {
+                              setLoginEmail(e.target.value);
+                              clearOnInput("login-email");
+                            }}
+                          />
+                        </div>
+                        <div className="auth__field">
+                          <label htmlFor="login-password">Password</label>
+                          <div className="auth__password">
+                            <input
+                              className="auth__input"
+                              id="login-password"
+                              name="password"
+                              type={showLoginPassword ? "text" : "password"}
+                              autoComplete="current-password"
+                              required
+                              value={loginPassword}
+                              aria-invalid={invalid === "login-password" ? "true" : undefined}
+                              onChange={(e) => {
+                                setLoginPassword(e.target.value);
+                                clearOnInput("login-password");
+                              }}
+                            />
+                            <button
+                              type="button"
+                              className="auth__eye"
+                              onClick={() => setShowLoginPassword((v) => !v)}
+                              aria-label={showLoginPassword ? "Hide password" : "Show password"}
+                            >
+                              {showLoginPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                            </button>
+                          </div>
+                        </div>
+                        <button className="auth__submit" type="submit" disabled={!!busy}>
+                          {busy === "login" ? (
+                            <>
+                              <Loader2 size={16} className="spin" aria-hidden="true" />
+                              Logging In…
+                            </>
+                          ) : (
+                            <>
+                              <LogIn size={16} aria-hidden="true" />
+                              Log In
+                            </>
+                          )}
+                        </button>
+                      </form>
+                    )}
+                  </>
+                )}
+              </>
             )}
 
             {error && (
@@ -365,8 +639,8 @@ function Auth() {
             <p className="auth__fine">
               <Lock size={12} />
               <span>
-                You log in on Roblox's and Discord's own pages, so we never see a password. Using
-                both keeps every account tied to a real person. By continuing you agree to the{" "}
+                Roblox and Discord sign-in happens on their own pages, so we never see those
+                passwords. By continuing you agree to the{" "}
                 <Link to="/terms" onMouseDown={keepFocus}>
                   terms
                 </Link>
