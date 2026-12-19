@@ -442,7 +442,8 @@ function Auth() {
               />
             ) : (
               <>
-                {step === 2 && (
+                {/* Discord and Roblox first; step 2 shows only the one still to connect. */}
+                {(step === 1 || step === 2) && (
                   <div className="auth__social">
                     {(["discord", "roblox"] as const)
                       .filter((p) => p !== doneProvider)
@@ -474,6 +475,10 @@ function Auth() {
 
                 {step === 1 && (
                   <>
+                    <div className="auth__divider" aria-hidden="true">
+                      <span>or with email</span>
+                    </div>
+
                     {mode === "signup" ? (
                       <form
                         className="auth__form"

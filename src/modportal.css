@@ -2001,3 +2001,15 @@ button.mp-stat.is-active {
 .admin-switch > * {
   animation-delay: 60ms;
 }
+
+/* Music Corner sits in the overview's left column, under the staff actions. */
+.ov-page .mp-stack .music-card {
+  border-radius: var(--mp-radius);
+  padding: 20px;
+}
+.ov-page .mp-stack .music-row {
+  flex-wrap: wrap;
+}
+.ov-page .mp-stack .music-row .btn {
+  margin-left: auto;
+}

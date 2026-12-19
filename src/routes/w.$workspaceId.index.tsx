@@ -374,6 +374,9 @@ function Overview() {
               <p className="mp-pad mp-foot-hint">No promotions or warnings logged yet.</p>
             )}
           </Panel>
+
+          {/* Fills the space under the left column instead of a full-width row at the end. */}
+          <MusicCornerCard ws={ws} />
         </div>
 
         <div className="mp-stack">
@@ -452,8 +455,6 @@ function Overview() {
           </Panel>
         </div>
       </div>
-
-      <MusicCornerCard ws={ws} />
     </div>
   );
 }
