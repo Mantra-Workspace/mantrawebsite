@@ -607,6 +607,18 @@ function ReportSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>
   const [channelId, setChannelId] = useState<string | null>(null);
   const [weekday, setWeekday] = useState<number | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  // Hooks run before the early returns below, so they're called the same way every render.
+  const run = useMutation({
+    mutationFn: (v: { enabled: boolean; channelId: string; weekday: number }) =>
+      save({
+        data: { id: ws.id, enabled: v.enabled, channelId: v.channelId || null, weekday: v.weekday },
+      }),
+    onSuccess: () => {
+      toast.success("Report settings saved.");
+      void client.invalidateQueries({ queryKey: ["report-settings", ws.id] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
 
   if (q.error) return <ErrorNote error={q.error} />;
   if (q.isPending) return <Spinner label="Loading reports" />;
@@ -616,22 +628,6 @@ function ReportSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>
     channelId: channelId ?? d.report.channelId ?? "",
     weekday: weekday ?? d.report.weekday,
   };
-  const run = useMutation({
-    mutationFn: () =>
-      save({
-        data: {
-          id: ws.id,
-          enabled: cur.enabled,
-          channelId: cur.channelId || null,
-          weekday: cur.weekday,
-        },
-      }),
-    onSuccess: () => {
-      toast.success("Report settings saved.");
-      client.invalidateQueries({ queryKey: ["report-settings", ws.id] });
-    },
-    onError: (e) => toast.error(e.message),
-  });
 
   const a = activity.data;
   const top = (a?.people ?? []).slice(0, 5);
@@ -677,7 +673,7 @@ function ReportSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>
             className="form"
             onSubmit={(e) => {
               e.preventDefault();
-              run.mutate();
+              run.mutate(cur);
             }}
           >
             <label className="check">
