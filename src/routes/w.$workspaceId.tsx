@@ -107,26 +107,32 @@ function WorkspaceLayout() {
       <SiteNav />
       <div className={`app ${mobile ? "nav-open" : ""}`}>
         <aside className="side">
-          <Link to="/" className="side-home" title="Back to the Mantra home page">
-            <ArrowLeft size={14} />
-            <span>Mantra home</span>
-          </Link>
-          <WorkspaceSwitcher current={workspaceId} />
-          <WorkspaceSearchButton workspaceId={workspaceId} />
-          <nav className="side-nav">
-            <Link
-              to="/w/$workspaceId"
-              params={{ workspaceId }}
-              className={`side-item ${sub === "" ? "is-active" : ""}`}
-            >
-              <Home size={17} />
-              <span className="side-item-text">
-                <span>Overview</span>
-                <small>What's happening this week</small>
-              </span>
+          <div className="side-head">
+            <Link to="/" className="side-home" title="Back to the Mantra home page">
+              <ArrowLeft size={14} />
+              <span>Mantra home</span>
             </Link>
+            <WorkspaceSwitcher current={workspaceId} />
+            <WorkspaceSearchButton workspaceId={workspaceId} />
+          </div>
+          <nav className="side-nav" aria-label="Workspace pages">
+            <div className="side-group">
+              <span className="side-label">Workspace</span>
+              <Link
+                to="/w/$workspaceId"
+                params={{ workspaceId }}
+                className={`side-item ${sub === "" ? "is-active" : ""}`}
+                aria-current={sub === "" ? "page" : undefined}
+              >
+                <Home size={16} />
+                <span className="side-item-text">
+                  <span>Overview</span>
+                  <small>What's happening this week</small>
+                </span>
+              </Link>
+            </div>
             {portals.length > 1 && current && (
-              <div className="portal-list" role="group" aria-label="Portals">
+              <div className="side-group portal-list" role="group" aria-label="Portals">
                 <span className="side-label">Portals</span>
                 {portals.map((p) => {
                   const waiting = p.pages.reduce(
@@ -143,7 +149,7 @@ function WorkspaceLayout() {
                       title={p.text}
                       onClick={() => openPortal(p.id)}
                     >
-                      <p.icon size={16} />
+                      <p.icon size={15} />
                       <span>{p.short}</span>
                       {waiting > 0 && <span className="side-badge">{waiting}</span>}
                     </button>
@@ -152,8 +158,8 @@ function WorkspaceLayout() {
               </div>
             )}
             {current && (
-              <div className="side-portal-pages" key={current.id}>
-                <span className="side-label">{current.label}</span>
+              <div className="side-group side-portal-pages" key={current.id}>
+                <span className="side-label">{current.short} pages</span>
                 {current.pages.map((item) => {
                   const active =
                     sub === item.to && (item.search?.["tab"] ?? null) === (search["tab"] ?? null);
@@ -165,8 +171,9 @@ function WorkspaceLayout() {
                       {...(item.search ? { search: item.search as never } : {})}
                       onClick={() => setPortal(current.id)}
                       className={`side-item ${active ? "is-active" : ""}`}
+                      aria-current={active ? "page" : undefined}
                     >
-                      <item.icon size={17} />
+                      <item.icon size={16} />
                       <span className="side-item-text">
                         <span>{item.label}</span>
                         <small>{item.hint}</small>
@@ -181,15 +188,17 @@ function WorkspaceLayout() {
             )}
           </nav>
           {ws.data && (
-            <div className="side-plan">
-              <span className="chip chip-plan">{ws.data.plan ?? "free"}</span>
-              <p>
-                {ws.data.plan === "free" ? (
-                  <Link to="/pricing">See what Pro adds</Link>
-                ) : (
-                  `You're on ${ws.data.plan}.`
-                )}
-              </p>
+            <div className="side-foot">
+              <div className="side-plan">
+                <span className="chip chip-plan">{ws.data.plan ?? "free"}</span>
+                <p>
+                  {ws.data.plan === "free" ? (
+                    <Link to="/pricing">See what Pro adds</Link>
+                  ) : (
+                    `You're on ${ws.data.plan}.`
+                  )}
+                </p>
+              </div>
             </div>
           )}
         </aside>
