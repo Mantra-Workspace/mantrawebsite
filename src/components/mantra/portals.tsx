@@ -2,6 +2,7 @@ import {
   Activity,
   Bot,
   CalendarDays,
+  Cable,
   ClipboardCheck,
   FileText,
   Gavel,
@@ -251,6 +252,14 @@ export const PORTALS: Portal[] = [
         about: "The kinds of sessions you run and their co-host and helper slots.",
         icon: CalendarDays,
         search: { tab: "sessions" },
+      },
+      {
+        to: "integrations",
+        label: "Integrations",
+        hint: "Roblox, Discord, reports",
+        about:
+          "Link your Roblox group and API key, connect Discord servers, and set weekly activity reports.",
+        icon: Cable,
       },
       {
         to: "bot",

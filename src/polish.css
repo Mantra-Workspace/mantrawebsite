@@ -1402,3 +1402,16 @@ html[data-theme="dark"] .mk-brand img {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* ROUND 3: INTEGRATIONS */
+.row.wrap { flex-wrap: wrap; gap: 8px; }
+.stack-sm { display: flex; flex-direction: column; gap: 10px; }
+.integration-actions { margin-top: 12px; }
+.integration-verify { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.integration-verify .connect-steps { margin: 4px 0 0; }
+.integration-guide { margin-top: 14px; border-top: 1px solid var(--line, #e6e1da); padding-top: 12px; }
+.integration-guide summary { cursor: pointer; font-weight: 600; font-size: 0.87rem; }
+.integration-guide .connect-steps { margin-top: 10px; }
+.verify-code { font-family: ui-monospace, monospace; font-size: 0.95rem; letter-spacing: 0.08em; padding: 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.06); }
+.integration-preview { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }

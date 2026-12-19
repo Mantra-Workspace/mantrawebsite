@@ -81,7 +81,7 @@ function Overview() {
   const quota = ws?.quota_points ?? 0;
 
   const checklist = [
-    { done: !!ws?.roblox_group_id, label: "Link your Roblox group", to: "settings" },
+    { done: !!ws?.roblox_group_id, label: "Link your Roblox group", to: "integrations" },
     { done: activeStaff.length > 0, label: "Load your staff from the group", to: "staff" },
     {
       done: Object.keys(ws?.rank_access ?? {}).length > 0 || (ws?.join_min_rank ?? 0) > 0,
@@ -89,7 +89,7 @@ function Overview() {
       to: "settings",
       search: { tab: "access" },
     },
-    { done: !!ws?.bot_connected_at, label: "Add the Discord bot", to: "bot" },
+    { done: !!ws?.bot_connected_at, label: "Add the Discord bot", to: "integrations" },
     {
       done: !!ws?.game_key_hash || ws?.quota_mode === "discord",
       label: "Track time in your Roblox game",
