@@ -10,11 +10,11 @@ export const Route = createFileRoute("/help")({
       {
         name: "description",
         content:
-          "Set up Mantra: sign-in, the Discord bot, role binds and in-game activity tracking.",
+          "Mantra docs: sign in, create a workspace, connect the Discord bot, rank roles, activity tracking, moderation, API and plans.",
       },
       ...socialMeta(
         "Docs | Mantra",
-        "Set up Mantra: sign-in, the Discord bot, role binds and in-game activity tracking.",
+        "Mantra docs: sign in, create a workspace, connect the Discord bot, rank roles, activity tracking, moderation, API and plans.",
         "/help",
       ),
     ],
@@ -23,52 +23,106 @@ export const Route = createFileRoute("/help")({
 });
 
 const toc = [
-  ["start", "Getting started"],
-  ["bot", "The Discord bot"],
-  ["binds", "Role binds & nicknames"],
-  ["activity", "Activity tracking"],
-  ["roles", "Team roles"],
-  ["api", "API"],
-  ["plans", "Plans and limits"],
-  ["auth", "Self-hosting: sign-in"],
-  ["terms", "Terms"],
-  ["privacy", "Privacy"],
-] as const;
+  { id: "start", label: "Getting started" },
+  { id: "signin", label: "Sign in & accounts" },
+  { id: "workspaces", label: "Workspaces & invites" },
+  { id: "bot", label: "The Discord bot" },
+  { id: "binds", label: "Rank roles & nicknames" },
+  { id: "activity", label: "Activity tracking" },
+  { id: "moderation", label: "Moderation" },
+  { id: "documents", label: "Documents" },
+  { id: "support", label: "Getting help" },
+  { id: "api", label: "API" },
+  { id: "plans", label: "Plans & limits" },
+  { id: "legal", label: "Terms & privacy" },
+];
 
 function Help() {
   return (
     <div className="site">
       <SiteNav />
       <div className="docs-page">
-        <aside className="docs-toc">
+        <aside className="docs-toc" aria-label="Docs sections">
           <span className="side-label">Documentation</span>
-          {toc.map(([id, label]) => (
-            <a key={id} href={`#${id}`}>
-              {label}
+          {toc.map((t) => (
+            <a key={t.id} href={`#${t.id}`}>
+              {t.label}
             </a>
           ))}
+          <Link to="/support" className="link" style={{ marginTop: 14, padding: "6px 10px" }}>
+            Need more help?
+          </Link>
         </aside>
         <article className="prose">
           <h1>Mantra docs</h1>
           <p className="lead">
-            Set up your workspace, connect the bot and start tracking activity.
+            Set up your workspace, connect the bot and run your team from one place. Start at the
+            top, or jump to the section you need.
           </p>
 
           <h2 id="start">Getting started</h2>
           <ol>
-            <li>Log in with Roblox or Discord.</li>
             <li>
-              Create a workspace and enter your Roblox group ID. Mantra loads your group name, icon
-              and ranks.
+              <Link to="/auth">Create an account</Link> or log in, then open your{" "}
+              <Link to="/dashboard">dashboard</Link>.
+            </li>
+            <li>
+              Press <strong>New workspace</strong> and enter your Roblox group ID. Mantra loads the
+              group name, icon and ranks.
             </li>
             <li>
               Open <strong>Staff</strong> and press <strong>Sync from Roblox</strong> to import
               everyone at or above your lowest staff rank.
             </li>
             <li>
-              Invite your team from <strong>Settings → Team access</strong> using the invite code.
+              Invite your team from <strong>Settings → Team access</strong> with the invite link or
+              code.
+            </li>
+            <li>
+              Add the Discord bot from <strong>Bot</strong>, then run <code>/setup code:YOURCODE</code>{" "}
+              in your server.
             </li>
           </ol>
+
+          <h2 id="signin">Sign in &amp; accounts</h2>
+          <p>
+            You can log in with your <strong>email address and password</strong>. Create an account
+            on the <Link to="/auth">login page</Link> with the <strong>Sign Up</strong> tab.
+          </p>
+          <p>
+            Accounts can also link <strong>Discord</strong> and <strong>Roblox</strong> on the{" "}
+            <Link to="/verify">Verification</Link> page. Linking both proves the account belongs to
+            one real person and lets your workspace match your Roblox rank to Discord roles.
+          </p>
+          <ul>
+            <li>Never share your password, PIN or a <code>.ROBLOSECURITY</code> cookie.</li>
+            <li>Owners and the Mantra team can turn on an extra PIN in Settings.</li>
+            <li>Forgot your PIN? Ask a Mantra admin in Support to reset it.</li>
+          </ul>
+
+          <h2 id="workspaces">Workspaces &amp; invites</h2>
+          <p>
+            A workspace is your group's home in Mantra. Each workspace has its own staff list,
+            sessions, documents, moderation log, bot connection and plan.
+          </p>
+          <ul>
+            <li>
+              <strong>Invite link or code:</strong> share it from the Team access settings. Both
+              work the same way.
+            </li>
+            <li>
+              <strong>Rank check:</strong> if your workspace is linked to a Roblox group, the invite
+              checks the joiner's rank against your rules before letting them in.
+            </li>
+            <li>
+              <strong>Re-check everyone:</strong> in Settings → Roles &amp; access, this applies your
+              current rank rules to people already in the workspace.
+            </li>
+            <li>
+              <strong>Team roles:</strong> Owner, Admin, Manager and Staff. Each role has its own
+              permissions, and each rank can switch single permissions on or off.
+            </li>
+          </ul>
 
           <h2 id="bot">The Discord bot</h2>
           <p>
@@ -77,83 +131,59 @@ function Help() {
             run it.
           </p>
           <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Command</th>
-                <th>What it does</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <code>/verify</code>
-                </td>
-                <td>
-                  Link your Roblox account. It opens the website, where you log in with Roblox and
-                  Discord.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <code>/update [member]</code>
-                </td>
-                <td>Apply role binds and the nickname template.</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>/getinfo [member]</code>
-                </td>
-                <td>Show someone's linked Roblox account and group rank.</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>/bind add|remove|list</code>
-                </td>
-                <td>Manage rank → role binds.</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>/warn /timeout /kick /ban /unban</code>
-                </td>
-                <td>
-                  Take action against a member. Every action gets a case number on the Moderation
-                  page.
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <code>/history member</code>
-                </td>
-                <td>Show someone's last 10 cases.</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>/sessions</code>
-                </td>
-                <td>Show upcoming sessions.</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>/loa</code>
-                </td>
-                <td>Request a leave of absence.</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>/setup code</code>
-                </td>
-                <td>Link this server to a Mantra workspace.</td>
-              </tr>
-            </tbody>
-          </table>
+            <table>
+              <thead>
+                <tr>
+                  <th>Command</th>
+                  <th>What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>/verify</code></td>
+                  <td>Link your Roblox account on the website.</td>
+                </tr>
+                <tr>
+                  <td><code>/update [member]</code></td>
+                  <td>Apply rank roles and the nickname template.</td>
+                </tr>
+                <tr>
+                  <td><code>/getinfo [member]</code></td>
+                  <td>Show someone's linked Roblox account and group rank.</td>
+                </tr>
+                <tr>
+                  <td><code>/bind add|remove|list</code></td>
+                  <td>Manage Roblox rank to Discord role bindings.</td>
+                </tr>
+                <tr>
+                  <td><code>/warn /timeout /kick /ban /unban</code></td>
+                  <td>Moderation actions. Each one gets a case number.</td>
+                </tr>
+                <tr>
+                  <td><code>/history member</code></td>
+                  <td>Show someone's recent cases.</td>
+                </tr>
+                <tr>
+                  <td><code>/sessions</code></td>
+                  <td>Show upcoming sessions.</td>
+                </tr>
+                <tr>
+                  <td><code>/loa</code></td>
+                  <td>Request a leave of absence.</td>
+                </tr>
+                <tr>
+                  <td><code>/setup code</code></td>
+                  <td>Link a Discord server to a Mantra workspace.</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
-          <h2 id="binds">Role binds & nicknames</h2>
+          <h2 id="binds">Rank roles &amp; nicknames</h2>
           <p>
             A bind gives a Discord role to everyone whose group rank falls inside a range. When rank
             sync is on, binds apply when members join and whenever they run <code>/update</code>.
-            Roles that come from binds are also removed when someone no longer qualifies.
+            Roles that come from binds are removed when someone no longer qualifies.
           </p>
           <p>
             Nickname templates support <code>{"{roblox-name}"}</code>,{" "}
@@ -164,41 +194,38 @@ function Help() {
           <h2 id="activity">Activity tracking</h2>
           <p>
             Generate a game key in <strong>Settings → Activity tracking</strong>, put{" "}
-            <code>MantraActivity.server.lua</code> in ServerScriptService, paste the CONFIG block
-            and enable HTTP requests. Time is sent when a staff member leaves, and for everyone
-            still in the server when it shuts down.
+            <code>MantraActivity.server.lua</code> in ServerScriptService, paste the CONFIG block and
+            turn on HTTP requests in Roblox Studio. Time is sent when a staff member leaves the
+            game, and for everyone still in the server when it shuts down.
           </p>
 
-          <h2 id="roles">Team roles</h2>
-          <ul>
-            <li>
-              <strong>Owner</strong>: everything, including deleting the workspace.
-            </li>
-            <li>
-              <strong>Admin</strong>: settings, bot, role binds and team access.
-            </li>
-            <li>
-              <strong>Manager</strong>: sessions, notices, staff records, documents and roster sync.
-            </li>
-            <li>
-              <strong>Staff</strong>: view the workspace, post on the wall and request notices.
-            </li>
-          </ul>
-
-          <h2 id="auth">Self-hosting: sign-in</h2>
+          <h2 id="moderation">Moderation</h2>
           <p>
-            In Supabase, open Authentication → Providers. Enable <strong>Discord</strong> with your
-            Discord application's client ID and secret. Add a custom OIDC provider with the id{" "}
-            <code>custom:roblox</code> using your Roblox OAuth app (issuer{" "}
-            <code>https://apis.roblox.com/oauth/</code>, scopes <code>openid profile</code>). Turn
-            on manual identity linking so members can link both accounts on the verify page. Add
-            your site URL, <code>/dashboard</code> and <code>/verify</code> to the allowed redirect
-            URLs.
+            Warn, time out, kick and ban from Discord or the dashboard. Every action is saved as a
+            case with a number, so you can look up anyone's history in seconds. Appeals can be
+            enabled so punished players can ask for a review on the website.
+          </p>
+
+          <h2 id="documents">Documents</h2>
+          <p>
+            <strong>Documents</strong> holds your handbook, training guides and rules. Managers can
+            write and edit them; everyone in the workspace can read them. On Pro, documents can fill
+            in live values like <code>{"{{staff_count}}"}</code>, <code>{"{{ranks}}"}</code>,{" "}
+            <code>{"{{next_session}}"}</code>, <code>{"{{quota_hours}}"}</code>,{" "}
+            <code>{"{{group_name}}"}</code>, <code>{"{{workspace_name}}"}</code> and{" "}
+            <code>{"{{today}}"}</code>.
+          </p>
+
+          <h2 id="support">Getting help</h2>
+          <p>
+            <Link to="/support">Support Central</Link> works with or without an account. Logged-out
+            visitors can read these Docs and send a message with an email address. Logged-in members
+            can open a ticket and follow the replies.
           </p>
 
           <h2 id="api">API</h2>
           <p>
-            Create a key in <strong>Workspace → Settings → API</strong>. Send it with every request,
+            Create a key in <strong>Workspace → Settings → API</strong>. Send it with every request
             from a server or a Roblox game, never from a browser:
           </p>
           <pre className="code-sample">{`curl https://YOUR-SITE/api/v1/staff \\
@@ -207,137 +234,86 @@ function Help() {
             Answers come back as <code>{"{ data: ... }"}</code>. Errors come back as{" "}
             <code>{"{ error: { code, message } }"}</code> with codes like <code>invalid_key</code>,{" "}
             <code>plan_required</code>, <code>rate_limited</code> and <code>invalid_body</code>.
-            Each response has <code>x-ratelimit-limit</code> and <code>x-ratelimit-used</code>{" "}
-            headers for the day.
           </p>
           <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Endpoint</th>
-                <th>Plan</th>
-                <th>What it does</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <code>GET /api/v1/workspace</code>
-                </td>
-                <td>Free</td>
-                <td>Name, group and plan</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>GET /api/v1/staff</code>
-                </td>
-                <td>Free</td>
-                <td>Active staff and ranks</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>GET /api/v1/roblox/:robloxUserId</code>
-                </td>
-                <td>Free</td>
-                <td>
-                  For Roblox games: is this player staff, their rank, if they are on leave and their
-                  points this week
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <code>GET /api/v1/discord/:discordUserId</code>
-                </td>
-                <td>Free</td>
-                <td>
-                  For Discord bots: the Roblox account a member verified with, plus the same staff
-                  details
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <code>GET /api/v1/leaderboard?days=7</code>
-                </td>
-                <td>Free</td>
-                <td>Top 50 by in-game points</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>GET /api/v1/sessions</code>
-                </td>
-                <td>Free</td>
-                <td>Sessions from yesterday onward</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>GET /api/v1/activity?days=7</code>
-                </td>
-                <td>Pro</td>
-                <td>Activity logs (1 to 90 days)</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>GET /api/v1/cases</code>
-                </td>
-                <td>Pro</td>
-                <td>Latest 500 moderation cases</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>POST /api/v1/sessions</code>
-                </td>
-                <td>Pro</td>
-                <td>Schedule a session</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>POST /api/v1/activity</code>
-                </td>
-                <td>Pro</td>
-                <td>Log time in game</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>POST /api/v1/cases</code>
-                </td>
-                <td>Ultra</td>
-                <td>Log a case, optionally apply it in Discord</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>POST /api/v1/announcements</code>
-                </td>
-                <td>Ultra</td>
-                <td>Post an announcement, optionally to Discord</td>
-              </tr>
-            </tbody>
-          </table>
+            <table>
+              <thead>
+                <tr>
+                  <th>Endpoint</th>
+                  <th>Plan</th>
+                  <th>What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>GET /api/v1/workspace</code></td>
+                  <td>Free</td>
+                  <td>Name, group and plan</td>
+                </tr>
+                <tr>
+                  <td><code>GET /api/v1/staff</code></td>
+                  <td>Free</td>
+                  <td>Active staff and ranks</td>
+                </tr>
+                <tr>
+                  <td><code>GET /api/v1/roblox/:robloxUserId</code></td>
+                  <td>Free</td>
+                  <td>Staff status, rank, leave and weekly points</td>
+                </tr>
+                <tr>
+                  <td><code>GET /api/v1/discord/:discordUserId</code></td>
+                  <td>Free</td>
+                  <td>Linked Roblox account and the same staff details</td>
+                </tr>
+                <tr>
+                  <td><code>GET /api/v1/leaderboard?days=7</code></td>
+                  <td>Free</td>
+                  <td>Top 50 by in-game points</td>
+                </tr>
+                <tr>
+                  <td><code>GET /api/v1/sessions</code></td>
+                  <td>Free</td>
+                  <td>Sessions from yesterday onward</td>
+                </tr>
+                <tr>
+                  <td><code>GET /api/v1/activity?days=7</code></td>
+                  <td>Pro</td>
+                  <td>Activity logs (1 to 90 days)</td>
+                </tr>
+                <tr>
+                  <td><code>GET /api/v1/cases</code></td>
+                  <td>Pro</td>
+                  <td>Latest 500 moderation cases</td>
+                </tr>
+                <tr>
+                  <td><code>POST /api/v1/sessions</code></td>
+                  <td>Pro</td>
+                  <td>Schedule a session</td>
+                </tr>
+                <tr>
+                  <td><code>POST /api/v1/activity</code></td>
+                  <td>Pro</td>
+                  <td>Log time in game</td>
+                </tr>
+                <tr>
+                  <td><code>POST /api/v1/cases</code></td>
+                  <td>Ultra</td>
+                  <td>Log a case, optionally apply it in Discord</td>
+                </tr>
+                <tr>
+                  <td><code>POST /api/v1/announcements</code></td>
+                  <td>Ultra</td>
+                  <td>Post an announcement, optionally to Discord</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
           <p>
-            From a Roblox game, call it with <code>HttpService</code> from a server script and keep
-            the key in a server-only place:
-          </p>
-          <pre className="code-sample">{`local HttpService = game:GetService("HttpService")
-local res = HttpService:RequestAsync({
-  Url = "https://YOUR-SITE/api/v1/roblox/" .. player.UserId,
-  Method = "GET",
-  Headers = { Authorization = "Bearer " .. API_KEY },
-})
-local info = HttpService:JSONDecode(res.Body).data
-if info.is_staff then
-  print(info.rank_name, info.week.points)
-end`}</pre>
-          <p>From a Discord bot (Node.js):</p>
-          <pre className="code-sample">{`const res = await fetch(\`https://YOUR-SITE/api/v1/discord/\${member.id}\`, {
-  headers: { Authorization: \`Bearer \${process.env.MANTRA_API_KEY}\` },
-});
-const { data } = await res.json(); // data.roblox_username, data.rank_name, data.is_staff`}</pre>
-          <p>
             Request bodies are JSON. Dates use ISO format with a timezone, like{" "}
-            <code>2026-12-20T18:00:00Z</code>.
+            <code>2026-12-20T18:00:00Z</code>. Keep API keys in server-only places.
           </p>
 
-          <h2 id="plans">Plans and limits</h2>
+          <h2 id="plans">Plans &amp; limits</h2>
           <ul>
             <li>
               <strong>Free</strong>: 5 workspaces per person, 5 people per workspace, 500 API
@@ -348,24 +324,19 @@ const { data } = await res.json(); // data.roblox_username, data.rank_name, data
               auto flag, live documents, your own bot and 5,000 API requests a day.
             </li>
             <li>
-              <strong>Ultra</strong>: no workspace or people limits, feature requests, the full API
-              and 50,000 requests a day.
+              <strong>Ultra</strong>: unlimited workspaces and people, feature requests, the full
+              API and 50,000 requests a day.
             </li>
           </ul>
           <p>
-            Hitting a limit? Ask in <Link to="/support">Support Central</Link>. Admins can approve
-            more workspaces or people for you.
+            Limits are set by the Mantra team and can be changed at any time. Hitting a limit? Ask
+            in <Link to="/support">Support Central</Link>.
           </p>
 
-          <h2 id="terms">Terms</h2>
+          <h2 id="legal">Terms &amp; privacy</h2>
           <p>
-            Read the full <Link to="/terms">Terms of Service</Link>.
-          </p>
-
-          <h2 id="privacy">Privacy</h2>
-          <p>
-            Read the full <Link to="/privacy">Privacy Policy</Link>, including what Mantra staff,
-            moderators and admins can see.
+            Read the <Link to="/terms">Terms of Service</Link> and the{" "}
+            <Link to="/privacy">Privacy Policy</Link>, including what Mantra staff can see.
           </p>
         </article>
       </div>

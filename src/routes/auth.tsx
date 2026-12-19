@@ -8,6 +8,8 @@ import {
   type MouseEvent,
 } from "react";
 import {
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
   Lock,
@@ -76,11 +78,11 @@ type Busy = Provider | Mode | null;
 const COPY: Record<Mode, { title: string; sub: string }> = {
   login: {
     title: "Welcome Back.",
-    sub: "Log in with Discord, Roblox or your email address.",
+    sub: "Log in with your email address and password.",
   },
   signup: {
     title: "Create Your Account.",
-    sub: "Sign up with Discord, Roblox or your email address.",
+    sub: "Sign up with your name, email address and a password.",
   },
 };
 
@@ -144,6 +146,8 @@ function Auth() {
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
 
   const tabsRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLSpanElement>(null);
@@ -406,6 +410,7 @@ function Auth() {
               />
             ) : (
               <>
+                {step === 2 && (
                 <div className="auth__social">
                   {(["discord", "roblox"] as const)
                     .filter((p) => p !== doneProvider)
@@ -433,13 +438,10 @@ function Auth() {
                       );
                     })}
                 </div>
+                )}
 
                 {step === 1 && (
                   <>
-                    <div className="auth__divider" aria-hidden="true">
-                      <span>or with email</span>
-                    </div>
-
                     {mode === "signup" ? (
                       <form
                         className="auth__form"
@@ -488,22 +490,32 @@ function Auth() {
                         </div>
                         <div className="auth__field">
                           <label htmlFor="signup-password">Password</label>
-                          <input
-                            className="auth__input"
-                            id="signup-password"
-                            name="password"
-                            type="password"
-                            autoComplete="new-password"
-                            minLength={8}
-                            aria-describedby="signup-hint"
-                            required
-                            value={signupPassword}
-                            aria-invalid={invalid === "signup-password" ? "true" : undefined}
-                            onChange={(e) => {
-                              setSignupPassword(e.target.value);
-                              clearOnInput("signup-password");
-                            }}
-                          />
+                          <div className="auth__password">
+                            <input
+                              className="auth__input"
+                              id="signup-password"
+                              name="password"
+                              type={showSignupPassword ? "text" : "password"}
+                              autoComplete="new-password"
+                              minLength={8}
+                              aria-describedby="signup-hint"
+                              required
+                              value={signupPassword}
+                              aria-invalid={invalid === "signup-password" ? "true" : undefined}
+                              onChange={(e) => {
+                                setSignupPassword(e.target.value);
+                                clearOnInput("signup-password");
+                              }}
+                            />
+                            <button
+                              type="button"
+                              className="auth__eye"
+                              onClick={() => setShowSignupPassword((v) => !v)}
+                              aria-label={showSignupPassword ? "Hide password" : "Show password"}
+                            >
+                              {showSignupPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                            </button>
+                          </div>
                           <p className="auth__hint" id="signup-hint">
                             Use at least 8 characters.
                           </p>
@@ -552,20 +564,30 @@ function Auth() {
                         </div>
                         <div className="auth__field">
                           <label htmlFor="login-password">Password</label>
-                          <input
-                            className="auth__input"
-                            id="login-password"
-                            name="password"
-                            type="password"
-                            autoComplete="current-password"
-                            required
-                            value={loginPassword}
-                            aria-invalid={invalid === "login-password" ? "true" : undefined}
-                            onChange={(e) => {
-                              setLoginPassword(e.target.value);
-                              clearOnInput("login-password");
-                            }}
-                          />
+                          <div className="auth__password">
+                            <input
+                              className="auth__input"
+                              id="login-password"
+                              name="password"
+                              type={showLoginPassword ? "text" : "password"}
+                              autoComplete="current-password"
+                              required
+                              value={loginPassword}
+                              aria-invalid={invalid === "login-password" ? "true" : undefined}
+                              onChange={(e) => {
+                                setLoginPassword(e.target.value);
+                                clearOnInput("login-password");
+                              }}
+                            />
+                            <button
+                              type="button"
+                              className="auth__eye"
+                              onClick={() => setShowLoginPassword((v) => !v)}
+                              aria-label={showLoginPassword ? "Hide password" : "Show password"}
+                            >
+                              {showLoginPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                            </button>
+                          </div>
                         </div>
                         <button className="auth__submit" type="submit" disabled={!!busy}>
                           {busy === "login" ? (

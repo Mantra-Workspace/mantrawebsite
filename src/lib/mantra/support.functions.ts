@@ -212,3 +212,79 @@ export const setSupportTicketStatus = createServerFn({ method: "POST" })
     if (error) fail(error, "The ticket could not be updated.");
     return { ok: true };
   });
+
+
+// ------------------------------------------------------- guest support (no login)
+/** Messages from people who cannot log in. Saved by the server, read by staff. */
+export interface GuestSupportRequest {
+  id: string;
+  name: string;
+  email: string;
+  topic: SupportTopic;
+  subject: string;
+  message: string;
+  status: "new" | "replied" | "closed";
+  created_at: string;
+}
+
+export const submitGuestSupport = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      name: z.string().trim().min(2, "Enter your name.").max(80),
+      email: z.string().trim().email("Enter a valid email address.").max(160),
+      topic: z.enum(SUPPORT_TOPICS),
+      subject: z.string().trim().min(2, "Add a short subject.").max(120),
+      message: z.string().trim().min(5, "Tell us a bit more.").max(4000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { error } = await serviceClient()
+      .from("support_requests")
+      .insert({
+        name: data.name,
+        email: data.email,
+        topic: data.topic,
+        subject: data.subject,
+        message: data.message,
+      });
+    if (error) {
+      const code = error.code ?? "";
+      if (code === "42P01" || code === "PGRST205" || code === "PGRST204" || code === "42703")
+        throw new Error(
+          "The guest support form is not switched on yet. Read the Docs for help, or log in to open a ticket.",
+        );
+      throw new Error("Your message could not be sent. Try again in a moment.");
+    }
+    return { ok: true };
+  });
+
+export const listGuestSupport = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    await requireSiteRole(context.supabase, context.userId, "staff");
+    const { data, error } = await serviceClient()
+      .from("support_requests")
+      .select("id, name, email, topic, subject, message, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) fail(error, "Guest messages could not be loaded.");
+    return (data ?? []) as GuestSupportRequest[];
+  });
+
+export const updateGuestSupport = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id: z.string().uuid(),
+      status: z.enum(["new", "replied", "closed"]),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireSiteRole(context.supabase, context.userId, "staff");
+    const { error } = await serviceClient()
+      .from("support_requests")
+      .update({ status: data.status })
+      .eq("id", data.id);
+    if (error) fail(error, "That did not work.");
+    return { ok: true };
+  });

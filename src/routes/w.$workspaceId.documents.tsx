@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getWorkspacePlan } from "@/lib/mantra/workspace.functions";
 import { useEffect, useState } from "react";
-import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, ErrorNote, Field, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
@@ -53,6 +53,7 @@ function DocumentsPage() {
   const remove = useDeleteRecord("documents", workspaceId);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Partial<MantraDocument> | null>(null);
+  const [search, setSearch] = useState("");
   const manager = !!ws?.my_perms.documents;
 
   useEffect(() => {
@@ -60,8 +61,16 @@ function DocumentsPage() {
   }, [docs.data, selected]);
 
   const current = docs.data?.find((d) => d.id === selected);
+  const needle = search.trim().toLowerCase();
   const groups = new Map<string, MantraDocument[]>();
-  for (const d of docs.data ?? []) groups.set(d.category, [...(groups.get(d.category) ?? []), d]);
+  for (const d of docs.data ?? []) {
+    if (
+      needle &&
+      !`${d.title} ${d.category} ${d.content}`.toLowerCase().includes(needle)
+    )
+      continue;
+    groups.set(d.category, [...(groups.get(d.category) ?? []), d]);
+  }
 
   return (
     <div className="page">
@@ -175,6 +184,16 @@ function DocumentsPage() {
       ) : (
         <div className="docs">
           <nav className="card docs-nav">
+            <label className="docs-nav-search">
+              <Search size={14} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search documents…"
+                aria-label="Search documents"
+              />
+            </label>
+            {!groups.size && <p className="muted">No documents match.</p>}
             {[...groups.entries()].map(([cat, items]) => (
               <div key={cat}>
                 <span className="side-label">{cat}</span>
@@ -223,15 +242,40 @@ function DocumentsPage() {
                 )}
               </div>
               <div className="doc-body">
-                {(live ? fillLive(current.content) : current.content)
-                  .split(/\n{2,}/)
-                  .map((block, i) =>
-                    block.startsWith("#") ? (
-                      <h3 key={i}>{block.replace(/^#+\s*/, "")}</h3>
-                    ) : (
-                      <p key={i}>{block}</p>
-                    ),
-                  )}
+                {(() => {
+                  const text = live ? fillLive(current.content) : current.content;
+                  const out: React.ReactNode[] = [];
+                  let list: string[] = [];
+                  const flush = (key: string) => {
+                    if (!list.length) return;
+                    out.push(
+                      <ul key={key}>
+                        {list.map((li, j) => (
+                          <li key={j}>{li}</li>
+                        ))}
+                      </ul>,
+                    );
+                    list = [];
+                  };
+                  text.split(/\n/).forEach((raw, i) => {
+                    const line = raw.trimEnd();
+                    if (!line.trim()) {
+                      flush(`ul-${i}`);
+                      return;
+                    }
+                    if (line.startsWith("#")) {
+                      flush(`ul-${i}`);
+                      out.push(<h3 key={`h-${i}`}>{line.replace(/^#+\s*/, "")}</h3>);
+                    } else if (/^\s*[-*]\s+/.test(line)) {
+                      list.push(line.replace(/^\s*[-*]\s+/, ""));
+                    } else {
+                      flush(`ul-${i}`);
+                      out.push(<p key={`p-${i}`}>{line}</p>);
+                    }
+                  });
+                  flush("ul-end");
+                  return out;
+                })()}
               </div>
             </article>
           )}

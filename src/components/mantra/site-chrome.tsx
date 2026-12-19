@@ -180,14 +180,9 @@ export function SiteNav() {
           {user ? (
             <UserMenu compact />
           ) : (
-            <>
-              <Link to="/auth" className="mk-nav__login">
-                Log In
-              </Link>
-              <Link to="/auth" search={{ mode: "signup" }} className="mk-nav__cta">
-                Sign Up
-              </Link>
-            </>
+            <Link to="/auth" className="mk-nav__cta">
+              Get Started
+            </Link>
           )}
           <button
             type="button"
@@ -233,19 +228,13 @@ export function SiteNav() {
             </Link>
           ))}
           {!user && (
-            <>
-              <Link to="/auth" className="mk-nav__sheet-login" onClick={() => setOpen(false)}>
-                Log In
-              </Link>
-              <Link
-                to="/auth"
-                search={{ mode: "signup" }}
-                className="mk-nav__sheet-cta"
-                onClick={() => setOpen(false)}
-              >
-                Sign Up
-              </Link>
-            </>
+            <Link
+              to="/auth"
+              className="mk-nav__sheet-cta"
+              onClick={() => setOpen(false)}
+            >
+              Get Started
+            </Link>
           )}
         </nav>
       )}

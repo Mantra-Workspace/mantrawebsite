@@ -467,8 +467,21 @@ export const adminSetAccountPlan = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     if (!(await isPlatformAdmin(context.supabase, context.userId))) notAdmin();
     const db = serviceClient();
-    const { error } = await db.from("profiles").update({ plan: data.plan }).eq("id", data.userId);
+    const { data: planRow } = await db
+      .from("plan_limits")
+      .select("plan")
+      .eq("plan", data.plan)
+      .maybeSingle();
+    if (!planRow) throw new Error("That plan does not exist anymore.");
+    // Make sure the account has a profile row, then save its plan.
+    const { error } = await db
+      .from("profiles")
+      .upsert({ id: data.userId, plan: data.plan }, { onConflict: "id" });
     if (error) fail(error);
-    await db.from("workspaces").update({ plan: data.plan }).eq("owner_id", data.userId);
+    const { error: wsError } = await db
+      .from("workspaces")
+      .update({ plan: data.plan })
+      .eq("owner_id", data.userId);
+    if (wsError) fail(wsError);
     return { ok: true };
   });

@@ -190,11 +190,15 @@ function normalisePlan(row: Record<string, unknown>): PlanLimits {
 /** Public: every plan with its limits, cheapest first. The pricing page and plan screens use it. */
 export const getPlanLimits = createServerFn({ method: "GET" }).handler(async () => {
   const { data, error } = await anonClient().from("plan_limits").select("*");
-  const rows =
-    error || !data?.length
-      ? (Object.keys(BUILT_IN) as PlanTier[]).map((plan) => ({ plan }))
-      : (data as Record<string, unknown>[]);
-  return rows.map(normalisePlan).sort((a, b) => a.sort - b.sort || a.plan.localeCompare(b.plan));
+  const dbRows = error || !data?.length ? [] : (data as Record<string, unknown>[]);
+  // free, pro and ultra always exist, even if a row was removed by hand.
+  const byId = new Map(dbRows.map((row) => [String(row["plan"]), row]));
+  for (const plan of Object.keys(BUILT_IN) as PlanTier[]) {
+    if (!byId.has(plan)) byId.set(plan, { plan });
+  }
+  return [...byId.values()]
+    .map(normalisePlan)
+    .sort((a, b) => a.sort - b.sort || a.plan.localeCompare(b.plan));
 });
 
 const nullableCount = z.number().int().min(0).max(100000).nullable();

@@ -78,7 +78,12 @@ import {
   type SiteRole,
 } from "@/lib/mantra/admin.functions";
 import { adminSetupStatus, adminUpdateSettings } from "@/lib/mantra/setup.functions";
-import { listSupportTickets } from "@/lib/mantra/support.functions";
+import {
+  listGuestSupport,
+  listSupportTickets,
+  updateGuestSupport,
+  type GuestSupportRequest,
+} from "@/lib/mantra/support.functions";
 import {
   adminListSiteAnnouncements,
   adminSaveSiteAnnouncement,
@@ -102,6 +107,7 @@ import {
 } from "@/lib/mantra/site.functions";
 import { confirmed, asked } from "@/components/mantra/blocks";
 import { adminResetPin } from "@/lib/mantra/pin.functions";
+import { topicInfo } from "@/lib/mantra/support-topics";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Portal | Mantra" }, { name: "robots", content: "noindex" }] }),
@@ -568,12 +574,28 @@ function SearchBox({
 // ------------------------------------------------------------------------------ support
 function SupportTab() {
   const load = useServerFn(listSupportTickets);
+  const loadGuests = useServerFn(listGuestSupport);
+  const setGuest = useServerFn(updateGuestSupport);
+  const client = useQueryClient();
   const [filter, setFilter] = useState<"open" | "answered" | "closed" | "all">("open");
   const [openId, setOpenId] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ["support-tickets", "all"],
     queryFn: () => load({ data: { scope: "all" } }),
     refetchInterval: 15000,
+  });
+  const guests = useQuery({
+    queryKey: ["support-guests"],
+    queryFn: () => loadGuests(),
+    refetchInterval: 30000,
+  });
+  const guestStatus = useMutation({
+    mutationFn: (v: { id: string; status: GuestSupportRequest["status"] }) => setGuest({ data: v }),
+    onSuccess: () => {
+      toast.success("Updated.");
+      void client.invalidateQueries({ queryKey: ["support-guests"] });
+    },
+    onError: (e) => toast.error(e.message),
   });
   if (openId) return <TicketThread id={openId} onBack={() => setOpenId(null)} asStaff />;
   const all = q.data ?? [];
@@ -609,6 +631,53 @@ function SupportTab() {
         <Empty icon={<LifeBuoy size={22} />} title="Nothing here" text="No tickets in this list." />
       ) : (
         <TicketList tickets={shown} onOpen={setOpenId} showOpener />
+      )}
+      <div className="section-row">
+        <h2>Messages from people without an account</h2>
+      </div>
+      {guests.error ? (
+        <ErrorNote error={guests.error} />
+      ) : !guests.data ? (
+        <Spinner />
+      ) : !guests.data.length ? (
+        <Empty
+          icon={<LifeBuoy size={22} />}
+          title="No guest messages"
+          text="Messages sent from the Support page without logging in show up here."
+        />
+      ) : (
+        <div className="card list">
+          {guests.data.map((g) => (
+            <div key={g.id} className="list-row guest-row">
+              <div className="post-head">
+                <div className="list-grow">
+                  <strong>{g.subject}</strong>
+                  <small className="muted">
+                    {g.name} ·{" "}
+                    <a className="link" href={`mailto:${g.email}`}>
+                      {g.email}
+                    </a>{" "}
+                    · {topicInfo[g.topic]?.label ?? g.topic} · {timeAgo(g.created_at)}
+                  </small>
+                </div>
+                <Select
+                  size="sm"
+                  label={`Status for ${g.subject}`}
+                  value={g.status}
+                  options={[
+                    { value: "new", label: "New" },
+                    { value: "replied", label: "Replied" },
+                    { value: "closed", label: "Closed" },
+                  ]}
+                  onChange={(v) =>
+                    guestStatus.mutate({ id: g.id, status: v as GuestSupportRequest["status"] })
+                  }
+                />
+              </div>
+              <p>{g.message}</p>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -780,7 +849,18 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
                                 )
                           ).then((ok) => ok && accountPlan.mutate({ userId: u.id, plan: v }))
                         }
-                        options={plans.options}
+                        options={
+                          plans.options.some((o) => o.value === (u.plan ?? "free"))
+                            ? plans.options
+                            : [
+                                ...plans.options,
+                                {
+                                  value: u.plan ?? "free",
+                                  label: plans.name(u.plan ?? "free"),
+                                  hint: "Current plan (not in the plans list)",
+                                },
+                              ]
+                        }
                       />
                     </td>
                   )}
