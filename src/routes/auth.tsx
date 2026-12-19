@@ -606,6 +606,34 @@ function Auth() {
                     )}
                   </>
                 )}
+                {step === 1 && (
+                  <>
+                    <div className="auth__divider" aria-hidden="true">
+                      <span>or continue with</span>
+                    </div>
+                    <div className="auth__social">
+                      {(["discord", "roblox"] as const).map((p) => {
+                        const Icon = ICONS[p];
+                        return (
+                          <button
+                            key={p}
+                            className="auth__social-btn"
+                            type="button"
+                            disabled={!!busy || state.isPending}
+                            onClick={() => go(p)}
+                          >
+                            {busy === p ? (
+                              <Loader2 size={16} className="spin" aria-hidden="true" />
+                            ) : (
+                              <Icon size={16} />
+                            )}
+                            {busy === p ? "Redirecting…" : `Continue with ${NAMES[p]}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </>
             )}
 

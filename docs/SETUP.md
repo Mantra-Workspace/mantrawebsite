@@ -102,3 +102,38 @@ Plans and limits are in the database and editable in **Admin portal → Plans**.
 
 Admins set a workspace's plan in **Portal → Workspaces**, and can raise one person's workspace
 limit (Accounts) or one workspace's people limit (Workspaces) without changing plans.
+
+
+## 8. Local admin account (localhost)
+
+The local `.env` needs the server secrets before admin tools work. Add these to `.env`:
+
+| Name | Where to get it |
+| --- | --- |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API Keys → `service_role` (secret) |
+| `MANTRA_TOKEN_KEY` | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` (same value as the bot) |
+| `DISCORD_CLIENT_SECRET` | Discord Developer Portal → your app → OAuth2 → Client Secret |
+| `ROBLOX_CLIENT_ID`, `ROBLOX_CLIENT_SECRET` | Roblox Creator Hub → Open Cloud → OAuth 2.0 app |
+| `MANTRA_SESSION_SECRET` | Optional: any long random text |
+
+The site already has an admin, so the one-time `/setup` page is closed. To make a new local
+admin account by hand:
+
+1. Open the Supabase dashboard → **Authentication → Users → Add user → Create new user**.
+   Enter an email (for example `admin@mantra.local`) and a password of 8+ characters, and tick
+   **Auto Confirm User**. Press **Create user**, then copy the new user's **UID**.
+2. Open **SQL Editor** and run this, replacing the UID:
+
+   ```sql
+   insert into public.platform_admins (user_id)
+   values ('PASTE-THE-USER-UID-HERE')
+   on conflict (user_id) do nothing;
+   ```
+
+3. Restart the local server (`bun run dev`) so it reads the new `.env`.
+4. Log in at <http://localhost:5173/auth> with that email and password. The account menu now
+   shows **Admin portal**.
+
+Email login uses Supabase Auth, so the Email provider must stay switched on in Supabase. If
+the account has no password yet, use **Authentication → Users → Send password recovery** or
+set one in the user's menu.

@@ -1,6 +1,6 @@
 import { ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import { db } from './db.js';
-import { hasFeature } from './plans.js';
+import { hasFeature, tierOf } from './plans.js';
 import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from './messages.js';
 import { sessionCard } from './sync.js';
 import { card, Color, msg } from './ui.js';
@@ -243,6 +243,77 @@ async function sendQuotaReports(clientFor) {
   }
 }
 
+
+/** Weekly activity report: top activity and points over the last 7 days, posted to the
+ *  channel and day chosen on the Integrations page (Pro and Ultra). */
+async function sendActivityReports(clientFor) {
+  const now = new Date();
+  const today = now.getUTCDay();
+  const { data, error } = await db
+    .from('workspace_reports')
+    .select('*, workspace:workspaces(*)')
+    .eq('enabled', true)
+    .not('channel_id', 'is', null)
+    .limit(50);
+  if (error) {
+    // Table added by the v10 database update; ignore until it is applied.
+    if (error.code === '42P01' || error.code === 'PGRST205') return;
+    throw error;
+  }
+  for (const rep of data ?? []) {
+    const ws = rep.workspace;
+    if (!ws || ws.suspended_at) continue;
+    if (tierOf(ws) === 'free') continue;
+    if (Number(rep.weekday) !== today) continue;
+    if (rep.last_posted_at && Date.now() - Date.parse(rep.last_posted_at) < 6 * 86400000) continue;
+    const guild = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '');
+    const channel = guild?.channels.cache.get(rep.channel_id);
+    if (!channel?.isTextBased()) continue;
+    const cutoff = new Date(Date.now() - 6 * 86400000).toISOString();
+    const { data: claimed } = await db
+      .from('workspace_reports')
+      .update({ last_posted_at: new Date().toISOString() })
+      .eq('workspace_id', ws.id)
+      .eq('enabled', true)
+      .or(`last_posted_at.is.null,last_posted_at.lt.${cutoff}`)
+      .select('workspace_id');
+    if (!claimed?.length) continue;
+    const list = await scores(ws, 7);
+    const active = list.filter((p) => p.points > 0);
+    const totalMinutes = list.reduce((n, p) => n + p.minutes, 0);
+    const totalMessages = list.reduce((n, p) => n + p.messages, 0);
+    const totalPoints = list.reduce((n, p) => n + p.points, 0);
+    const quota = ws.quota_points ?? 0;
+    const met = quota ? list.filter((p) => p.points >= quota).length : 0;
+    const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`);
+    const top = active
+      .slice(0, 5)
+      .map((p, i) => `${medal(i)} **${p.name}**, ${p.points.toLocaleString('en-US')} points (${fmtMin(p.minutes)}${p.messages ? `, ${p.messages.toLocaleString('en-US')} messages` : ''})`)
+      .join('\n');
+    await channel
+      .send(
+        msg(
+          card({
+            eyebrow: 'Weekly activity report',
+            title: `${totalPoints.toLocaleString('en-US')} points this week`,
+            size: 'lg',
+            thumbnail: ws.icon_url ?? ws.roblox_group_icon,
+            body: top || 'Nobody has any activity points yet this week.',
+            details: [
+              ['Active people', String(active.length)],
+              ['Time in game', fmtMin(totalMinutes)],
+              ['Messages', totalMessages.toLocaleString('en-US')],
+              ...(quota ? [['Quota met', `${met} of ${list.filter((p) => !p.loa).length}`]] : []),
+            ],
+            footer: ws.name,
+            color: Color.brand,
+          }),
+        ),
+      )
+      .catch(() => {});
+  }
+}
+
 export function startAutomations(clientFor) {
   const tick = () => sendReminders(clientFor).catch((e) => console.error('reminders', e));
   setInterval(tick, 60_000);
@@ -250,6 +321,9 @@ export function startAutomations(clientFor) {
   const weekly = () => sendQuotaReports(clientFor).catch((e) => console.error('quota report', e));
   setInterval(weekly, 15 * 60_000);
   weekly();
+  const reports = () => sendActivityReports(clientFor).catch((e) => console.error('activity report', e));
+  setInterval(reports, 15 * 60_000);
+  reports();
 }
 
 // ------------------------------------------------------------------ Adonis (in-game) commands

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { fetchRobloxGroup } from "./roblox.server";
-import { encryptSecret } from "./crypto.server";
+import { decryptSecret, encryptSecret } from "./crypto.server";
 import { serviceClient } from "./service.server";
 import { memberPerms } from "./access.server";
 
@@ -381,4 +381,78 @@ export const saveReportSettings = createServerFn({ method: "POST" })
     );
     if (error) fail(error, "The report settings could not be saved.");
     return { ok: true };
+  });
+
+
+// ------------------------------------------------------------- change a Roblox rank (Open Cloud)
+/** Changes a member's rank in the linked Roblox group with the saved Open Cloud API key. */
+export const applyRobloxRank = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      robloxUserId: z.number().int().positive(),
+      role: z.string().trim().min(1).max(100),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const db = serviceClient();
+    const { role, perms } = await memberPerms(db, data.id, context.userId);
+    if (!role) throw new Error("Workspace not found, or you are not a member.");
+    if (!perms.records && !perms.admin) throw new Error("You don't have permission to do that.");
+    const row = await groupRow(db, data.id);
+    if (!row.roblox_group_id) throw new Error("No Roblox group is linked. Link one in Integrations.");
+    if (!row.roblox_verified_at) throw new Error("Verify your Roblox group in Integrations first.");
+    if (!row.roblox_api_key_cipher) {
+      throw new Error("No Roblox API key is saved. Add one in Integrations.");
+    }
+    const apiKey = await decryptSecret(row.roblox_api_key_cipher);
+    const gid = row.roblox_group_id;
+    const headers = { "x-api-key": apiKey, accept: "application/json" };
+    const rolesRes = await fetch(
+      `https://apis.roblox.com/cloud/v2/groups/${gid}/roles?maxPageSize=100`,
+      { headers },
+    ).catch(() => null);
+    if (!rolesRes)
+      throw new Error("Roblox could not be reached right now. Try again in a moment.");
+    if (!rolesRes.ok)
+      throw new Error(`Roblox rejected the API key or group (status ${rolesRes.status}).`);
+    const rolesBody = (await rolesRes.json().catch(() => ({}))) as {
+      groupRoles?: { id: string | number; displayName?: string; name?: string }[];
+    };
+    const wanted = data.role.toLowerCase();
+    const match = (rolesBody.groupRoles ?? []).find(
+      (r) => String(r.displayName ?? r.name ?? "").toLowerCase() === wanted,
+    );
+    if (!match) throw new Error(`Roblox has no rank called "${data.role}".`);
+    const filter = encodeURIComponent(`user=='users/${data.robloxUserId}'`);
+    const memRes = await fetch(
+      `https://apis.roblox.com/cloud/v2/groups/${gid}/memberships?maxPageSize=10&filter=${filter}`,
+      { headers },
+    ).catch(() => null);
+    if (!memRes || !memRes.ok)
+      throw new Error(
+        `Roblox could not look up this member (status ${memRes?.status ?? "offline"}).`,
+      );
+    const memBody = (await memRes.json().catch(() => ({}))) as {
+      groupMemberships?: { path?: string }[];
+    };
+    const membership = memBody.groupMemberships?.[0];
+    if (!membership?.path) throw new Error("That person is not in the Roblox group.");
+    const membershipId = String(membership.path).split("/").pop();
+    const patchRes = await fetch(
+      `https://apis.roblox.com/cloud/v2/groups/${gid}/memberships/${membershipId}`,
+      {
+        method: "PATCH",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ role: `groups/${gid}/roles/${match.id}` }),
+      },
+    ).catch(() => null);
+    if (!patchRes || !patchRes.ok) {
+      const errBody = (await patchRes?.json().catch(() => null)) as { message?: string } | null;
+      throw new Error(
+        errBody?.message ?? `Roblox did not change the rank (status ${patchRes?.status ?? "offline"}).`,
+      );
+    }
+    return { rank: String(match.displayName ?? match.name ?? data.role) };
   });

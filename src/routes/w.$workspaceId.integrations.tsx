@@ -709,7 +709,7 @@ function ReportSection({
                     ))}
                 </select>
               </Field>
-              <Field label="Day" hint="The report goes out on this day each week.">
+              <Field label="Day" hint="The report goes out on this day each week (UTC).">
                 <select
                   value={cur.weekday}
                   onChange={(e) => setWeekday(Number(e.target.value))}
