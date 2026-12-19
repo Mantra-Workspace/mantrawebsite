@@ -21,6 +21,7 @@
 @import "./polish.css";
 @import "./modportal.css";
 @import "./motion.css";
+@import "./workspace.css";
 
 @custom-variant dark (&:is(.dark *));
 
