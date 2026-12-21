@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Send } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Avatar, ErrorNote, Field, Modal, Spinner, timeAgo } from "./ui";
 import { Select } from "./controls";
 import {
@@ -13,6 +13,7 @@ import {
   type SupportTicket,
 } from "@/lib/mantra/support.functions";
 import { SUPPORT_TOPICS, topicInfo, type SupportTopic } from "@/lib/mantra/support-topics";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 export const statusLabel: Record<SupportTicket["status"], string> = {
   open: "Waiting on staff",
@@ -35,7 +36,7 @@ export function TicketList({
   showOpener?: boolean;
 }) {
   return (
-    <div className="card list">
+    <GlassCard className="card list rounded-[20px]">
       {tickets.map((t) => (
         <button key={t.id} className="list-row ticket-row" onClick={() => onOpen(t.id)}>
           <Avatar name={t.opener_name} src={t.opener_avatar_url} size={36} />
@@ -50,7 +51,7 @@ export function TicketList({
           <small className="muted hide-sm">{timeAgo(t.updated_at)}</small>
         </button>
       ))}
-    </div>
+    </GlassCard>
   );
 }
 
@@ -121,16 +122,16 @@ export function TicketThread({
             Opened by {ticket.opener_name} {timeAgo(ticket.created_at)}
           </p>
         </div>
-        <button
+        <GlassButton material="clear" type="submit"
           className={`btn ${closed ? "btn-outline" : "btn-light"} btn-sm`}
           disabled={status.isPending}
           onClick={() => status.mutate(closed ? "open" : "closed")}
         >
           {closed ? "Reopen" : asStaff ? "Close ticket" : "Mark as solved"}
-        </button>
+        </GlassButton>
       </div>
 
-      <div className="card chat">
+      <GlassCard className="card chat rounded-[20px]">
         {messages.map((m) => (
           <div key={m.id} className={`msg ${m.from_staff ? "is-staff" : ""}`}>
             <Avatar name={m.author_name} src={m.author_avatar_url} size={34} />
@@ -145,7 +146,7 @@ export function TicketThread({
           </div>
         ))}
         <div ref={end} />
-      </div>
+      </GlassCard>
 
       {closed && !asStaff ? (
         <p className="muted">This ticket is finished. Reopen it if you still need help.</p>
@@ -168,9 +169,9 @@ export function TicketThread({
                 e.currentTarget.form?.requestSubmit();
             }}
           />
-          <button className="btn btn-light btn-sm" disabled={!text.trim() || send.isPending}>
+          <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" disabled={!text.trim() || send.isPending}>
             <Send size={14} /> Send
-          </button>
+          </GlassButton>
         </form>
       )}
       {send.error ? <ErrorNote error={send.error} /> : null}
@@ -239,9 +240,9 @@ export function NewTicketModal({
         </Field>
         {run.error && <ErrorNote error={run.error} />}
         <div className="form-actions">
-          <button className="btn btn-light" disabled={run.isPending}>
+          <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={run.isPending}>
             {run.isPending ? "Sending…" : "Send ticket"}
-          </button>
+          </GlassButton>
         </div>
       </form>
     </Modal>

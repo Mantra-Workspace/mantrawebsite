@@ -27,7 +27,7 @@ import {
   UserX,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorNote, timeAgo } from "@/components/mantra/ui";
 import {
   Chips,
@@ -47,6 +47,7 @@ import {
   ListSkeleton,
 } from "@/components/mantra/mod-kit";
 import { useDisplayName } from "@/components/mantra/user-menu";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import {
   listMyModCases,
   listModCases,
@@ -129,9 +130,9 @@ const searchFields = (c: ModBotCase | ReviewCase) => [
 
 function RefreshBtn({ busy, onClick }: { busy: boolean; onClick: () => void }) {
   return (
-    <button type="button" className="mp-btn is-outline" onClick={onClick} disabled={busy}>
+    <GlassButton material="clear" type="button" className="mp-btn is-outline" onClick={onClick} disabled={busy}>
       <RefreshCw size={14} className={busy ? "spin" : ""} /> Refresh
-    </button>
+    </GlassButton>
   );
 }
 
@@ -193,13 +194,13 @@ export function ModHomeTab({
             : "Cases you made with the Mantra Moderation bot. Add evidence so a reviewer can sign them off."
         }
         actions={
-          <button
+          <GlassButton material="tinted"
             type="button"
             className="mp-btn is-primary"
             onClick={() => onOpen(canReview ? "modreview" : "modactions")}
           >
             {canReview ? "Open the review queue" : "Add my evidence"} <ArrowRight size={15} />
-          </button>
+          </GlassButton>
         }
         aside={
           <div className="mp-todo">
@@ -259,13 +260,13 @@ export function ModHomeTab({
               .filter(Boolean)
               .join(", ")}
             action={
-              <button
+              <GlassButton material="clear"
                 type="button"
                 className="mp-btn is-ghost"
                 onClick={() => onOpen(myNeeds || !canReview ? "modactions" : "modreview")}
               >
                 Start <ArrowRight size={14} />
-              </button>
+              </GlassButton>
             }
           />
         ))}
@@ -785,9 +786,9 @@ export function PlayerHistoryTab() {
             }}
           >
             <SearchBox value={input} onChange={setInput} placeholder="Discord username or ID" />
-            <button className="mp-btn is-primary" disabled={input.trim().length < 2}>
+            <GlassButton material="tinted" type="submit" className="mp-btn is-primary" disabled={input.trim().length < 2}>
               Search
-            </button>
+            </GlassButton>
           </form>
         }
       >
@@ -1054,9 +1055,9 @@ function CaseCard({ c, focused }: { c: ModBotCase; focused: boolean }) {
   const evidence = c.evidence ?? [];
 
   return (
-    <article
+    <GlassCard
       id={`case-${c.id}`}
-      className={`mp-card is-${needsMe(c) ? "needs_evidence" : (c.review_status ?? "none")} ${focused ? "is-focused" : ""}`}
+      className={`mp-card is-${needsMe(c) ? "needs_evidence" : (c.review_status ?? "none")} ${focused ? "is-focused" : ""} rounded-[20px]`}
     >
       <CaseHead c={c} />
       <div className="mp-card-body">
@@ -1106,14 +1107,14 @@ function CaseCard({ c, focused }: { c: ModBotCase; focused: boolean }) {
                 act.mutate({ file: { name: file.name, dataUrl: await readFile(file) } });
               }}
             />
-            <button
+            <GlassButton material="clear"
               type="button"
               className="mp-btn is-outline"
               disabled={act.isPending}
               onClick={() => fileRef.current?.click()}
             >
               <ImageUp size={14} /> {act.isPending ? "Saving…" : "Upload screenshot or clip"}
-            </button>
+            </GlassButton>
             <form
               className="mp-link-form"
               onSubmit={(e) => {
@@ -1128,9 +1129,9 @@ function CaseCard({ c, focused }: { c: ModBotCase; focused: boolean }) {
                 aria-label="Evidence link"
                 onChange={(e) => setLink(e.target.value)}
               />
-              <button className="mp-btn is-ghost" disabled={!link.trim() || act.isPending}>
+              <GlassButton material="clear" type="submit" className="mp-btn is-ghost" disabled={!link.trim() || act.isPending}>
                 Add
-              </button>
+              </GlassButton>
             </form>
             <textarea
               className="mp-note"
@@ -1150,18 +1151,18 @@ function CaseCard({ c, focused }: { c: ModBotCase; focused: boolean }) {
         <div className="mp-card-foot">
           <span className="mp-foot-hint">Fixed it? Send it back so a reviewer can look again.</span>
           <div className="mp-card-actions">
-            <button
+            <GlassButton material="tinted"
               type="button"
               className="mp-btn is-primary"
               disabled={act.isPending}
               onClick={() => act.mutate({ note: note.trim(), send: true })}
             >
               <Send size={14} /> Send back for review
-            </button>
+            </GlassButton>
           </div>
         </div>
       )}
-    </article>
+    </GlassCard>
   );
 }
 
@@ -1191,9 +1192,9 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
   const pending = c.review_status === "pending";
 
   return (
-    <article
+    <GlassCard
       id={`case-${c.id}`}
-      className={`mp-card is-${c.review_status ?? "none"} ${focused ? "is-focused" : ""}`}
+      className={`mp-card is-${c.review_status ?? "none"} ${focused ? "is-focused" : ""} rounded-[20px]`}
     >
       <CaseHead c={c} />
       <div className="mp-card-body">
@@ -1254,7 +1255,7 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
           <div className="mp-card-actions">
             {asking ? (
               <>
-                <button
+                <GlassButton material="clear"
                   type="button"
                   className="mp-btn is-outline"
                   onClick={() => {
@@ -1263,8 +1264,8 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
                   }}
                 >
                   Cancel
-                </button>
-                <button
+                </GlassButton>
+                <GlassButton material="tinted"
                   type="button"
                   className={`mp-btn ${asking === "decline" ? "is-outline is-danger" : "is-primary"}`}
                   disabled={act.isPending || (asking === "changes" && !note.trim())}
@@ -1275,39 +1276,39 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
                   }
                 >
                   {asking === "changes" ? "Send back" : "Decline and undo"}
-                </button>
+                </GlassButton>
               </>
             ) : (
               <>
-                <button
+                <GlassButton material="tinted"
                   type="button"
                   className="mp-btn is-outline is-danger"
                   disabled={act.isPending}
                   onClick={() => setAsking("decline")}
                 >
                   <X size={14} /> Decline
-                </button>
-                <button
+                </GlassButton>
+                <GlassButton material="clear"
                   type="button"
                   className="mp-btn is-outline"
                   disabled={act.isPending}
                   onClick={() => setAsking("changes")}
                 >
                   <MessageSquareWarning size={14} /> Changes
-                </button>
-                <button
+                </GlassButton>
+                <GlassButton material="tinted"
                   type="button"
                   className="mp-btn is-primary"
                   disabled={act.isPending}
                   onClick={() => act.mutate({ decision: "approve" })}
                 >
                   <BadgeCheck size={14} /> Approve
-                </button>
+                </GlassButton>
               </>
             )}
           </div>
         </div>
       )}
-    </article>
+    </GlassCard>
   );
 }

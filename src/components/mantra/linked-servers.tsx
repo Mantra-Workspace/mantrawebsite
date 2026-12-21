@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy, RefreshCw, Unlink } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DiscordIcon } from "./brand";
 import { confirmed } from "./blocks";
 import { ErrorNote, Spinner, timeAgo } from "./ui";
@@ -13,6 +13,7 @@ import {
   type LinkedServer,
 } from "@/lib/mantra/workspace.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
+import { GlassButton } from "@/components/liquid-glass";
 
 /**
  * Every Discord server linked to the workspace. One main server (linked with the link code),
@@ -95,7 +96,7 @@ export function LinkedServers({ ws, admin }: { ws: WorkspaceSummary; admin: bool
             >
               <code>{command}</code> {copied ? <Check size={14} /> : <Copy size={14} />}
             </button>
-            <button
+            <GlassButton material="clear"
               type="button"
               className="btn btn-ghost btn-sm"
               disabled={newCode.isPending}
@@ -107,7 +108,7 @@ export function LinkedServers({ ws, admin }: { ws: WorkspaceSummary; admin: bool
               }
             >
               <RefreshCw size={13} /> New code
-            </button>
+            </GlassButton>
           </div>
         </div>
       )}
@@ -148,9 +149,9 @@ function ServerRow({
         {s.kind === "main" ? "Main server" : "Department"}
       </span>
       {admin && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onUnlink}>
+        <GlassButton material="clear" type="button" className="btn btn-ghost btn-sm" onClick={onUnlink}>
           <Unlink size={14} /> Unlink
-        </button>
+        </GlassButton>
       )}
     </div>
   );

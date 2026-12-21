@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUpRight, Check } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Checkbox, confirmed } from "./blocks";
 import { Select } from "./controls";
 import { ErrorNote, Field, Spinner } from "./ui";
@@ -14,6 +14,7 @@ import {
   testTrello,
 } from "@/lib/mantra/workspace.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 type TrelloEvent = "sessions" | "leave" | "actions" | "announcements";
 const EVENTS: { key: TrelloEvent; label: string; hint: string }[] = [
@@ -31,7 +32,7 @@ export function TrelloSection({ ws }: { ws: WorkspaceSummary }) {
   const refresh = () => client.invalidateQueries({ queryKey: ["trello", ws.id] });
 
   return (
-    <section className="card section-card trello">
+    <GlassCard className="card section-card trello rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>
@@ -53,7 +54,7 @@ export function TrelloSection({ ws }: { ws: WorkspaceSummary }) {
       ) : (
         <TrelloConnect ws={ws} onDone={refresh} />
       )}
-    </section>
+    </GlassCard>
   );
 }
 
@@ -122,12 +123,12 @@ function TrelloConnect({ ws, onDone }: { ws: WorkspaceSummary; onDone: () => voi
         any time.
       </p>
       <div className="form-actions">
-        <button
+        <GlassButton material="tinted" type="submit"
           className="btn btn-light"
           disabled={!keyOk || token.trim().length < 40 || m.isPending}
         >
           {m.isPending ? "Connecting…" : "Connect Trello"}
-        </button>
+        </GlassButton>
       </div>
     </form>
   );
@@ -246,7 +247,7 @@ function TrelloSetup({
         ))}
       </div>
       <div className="form-actions trello-actions">
-        <button
+        <GlassButton material="clear"
           type="button"
           className="btn btn-ghost btn-sm"
           onClick={() =>
@@ -258,9 +259,9 @@ function TrelloSetup({
           }
         >
           Disconnect
-        </button>
+        </GlassButton>
         <span className="grow" />
-        <button
+        <GlassButton material="clear"
           type="button"
           className="btn btn-outline btn-sm"
           disabled={!data.config.listId || testM.isPending || dirty}
@@ -268,15 +269,15 @@ function TrelloSetup({
           onClick={() => testM.mutate()}
         >
           {testM.isSuccess ? <Check size={14} /> : null} Send a test card
-        </button>
-        <button
+        </GlassButton>
+        <GlassButton material="tinted"
           type="button"
           className="btn btn-light btn-sm"
           disabled={!listId || !dirty || saveM.isPending}
           onClick={() => saveM.mutate()}
         >
           {saveM.isPending ? "Saving…" : "Save"}
-        </button>
+        </GlassButton>
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Avatar, ErrorNote, Spinner, Toggle } from "./ui";
 import { Select } from "./controls";
 import { SaveBar, confirmed } from "./blocks";
@@ -34,6 +34,7 @@ import {
   type RankAccess,
 } from "@/lib/mantra/perms";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -70,7 +71,7 @@ export function InviteCard({ ws }: { ws: WorkspaceSummary }) {
   const gated =
     !!ws.roblox_group_id && (ws.join_min_rank > 0 || Object.keys(ws.rank_access).length > 0);
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Invite people</h2>
@@ -79,7 +80,7 @@ export function InviteCard({ ws }: { ws: WorkspaceSummary }) {
             way.
           </p>
         </div>
-        <button
+        <GlassButton material="clear"
           type="button"
           className="btn btn-ghost btn-sm"
           disabled={fresh.isPending}
@@ -91,7 +92,7 @@ export function InviteCard({ ws }: { ws: WorkspaceSummary }) {
           }
         >
           <RefreshCw size={13} /> New invite
-        </button>
+        </GlassButton>
       </div>
       {ws.invite_code && link ? (
         <div className="invite-grid">
@@ -118,7 +119,7 @@ export function InviteCard({ ws }: { ws: WorkspaceSummary }) {
             ? "Anyone with the invite can join as Staff. Set the rules below to check ranks first."
             : "Anyone with the invite can join as Staff. Link a Roblox group in General to check ranks."}
       </p>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -176,14 +177,14 @@ export function RanksAccess({ ws }: { ws: WorkspaceSummary }) {
 
   if (!ws.roblox_group_id) {
     return (
-      <section className="card section-card">
+      <GlassCard className="card section-card rounded-[20px]">
         <div className="card-head">
           <div>
             <h2>Roles by rank</h2>
             <p>Link your Roblox group in General first. Then each rank can get its own access.</p>
           </div>
         </div>
-      </section>
+      </GlassCard>
     );
   }
 
@@ -209,7 +210,7 @@ export function RanksAccess({ ws }: { ws: WorkspaceSummary }) {
   const shownRanks = ranks.filter((r) => r.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
-    <section className="card section-card roles-access">
+    <GlassCard className="card section-card roles-access rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Roles by rank</h2>
@@ -218,7 +219,7 @@ export function RanksAccess({ ws }: { ws: WorkspaceSummary }) {
             join as Staff.
           </p>
         </div>
-        <button
+        <GlassButton material="clear"
           type="button"
           className="btn btn-outline btn-sm"
           disabled={recheck.isPending || dirty}
@@ -231,7 +232,7 @@ export function RanksAccess({ ws }: { ws: WorkspaceSummary }) {
           }
         >
           <RefreshCw size={13} className={recheck.isPending ? "spin" : ""} /> Re-check everyone
-        </button>
+        </GlassButton>
       </div>
 
       <div className="setting join-min">
@@ -399,7 +400,7 @@ export function RanksAccess({ ws }: { ws: WorkspaceSummary }) {
           setMinRank(ws.join_min_rank);
         }}
       />
-    </section>
+    </GlassCard>
   );
 }
 
@@ -426,7 +427,7 @@ export function MembersList({ ws }: { ws: WorkspaceSummary }) {
       .includes(search.toLowerCase()),
   );
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>
@@ -505,6 +506,6 @@ export function MembersList({ ws }: { ws: WorkspaceSummary }) {
           {!shown.length && <p className="muted">Nobody matches.</p>}
         </div>
       )}
-    </section>
+    </GlassCard>
   );
 }

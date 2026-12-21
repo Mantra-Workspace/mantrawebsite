@@ -32,6 +32,7 @@ import {
 } from "@/components/mantra/mod-kit";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { moderationOverview, moderationSummary } from "@/lib/mantra/moderation.functions";
+import { GlassButton } from "@/components/liquid-glass";
 import { useWorkspace } from "@/lib/mantra/hooks";
 
 // The moderation portal's front page: what's waiting on you, how the team is doing,
@@ -87,13 +88,13 @@ function ModHome() {
         }
         actions={
           <>
-            <Link
+            <GlassButton asChild material="tinted" className="mp-btn is-primary"><Link
               to={canReview ? "/w/$workspaceId/review" : "/w/$workspaceId/my-actions"}
               params={{ workspaceId }}
               className="mp-btn is-primary"
             >
               {canReview ? "Open the review queue" : "Add my evidence"} <ArrowRight size={15} />
-            </Link>
+            </Link></GlassButton>
             <span className="mp-pill tone-grey">{roleText}</span>
           </>
         }
@@ -164,7 +165,7 @@ function ModHome() {
               .filter(Boolean)
               .join(", ")}
             action={
-              <Link
+              <GlassButton asChild material="clear" className="mp-btn is-ghost"><Link
                 to={
                   s.needsEvidence || !canReview
                     ? "/w/$workspaceId/my-actions"
@@ -176,7 +177,7 @@ function ModHome() {
                 className="mp-btn is-ghost"
               >
                 Start <ArrowRight size={14} />
-              </Link>
+              </Link></GlassButton>
             }
           />
         ))}

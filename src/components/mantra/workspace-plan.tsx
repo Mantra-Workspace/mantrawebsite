@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bot, Check, Copy, KeyRound, Lightbulb, Lock, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorNote, Field, Modal, timeAgo } from "./ui";
 import { Select } from "./controls";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@/lib/mantra/site.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
 import { confirmed, asked } from "./blocks";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 function Locked({ plan }: { plan: "Pro" | "Ultra" }) {
   return (
@@ -61,7 +62,7 @@ export function PlanSection({ ws }: { ws: WorkspaceSummary }) {
   const l = d?.limits;
   const name = planLabel(l, ws.plan);
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Your plan: {name}</h2>
@@ -104,16 +105,16 @@ export function PlanSection({ ws }: { ws: WorkspaceSummary }) {
           </div>
           <div className="plan-upgrade">
             <span>Want more room or a locked feature? Compare plans, or ask for a custom one.</span>
-            <Link to="/pricing" className="btn btn-outline btn-sm">
+            <GlassButton asChild material="clear" className="btn btn-outline btn-sm"><Link to="/pricing" className="btn btn-outline btn-sm">
               Compare plans
-            </Link>
-            <Link to="/support" search={{ topic: "billing" }} className="btn btn-light btn-sm">
+            </Link></GlassButton>
+            <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/support" search={{ topic: "billing" }} className="btn btn-light btn-sm">
               Upgrade
-            </Link>
+            </Link></GlassButton>
           </div>
         </>
       ) : null}
-    </section>
+    </GlassCard>
   );
 }
 
@@ -150,12 +151,12 @@ export function InviteCodeEditor({ ws }: { ws: WorkspaceSummary }) {
         pattern="[a-z0-9-]{4,24}"
         onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
       />
-      <button
+      <GlassButton material="clear" type="submit"
         className="btn btn-outline btn-sm"
         disabled={!allowed || code.length < 4 || run.isPending}
       >
         Set code
-      </button>
+      </GlassButton>
       {!allowed && <Locked plan="Pro" />}
     </form>
   );
@@ -204,7 +205,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
   });
   const p = plan.data?.limits?.base_tier ?? "free";
   return (
-    <section className="card section-card" id="api">
+    <GlassCard className="card section-card rounded-[20px]" id="api">
       <div className="card-head">
         <div>
           <h2>API</h2>
@@ -214,7 +215,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
               `${plan.data.limits.api_requests_per_day.toLocaleString()} requests a day on ${planLabel(plan.data.limits, ws.plan)}.`}
           </p>
         </div>
-        <button
+        <GlassButton material="tinted" type="submit"
           className="btn btn-light btn-sm"
           disabled={make.isPending}
           onClick={() =>
@@ -226,7 +227,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
           }
         >
           <Plus size={14} /> New key
-        </button>
+        </GlassButton>
       </div>
       {fresh && (
         <div className="note note-warn">
@@ -297,7 +298,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
         </Link>
         .
       </p>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -322,7 +323,7 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
   const bot = q.data?.bot;
   const allowed = !!q.data?.allowed;
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Your own bot {!allowed && <Locked plan="Pro" />}</h2>
@@ -346,10 +347,10 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
             <strong>{bot.token_hint ?? "Custom bot"}</strong>
             <small>{bot.status_message ?? `Updated ${timeAgo(bot.updated_at)}`}</small>
           </div>
-          <button className="btn btn-outline btn-sm" onClick={() => setOpen(true)}>
+          <GlassButton material="clear" type="submit" className="btn btn-outline btn-sm" onClick={() => setOpen(true)}>
             Change
-          </button>
-          <button
+          </GlassButton>
+          <GlassButton material="clear" type="submit"
             className="btn btn-ghost btn-sm"
             onClick={() =>
               void confirmed("Go back to the Mantra bot?", {
@@ -359,16 +360,16 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
             }
           >
             Remove
-          </button>
+          </GlassButton>
         </div>
       ) : (
-        <button
+        <GlassButton material="clear" type="submit"
           className="btn btn-outline btn-sm"
           disabled={!allowed}
           onClick={() => setOpen(true)}
         >
           <Bot size={14} /> Use my own bot
-        </button>
+        </GlassButton>
       )}
       <Modal
         open={open}
@@ -395,13 +396,13 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
           </p>
           {run.error && <ErrorNote error={run.error} />}
           <div className="form-actions">
-            <button className="btn btn-light" disabled={run.isPending}>
+            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={run.isPending}>
               {run.isPending ? "Checking with Discord…" : "Save token"}
-            </button>
+            </GlassButton>
           </div>
         </form>
       </Modal>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -435,7 +436,7 @@ export function FeatureRequestsSection({ ws }: { ws: WorkspaceSummary }) {
     },
   });
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Feature requests {!allowed && <Locked plan="Ultra" />}</h2>
@@ -444,9 +445,9 @@ export function FeatureRequestsSection({ ws }: { ws: WorkspaceSummary }) {
             requests get built for you.
           </p>
         </div>
-        <button className="btn btn-light btn-sm" disabled={!allowed} onClick={() => setOpen(true)}>
+        <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" disabled={!allowed} onClick={() => setOpen(true)}>
           <Lightbulb size={14} /> Request a feature
-        </button>
+        </GlassButton>
       </div>
       <div className="list">
         {q.data?.map((r) => (
@@ -501,12 +502,12 @@ export function FeatureRequestsSection({ ws }: { ws: WorkspaceSummary }) {
           </Field>
           {run.error && <ErrorNote error={run.error} />}
           <div className="form-actions">
-            <button className="btn btn-light" disabled={run.isPending}>
+            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={run.isPending}>
               Send request
-            </button>
+            </GlassButton>
           </div>
         </form>
       </Modal>
-    </section>
+    </GlassCard>
   );
 }

@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, Crown, Search, UsersRound } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   createWorkspace,
   joinWorkspace,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/mantra/api.functions";
 import { ErrorNote, Field, Modal, Spinner } from "./ui";
 import { DiscordIcon, RobloxIcon } from "./brand";
+import { GlassButton } from "@/components/liquid-glass";
 
 type Picked = { id: number; name: string; iconUrl: string | null; memberCount: number };
 
@@ -231,9 +232,9 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
                     aria-invalid={!!find.error}
                     aria-describedby={find.error ? "group-id-error" : undefined}
                   />
-                  <button className="btn btn-light btn-sm" disabled={!groupId || find.isPending}>
+                  <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" disabled={!groupId || find.isPending}>
                     <Search size={14} /> {find.isPending ? "Looking…" : "Find"}
-                  </button>
+                  </GlassButton>
                 </div>
                 {find.error && (
                   <p id="group-id-error" className="auth__field-error" role="alert">
@@ -324,16 +325,16 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
               : "Next: invite the bot to your server and run /setup. The overview walks you through it."}
           </p>
           <div className="form-actions">
-            <button
+            <GlassButton material="clear"
               type="button"
               className="btn btn-ghost"
               onClick={() => (picked ? setPicked(null) : setKind(null))}
             >
               <ArrowLeft size={15} /> Back
-            </button>
-            <button className="btn btn-light" disabled={save.isPending}>
+            </GlassButton>
+            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={save.isPending}>
               {save.isPending ? "Creating…" : "Create workspace"} <ArrowRight size={15} />
-            </button>
+            </GlassButton>
           </div>
         </form>
       )}
@@ -388,9 +389,9 @@ export function JoinWorkspaceModal({ open, onClose }: { open: boolean; onClose: 
           )}
         </Field>
         <div className="form-actions">
-          <button className="btn btn-light" disabled={run.isPending}>
+          <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={run.isPending}>
             {run.isPending ? "Joining…" : "Join workspace"}
-          </button>
+          </GlassButton>
         </div>
       </form>
     </Modal>

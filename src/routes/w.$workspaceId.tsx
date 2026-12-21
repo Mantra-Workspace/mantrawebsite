@@ -11,6 +11,7 @@ import { getMe } from "@/lib/mantra/admin.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
 import { portalOfPage, portalsFor, preferredPortal, type PortalId } from "@/components/mantra/portals";
 import { can, useWorkspace } from "@/lib/mantra/hooks";
+import { GlassBadge, GlassButton, GlassCard, GlassLayer } from "@/components/liquid-glass";
 import { WorkspaceSearchButton } from "@/components/mantra/workspace-search";
 
 export const Route = createFileRoute("/w/$workspaceId")({
@@ -113,7 +114,8 @@ function WorkspaceLayout() {
     <>
       <SiteNav />
       <div className={`app ${mobile ? "nav-open" : ""}`}>
-        <aside className="side">
+        <aside data-glass-host="" className="side glass-side">
+          <GlassLayer material="clear" tint={0.8} blur={12} swell={false} pull={false} />
           <div className="side-head">
             <Link to="/" className="side-home" title="Back to the Mantra home page">
               <ArrowLeft size={14} />
@@ -219,7 +221,9 @@ function WorkspaceLayout() {
                 </Link>
               )}
               <div className="side-plan">
-                <span className="chip chip-plan">{ws.data.plan ?? "free"}</span>
+                <GlassBadge className="chip chip-plan side-plan-badge">
+                  {ws.data.plan ?? "free"}
+                </GlassBadge>
                 <p>
                   {ws.data.plan === "free" ? (
                     <Link to="/pricing">See what Pro adds</Link>
@@ -286,9 +290,9 @@ function WorkspaceLayout() {
                     "Mantra moderators suspended it for breaking the rules."}{" "}
                   If you think this is a mistake, open a ticket in Support Central.
                 </p>
-                <Link to="/support" className="btn btn-light btn-sm">
+                <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/support" className="btn btn-light btn-sm">
                   Go to Support Central
-                </Link>
+                </Link></GlassButton>
               </div>
             ) : (
               <>
@@ -303,7 +307,12 @@ function WorkspaceLayout() {
             )}
           </main>
         </div>
-        <nav className="tabbar glass" aria-label="Quick navigation">
+        <nav
+          data-glass-host=""
+          className="tabbar glass glass-tabbar"
+          aria-label="Quick navigation"
+        >
+          <GlassLayer material="clear" tint={0.8} blur={14} swell={false} pull={false} />
           {tabItems.map((t) => (
             <Link
               key={`${t.to}${t.search?.["tab"] ?? ""}`}
@@ -354,12 +363,14 @@ function WorkspaceSwitcher({ current }: { current: string }) {
   return (
     <div className="switcher" ref={ref}>
       <button
-        className="switcher-btn"
+        data-glass-host=""
+        className="switcher-btn glass-trigger"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-haspopup="menu"
         title="Switch workspace"
       >
+        <GlassLayer material="clear" tint={0.72} blur={6} swell={false} pull={false} />
         {(ws?.icon_url ?? ws?.roblox_group_icon) ? (
           <img src={ws?.icon_url ?? ws?.roblox_group_icon ?? ""} alt="" />
         ) : (
@@ -376,7 +387,13 @@ function WorkspaceSwitcher({ current }: { current: string }) {
         <ChevronsUpDown size={14} />
       </button>
       {open && (
-        <div className="menu menu-wide ws-menu" role="menu">
+        <GlassCard
+          material="clear"
+          tint={0.82}
+          blur={12}
+          className="menu menu-wide ws-menu rounded-[18px]"
+          role="menu"
+        >
           <div className="ws-menu-head">
             <strong>Your workspaces</strong>
             <small>Each workspace is one Roblox group. Pick one to open it.</small>
@@ -431,7 +448,7 @@ function WorkspaceSwitcher({ current }: { current: string }) {
               <Home size={15} /> Mantra home page
             </Link>
           </div>
-        </div>
+        </GlassCard>
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMantraAuth } from "./auth-context";
 import { LinkedAvatar, useDisplayName } from "./user-menu";
 import { acceptTerms } from "@/lib/mantra/platform.functions";
+import { GlassCard } from "@/components/liquid-glass";
 
 /** The short version people agree to when they join. The full text is on /terms and /privacy. */
 const POINTS: [string, string][] = [
@@ -85,8 +86,11 @@ export function TermsSheet({
       className={`blk-backdrop ${leaving ? "is-leaving" : ""}`}
       onMouseDown={() => at && onClose?.()}
     >
-      <div
-        className="blk-sheet terms-sheet"
+      <GlassCard
+        material="clear"
+        tint={0.86}
+        blur={14}
+        className="blk-sheet terms-sheet rounded-[28px]"
         role="dialog"
         aria-modal="true"
         aria-label="Before you join Mantra"
@@ -129,7 +133,7 @@ export function TermsSheet({
         >
           {at ? `Agreed ${fmt(at)}` : busy ? "One moment…" : "I agree"}
         </button>
-      </div>
+      </GlassCard>
     </div>
   );
 }

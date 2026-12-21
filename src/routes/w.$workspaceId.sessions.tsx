@@ -15,7 +15,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   DateTile,
   Empty,
@@ -37,6 +37,7 @@ import type {
   WorkspaceSummary,
 } from "@/lib/mantra/types";
 import { useDisplayName } from "@/components/mantra/user-menu";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/sessions")({
@@ -134,18 +135,18 @@ function SessionsPage() {
           planner && (
             <div className="row-actions">
               {ws?.my_perms.admin && (
-                <Link
+                <GlassButton asChild material="clear" className="btn btn-outline"><Link
                   to="/w/$workspaceId/settings"
                   params={{ workspaceId }}
                   search={{ tab: "sessions" }}
                   className="btn btn-outline"
                 >
                   <Settings2 size={15} /> Session types
-                </Link>
+                </Link></GlassButton>
               )}
-              <button className="btn btn-light" onClick={() => setOpen(true)}>
+              <GlassButton material="tinted" type="submit" className="btn btn-light" onClick={() => setOpen(true)}>
                 <Plus size={16} /> New session
-              </button>
+              </GlassButton>
             </div>
           )
         }
@@ -203,9 +204,9 @@ function SessionsPage() {
         <Spinner />
       ) : tab === "calendar" ? (
         <div className="cal-layout">
-          <div className="card">
+          <GlassCard className="card rounded-[20px]">
             <Calendar value={day} onChange={setDay} marks={new Set(byDay.keys())} />
-          </div>
+          </GlassCard>
           <div className="cal-day-list">
             <h3>
               {new Date(`${day}T00:00`).toLocaleDateString([], {
@@ -242,13 +243,13 @@ function SessionsPage() {
           }
           action={
             tab === "upcoming" && planner ? (
-              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+              <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
                 <Plus size={14} /> Schedule a session
-              </button>
+              </GlassButton>
             ) : tab === "upcoming" || tab === "mine" ? (
-              <button className="btn btn-outline btn-sm" onClick={() => setTab("calendar")}>
+              <GlassButton material="clear" type="submit" className="btn btn-outline btn-sm" onClick={() => setTab("calendar")}>
                 Open calendar
-              </button>
+              </GlassButton>
             ) : undefined
           }
         />
@@ -367,8 +368,8 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
   }));
 
   return (
-    <article
-      className={`card session-card stype-${t.color} ${s.status === "cancelled" ? "is-cancelled" : ""}`}
+    <GlassCard
+      className={`card session-card stype-${t.color} ${s.status === "cancelled" ? "is-cancelled" : ""} rounded-[20px]`}
     >
       <div className="session-top">
         <DateTile iso={s.starts_at} />
@@ -425,33 +426,33 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
                 {!over && canAttend && !planner && (
                   <>
                     {me ? (
-                      <button
+                      <GlassButton material="clear" type="submit"
                         className="btn btn-ghost btn-sm"
                         disabled={slot.isPending}
                         onClick={() => slot.mutate({ index: i, action: "leave" })}
                       >
                         <UserMinus size={13} /> Leave
-                      </button>
+                      </GlassButton>
                     ) : !x.user_id && !iHaveOne ? (
-                      <button
+                      <GlassButton material="clear" type="submit"
                         className="btn btn-outline btn-sm"
                         disabled={slot.isPending}
                         onClick={() => slot.mutate({ index: i, action: "claim" })}
                       >
                         <UserPlus size={13} /> Sign up
-                      </button>
+                      </GlassButton>
                     ) : null}
                   </>
                 )}
                 {!over && planner && !x.user_id && !iHaveOne && (
-                  <button
+                  <GlassButton material="clear" type="submit"
                     className="btn btn-ghost btn-sm"
                     title="Take this slot yourself"
                     disabled={slot.isPending}
                     onClick={() => slot.mutate({ index: i, action: "claim" })}
                   >
                     Me
-                  </button>
+                  </GlassButton>
                 )}
               </li>
             );
@@ -460,14 +461,14 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
       )}
 
       <div className="session-actions">
-        <button
+        <GlassButton material="clear"
           type="button"
           className="btn btn-ghost btn-sm"
           title="Download an .ics file for your calendar"
           onClick={() => downloadIcs(s)}
         >
           <CalendarPlus size={14} /> Add to calendar
-        </button>
+        </GlassButton>
         {planner && (
           <>
             <Select
@@ -478,7 +479,7 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
               options={[...statuses]}
               onChange={(v) => save.mutate({ recordId: s.id, values: { status: v } })}
             />
-            <button
+            <GlassButton material="clear" type="submit"
               className="btn btn-outline btn-sm"
               title={
                 !ws?.bot_connected_at
@@ -495,7 +496,7 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
               }
             >
               <Megaphone size={14} /> {s.announced ? "Post again" : "Post"}
-            </button>
+            </GlassButton>
             <button
               className="icon-btn bad"
               aria-label="Delete session"
@@ -511,7 +512,7 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
           </>
         )}
       </div>
-    </article>
+    </GlassCard>
   );
 }
 
@@ -648,9 +649,9 @@ function NewSessionModal({
           <textarea name="description" rows={3} maxLength={1000} />
         </Field>
         <div className="form-actions">
-          <button className="btn btn-light" disabled={busy}>
+          <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={busy}>
             Schedule
-          </button>
+          </GlassButton>
         </div>
       </form>
     </Modal>

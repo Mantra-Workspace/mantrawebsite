@@ -15,10 +15,11 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Empty, ErrorNote, Field, Spinner, Toggle, timeAgo } from "@/components/mantra/ui";
 import { Select } from "@/components/mantra/controls";
 import { confirmed, SaveBar } from "@/components/mantra/blocks";
+import { GlassCard, GlassButton } from "@/components/liquid-glass";
 import {
   getModBot,
   listMantraUpdates,
@@ -47,7 +48,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>{title}</h2>
@@ -56,7 +57,7 @@ function Section({
         {aside}
       </div>
       {children}
-    </section>
+    </GlassCard>
   );
 }
 
@@ -173,7 +174,7 @@ export function ModBotTab() {
 
   return (
     <div className="page-wide modbot">
-      <section className="card modbot-status">
+      <GlassCard className="card modbot-status rounded-[20px]">
         {bot.avatar ? (
           <img className="modbot-avatar" src={bot.avatar} alt="" />
         ) : (
@@ -196,11 +197,11 @@ export function ModBotTab() {
           </small>
         </div>
         {invite && (
-          <a className="btn btn-light btn-sm" href={invite} target="_blank" rel="noreferrer">
+          <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><a className="btn btn-light btn-sm" href={invite} target="_blank" rel="noreferrer">
             <Plus size={14} /> Add a server
-          </a>
+          </a></GlassButton>
         )}
-      </section>
+      </GlassCard>
 
       {!multi && (
         <div className="note note-info">
@@ -317,7 +318,7 @@ function ServerSettings({
                 disabled={busy}
                 onChange={(v) => onAction({ enabled: v })}
               />
-              <button
+              <GlassButton material="clear"
                 type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={busy}
@@ -330,7 +331,7 @@ function ServerSettings({
                 }
               >
                 Remove
-              </button>
+              </GlassButton>
             </div>
           }
         >
@@ -736,29 +737,29 @@ export function UpdatesTab() {
             </Field>
             <div className="section-row">
               {editing ? (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+                <GlassButton material="clear" type="button" className="btn btn-ghost btn-sm" onClick={reset}>
                   Cancel
-                </button>
+                </GlassButton>
               ) : (
                 <span />
               )}
               <div className="modbot-actions">
-                <button
+                <GlassButton material="clear"
                   type="button"
                   className="btn btn-outline btn-sm"
                   disabled={!ready || act.isPending}
                   onClick={() => submit(false)}
                 >
                   Save draft
-                </button>
-                <button
+                </GlassButton>
+                <GlassButton material="tinted"
                   type="button"
                   className="btn btn-light btn-sm"
                   disabled={!ready || act.isPending}
                   onClick={() => submit(true)}
                 >
                   <Send size={14} /> Post to Discord
-                </button>
+                </GlassButton>
               </div>
             </div>
           </div>
@@ -808,7 +809,7 @@ export function UpdatesTab() {
                   </a>
                 )}
                 {u.status !== "queued" && (
-                  <button
+                  <GlassButton material="clear"
                     type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={() => {
@@ -820,7 +821,7 @@ export function UpdatesTab() {
                     }}
                   >
                     {u.status === "posted" ? "Edit" : "Open"}
-                  </button>
+                  </GlassButton>
                 )}
                 <button
                   type="button"

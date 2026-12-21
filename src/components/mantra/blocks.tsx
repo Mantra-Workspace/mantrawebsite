@@ -1,6 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, CircleHelp, PenLine, Trash2 } from "lucide-react";
+import { CircleHelp, PenLine, Trash2 } from "lucide-react";
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogTitle,
+} from "@/components/liquid-glass/glass-dialog";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { Checkbox as GlassCheckbox } from "@/components/liquid-glass/controls/Checkbox";
 
 // Mantra's own versions of the browser's built-in bits: the "are you sure" dialog,
 // checkboxes and the "save changes" bar. Big rounded blocks, black buttons, one easing curve.
@@ -48,11 +57,9 @@ export function asked(
 /** Mount once near the root. */
 export function ConfirmHost() {
   const [pending, setPending] = useState<Pending | null>(null);
-  const [leaving, setLeaving] = useState(false);
   const [text, setText] = useState("");
   useEffect(() => {
     push = (p) => {
-      setLeaving(false);
       setText(p.input?.initial ?? "");
       setPending(p);
     };
@@ -69,8 +76,7 @@ export function ConfirmHost() {
     if (!pending) return;
     if (ok && blocked) return;
     pending.resolve(ok ? (input ? text.trim() : "") : null);
-    setLeaving(true);
-    window.setTimeout(() => setPending(null), 220);
+    setPending(null);
   };
   useEffect(() => {
     if (!pending) return;
@@ -82,15 +88,15 @@ export function ConfirmHost() {
     return () => window.removeEventListener("keydown", onKey);
   });
   if (!pending) return null;
-  return createPortal(
-    <div className={`blk-backdrop ${leaving ? "is-leaving" : ""}`} onMouseDown={() => done(false)}>
-      <div
-        className="blk-sheet blk-confirm"
-        role="alertdialog"
-        aria-modal="true"
-        aria-label={pending.title}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+  return (
+    <GlassDialog
+      alert
+      open={!!pending}
+      onOpenChange={(next) => {
+        if (!next) done(false);
+      }}
+    >
+      <GlassDialogContent className="blk-confirm blk-confirm-glass rounded-[22px]">
         <span
           className={`blk-confirm-icon ${pending.danger ? "is-danger" : ""}`}
           aria-hidden="true"
@@ -103,8 +109,12 @@ export function ConfirmHost() {
             <CircleHelp size={22} />
           )}
         </span>
-        <h2>{pending.title}</h2>
-        {pending.body && <p>{pending.body}</p>}
+        <GlassDialogTitle className="blk-confirm-title">{pending.title}</GlassDialogTitle>
+        {pending.body && (
+          <GlassDialogDescription className="blk-confirm-body">
+            {pending.body}
+          </GlassDialogDescription>
+        )}
         {input &&
           (input.multiline ? (
             <textarea
@@ -117,31 +127,36 @@ export function ConfirmHost() {
               onChange={(e) => setText(e.target.value)}
             />
           ) : (
-            <input
-              className="blk-input"
-              autoFocus
+            <GlassInput
+              size="md"
+              className="blk-input-glass w-full"
+              inputClassName="blk-input-glass-input"
               value={text}
               maxLength={input.maxLength ?? 200}
               placeholder={input.placeholder ?? input.match}
-              onChange={(e) => setText(e.target.value)}
+              onValueChange={(next) => setText(String(next))}
+              clearable={false}
+              autoFocus
             />
           ))}
         <div className="blk-actions">
-          <button className="blk-btn blk-btn-soft" onClick={() => done(false)}>
+          <GlassDialogClose
+            className="blk-glass-btn rounded-[14px]"
+            onClick={() => done(false)}
+          >
             {pending.cancelLabel ?? "Cancel"}
-          </button>
-          <button
-            className={`blk-btn ${pending.danger ? "blk-btn-danger" : ""}`}
+          </GlassDialogClose>
+          <GlassDialogClose
+            variant={pending.danger ? "destructive" : "solid"}
+            className="blk-glass-btn rounded-[14px]"
             onClick={() => done(true)}
             disabled={blocked}
-            autoFocus={!input}
           >
             {pending.confirmLabel ?? (input ? "Save" : "Yes, continue")}
-          </button>
+          </GlassDialogClose>
         </div>
-      </div>
-    </div>,
-    document.body,
+      </GlassDialogContent>
+    </GlassDialog>
   );
 }
 
@@ -159,25 +174,25 @@ export function Checkbox({
   hint?: ReactNode;
   disabled?: boolean;
 }) {
+  const textLabel = typeof label === "string" ? label : undefined;
+  const textHint = typeof hint === "string" ? hint : undefined;
+  const extra = (label && !textLabel) || (hint && !textHint);
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      disabled={disabled}
-      className={`blk-check ${checked ? "is-on" : ""}`}
-      onClick={() => onChange(!checked)}
-    >
-      <span className="blk-check-box" aria-hidden="true">
-        <Check size={13} strokeWidth={3} />
-      </span>
-      {(label || hint) && (
+    <div className={`blk-check-glass ${disabled ? "is-disabled" : ""}`}>
+      <GlassCheckbox
+        checked={checked}
+        onChange={onChange}
+        label={textLabel ?? ""}
+        {...(textHint ? { description: textHint } : {})}
+        disabled={!!disabled}
+      />
+      {extra && (
         <span className="blk-check-text">
           {label && <span>{label}</span>}
           {hint && <small>{hint}</small>}
         </span>
       )}
-    </button>
+    </div>
   );
 }
 

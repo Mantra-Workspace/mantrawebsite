@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import type { MantraUser } from "@/components/mantra/auth-context";
 import { Modal } from "@/components/mantra/ui";
 import { linkProvider, type Provider } from "@/lib/mantra/oauth";
+import { GlassButton } from "@/components/liquid-glass";
 
 const PROMPTED_KEY = "mantra-link-prompted";
 const NAMES: Record<Provider, string> = { discord: "Discord", roblox: "Roblox" };
@@ -70,9 +71,9 @@ export function LinkAccounts({ user }: { user: MantraUser | null }) {
           <strong>Link your {NAMES[missing]} account</strong>
           <small>{explain(missing)}</small>
         </div>
-        <button className="btn btn-light btn-sm" onClick={link}>
+        <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" onClick={link}>
           <Icon p={missing} size={14} /> Link {NAMES[missing]}
-        </button>
+        </GlassButton>
       </div>
 
       <Modal
@@ -92,12 +93,12 @@ export function LinkAccounts({ user }: { user: MantraUser | null }) {
           </span>
         </div>
         <div className="form-actions">
-          <button className="btn btn-outline" onClick={() => setOpen(false)}>
+          <GlassButton material="clear" type="submit" className="btn btn-outline" onClick={() => setOpen(false)}>
             Not now
-          </button>
-          <button className="btn btn-light" onClick={link}>
+          </GlassButton>
+          <GlassButton material="tinted" type="submit" className="btn btn-light" onClick={link}>
             <Icon p={missing} size={15} /> Link {NAMES[missing]}
-          </button>
+          </GlassButton>
         </div>
       </Modal>
     </>

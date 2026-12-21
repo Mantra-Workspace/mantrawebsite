@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Flag as FlagIcon, ShieldAlert, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Empty, ErrorNote, Spinner, Toggle, timeAgo } from "./ui";
 import { listFlags, reviewFlag, type Flag } from "@/lib/mantra/site.functions";
 import { useUpdateWorkspace } from "@/lib/mantra/hooks";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
 import { asked } from "./blocks";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 const kindLabel: Record<string, string> = {
   wall_post: "Wall post",
@@ -90,7 +91,7 @@ export function FlagQueue({
           }
         />
       ) : (
-        <div className="card list">
+        <GlassCard className="card list rounded-[20px]">
           {q.data.map((f) => (
             <div key={f.id} className="list-row flag-row">
               <span className={`ic ic-sm ${f.severity === "high" ? "ic-peach" : ""}`}>
@@ -115,7 +116,7 @@ export function FlagQueue({
               <small className="muted hide-sm">{timeAgo(f.created_at)}</small>
               {f.status === "open" ? (
                 <>
-                  <button
+                  <GlassButton material="tinted" type="submit"
                     className="btn btn-light btn-sm"
                     disabled={act.isPending}
                     onClick={() =>
@@ -130,7 +131,7 @@ export function FlagQueue({
                     }
                   >
                     <Check size={14} /> Handled
-                  </button>
+                  </GlassButton>
                   <button
                     className="icon-btn"
                     aria-label="Dismiss"
@@ -142,16 +143,16 @@ export function FlagQueue({
                   </button>
                 </>
               ) : (
-                <button
+                <GlassButton material="clear" type="submit"
                   className="btn btn-ghost btn-sm"
                   onClick={() => act.mutate({ id: f.id, status: "open" })}
                 >
                   Reopen
-                </button>
+                </GlassButton>
               )}
             </div>
           ))}
-        </div>
+        </GlassCard>
       )}
     </div>
   );
@@ -162,7 +163,7 @@ export function AutoFlagSettings({ ws, allowed }: { ws: WorkspaceSummary; allowe
   const update = useUpdateWorkspace(ws.id);
   const [words, setWords] = useState((ws.flag_words ?? []).join(", "));
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Auto flag {!allowed && <span className="chip chip-plan">Pro</span>}</h2>
@@ -197,10 +198,10 @@ export function AutoFlagSettings({ ws, allowed }: { ws: WorkspaceSummary; allowe
           disabled={!allowed}
           onChange={(e) => setWords(e.target.value)}
         />
-        <button className="btn btn-outline btn-sm" disabled={!allowed || update.isPending}>
+        <GlassButton material="clear" type="submit" className="btn btn-outline btn-sm" disabled={!allowed || update.isPending}>
           Save words
-        </button>
+        </GlassButton>
       </form>
-    </section>
+    </GlassCard>
   );
 }

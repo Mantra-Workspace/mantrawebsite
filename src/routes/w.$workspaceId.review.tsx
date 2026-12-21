@@ -35,6 +35,7 @@ import {
 } from "@/components/mantra/mod-kit";
 import { listReviewQueue, moderationOverview } from "@/lib/mantra/moderation.functions";
 import { useWorkspace } from "@/lib/mantra/hooks";
+import { GlassButton } from "@/components/liquid-glass";
 import type { AdonisLog } from "@/lib/mantra/types";
 
 // Leadership's queue: in-game punishments with evidence, waiting for approve or decline.
@@ -115,7 +116,7 @@ function ReviewPage() {
         text="Punishments from your game that now have evidence. Look at the reason and the proof, then approve to keep it or decline to undo it in the game."
         actions={
           allowed ? (
-            <button
+            <GlassButton material="clear"
               type="button"
               className="mp-btn is-outline"
               onClick={() => {
@@ -125,7 +126,7 @@ function ReviewPage() {
               disabled={q.isFetching}
             >
               <RefreshCw size={14} className={q.isFetching ? "spin" : ""} /> Refresh
-            </button>
+            </GlassButton>
           ) : undefined
         }
       />
@@ -145,13 +146,13 @@ function ReviewPage() {
               title="In-game logging is off"
               text="Punishments only show up here once logging is on and the plugin is in your game."
               action={
-                <Link
+                <GlassButton asChild material="clear" className="mp-btn is-ghost"><Link
                   to="/w/$workspaceId/adonis"
                   params={{ workspaceId }}
                   className="mp-btn is-ghost"
                 >
                   Set it up
-                </Link>
+                </Link></GlassButton>
               }
             />
           )}

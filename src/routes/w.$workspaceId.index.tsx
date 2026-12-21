@@ -45,6 +45,7 @@ import { activitySummary } from "@/lib/mantra/api.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
 import { formatPoints } from "@/lib/mantra/points";
 import { useRecords, useWorkspace } from "@/lib/mantra/hooks";
+import { GlassCard, GlassButton } from "@/components/liquid-glass";
 import type {
   Notice as LeaveNotice,
   Session,
@@ -212,7 +213,7 @@ function Overview() {
         }
         aside={
           adminView ? (
-            <aside className="mp-todo quota-card">
+            <GlassCard className="mp-todo quota-card rounded-[20px]">
               <div className="quota-card-head">
                 <div>
                   <small>Team quota this week</small>
@@ -279,9 +280,9 @@ function Overview() {
                   <small>Weekly goal</small>
                 </Link>
               </div>
-            </aside>
+            </GlassCard>
           ) : (
-            <aside className="mp-todo quota-card">
+            <GlassCard className="mp-todo quota-card rounded-[20px]">
               <div className="quota-card-head">
                 <div>
                   <small>Weekly quota</small>
@@ -327,7 +328,7 @@ function Overview() {
                   </small>
                 </Link>
               </div>
-            </aside>
+            </GlassCard>
           )
         }
       />
@@ -339,9 +340,9 @@ function Overview() {
           title={siteRole === "moderator" ? "Mantra moderation view" : "Mantra admin view"}
           text="You can see this workspace as part of the Mantra team."
           action={
-            <Link to="/admin" className="mp-btn is-ghost">
+            <GlassButton asChild material="clear" className="mp-btn is-ghost"><Link to="/admin" className="mp-btn is-ghost">
               Open portal <ArrowRight size={14} />
-            </Link>
+            </Link></GlassButton>
           }
         />
       )}
@@ -353,13 +354,13 @@ function Overview() {
             title="Needs admin attention"
             text={adminWaiting.map((w) => `${w.n} ${w.label}`).join(", ")}
             action={
-              <button
+              <GlassButton material="clear"
                 type="button"
                 className="mp-btn is-ghost"
                 onClick={() => go(adminWaiting[0]!.to)}
               >
                 Open <ArrowRight size={14} />
-              </button>
+              </GlassButton>
             }
           />
         ) : isWorkspaceAdmin && progress < checklist.length ? (
@@ -384,9 +385,9 @@ function Overview() {
           title="Waiting on you"
           text={waiting.map((w) => `${w.n} ${w.label}`).join(", ")}
           action={
-            <button type="button" className="mp-btn is-ghost" onClick={() => go(waiting[0]!.to)}>
+            <GlassButton material="clear" type="button" className="mp-btn is-ghost" onClick={() => go(waiting[0]!.to)}>
               Start <ArrowRight size={14} />
-            </button>
+            </GlassButton>
           }
         />
       ) : (

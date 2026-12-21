@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, LifeBuoy, ShieldCheck, Flag } from "lucide-react";
 import { getMe, type SiteRole } from "@/lib/mantra/admin.functions";
+import { GlassCard, GlassLayer } from "@/components/liquid-glass";
 
 type Portal = { label: string; text: string; tab?: "moderation" | "site"; icon: typeof LifeBuoy };
 /** The Mantra team portals this person can open: staff, then moderation, then admin. */
@@ -46,17 +47,25 @@ function PortalsMenu({ portals, active }: { portals: Portal[]; active: boolean }
     <div className="nav-portals">
       <button
         type="button"
-        className={`nav-portals-btn ${active || open ? "is-active" : ""}`}
+        data-glass-host=""
+        className={`nav-portals-btn glass-trigger ${active || open ? "is-active" : ""}`}
         aria-expanded={open}
         onClick={(e) => {
           e.stopPropagation();
           setOpen((v) => !v);
         }}
       >
+        <GlassLayer material="clear" tint={0.7} blur={4} swell={false} pull={false} />
         Portals <ChevronDown size={14} className="nav-portals-chev" />
       </button>
       {open && (
-        <div className="nav-portals-menu" role="menu">
+        <GlassCard
+          material="clear"
+          tint={0.82}
+          blur={12}
+          className="nav-portals-menu rounded-[18px]"
+          role="menu"
+        >
           {portals.map((p) => (
             <Link
               key={p.label}
@@ -74,7 +83,7 @@ function PortalsMenu({ portals, active }: { portals: Portal[]; active: boolean }
               </span>
             </Link>
           ))}
-        </div>
+        </GlassCard>
       )}
     </div>
   );
@@ -154,7 +163,11 @@ export function SiteNav() {
   }, [open]);
 
   return (
-    <header className={`mk-nav ${scrolled || open ? "is-scrolled" : ""} ${open ? "is-open" : ""}`}>
+    <header
+      data-glass-host=""
+      className={`mk-nav glass-topbar ${scrolled || open ? "is-scrolled" : ""} ${open ? "is-open" : ""}`}
+    >
+      <GlassLayer material="clear" tint={0.78} blur={12} swell={false} pull={false} />
       <div className="mk-nav__inner">
         <Link
           to="/"
