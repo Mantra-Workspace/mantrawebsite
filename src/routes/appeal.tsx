@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ArrowRight, Check, Clock, Scale, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { Empty, ErrorNote, Field, Modal, Spinner, timeAgo } from "@/components/mantra/ui";

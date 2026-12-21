@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Clock, ImagePlus, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { confirmed } from "./blocks";
 import { removeWorkspaceIcon, uploadWorkspaceIcon } from "@/lib/mantra/workspace.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 /** Square-crop and shrink a picture in the browser so uploads stay small. */
 async function toSquare(file: File, size = 512): Promise<string> {
@@ -75,7 +76,7 @@ export function WorkspacePicture({ ws }: { ws: WorkspaceSummary }) {
   const shown = preview ?? (pending ? ws.pending_icon_url : null) ?? current;
 
   return (
-    <section className="card section-card ws-picture">
+    <GlassCard className="card section-card ws-picture rounded-[20px]">
       <button
         type="button"
         className={`ws-picture-drop ${pending ? "is-pending" : ""}`}
@@ -108,16 +109,16 @@ export function WorkspacePicture({ ws }: { ws: WorkspaceSummary }) {
           )}
         </div>
         <div className="page-actions">
-          <button
+          <GlassButton material="tinted"
             type="button"
             className="btn btn-light btn-sm"
             onClick={() => input.current?.click()}
             disabled={send.isPending}
           >
             <ImagePlus size={14} /> {send.isPending ? "Uploading…" : "Upload picture"}
-          </button>
+          </GlassButton>
           {(ws.icon_url || pending) && (
-            <button
+            <GlassButton material="clear"
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() =>
@@ -129,7 +130,7 @@ export function WorkspacePicture({ ws }: { ws: WorkspaceSummary }) {
               }
             >
               <Trash2 size={14} /> Remove
-            </button>
+            </GlassButton>
           )}
         </div>
       </div>
@@ -155,6 +156,6 @@ export function WorkspacePicture({ ws }: { ws: WorkspaceSummary }) {
           }
         }}
       />
-    </section>
+    </GlassCard>
   );
 }

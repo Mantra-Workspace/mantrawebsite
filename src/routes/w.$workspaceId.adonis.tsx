@@ -11,6 +11,7 @@ import { lookupRobloxGroup } from "@/lib/mantra/api.functions";
 import { listAdonisLogs } from "@/lib/mantra/workspace.functions";
 import { usePlanFor, useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { AdonisLog, WorkspaceSummary } from "@/lib/mantra/types";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 // Adonis (the Roblox admin system) commands from the game, logged to the workspace and Discord.
 
@@ -75,7 +76,7 @@ function AdonisPage() {
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
-    <button
+    <GlassButton material="clear"
       type="button"
       className="btn btn-outline btn-sm"
       onClick={async () => {
@@ -85,7 +86,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       }}
     >
       {done ? <Check size={14} /> : <Copy size={14} />} {done ? "Copied" : label}
-    </button>
+    </GlassButton>
   );
 }
 
@@ -101,7 +102,7 @@ function Setup({ ws }: { ws: WorkspaceSummary }) {
   const plugin = pluginSource.replace(/local CONFIG = \{[\s\S]*?\n\}/, config);
   const done = !!ws.game_key_hash;
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Setup</h2>
@@ -123,14 +124,14 @@ function Setup({ ws }: { ws: WorkspaceSummary }) {
             </p>
           </div>
           {!done && (
-            <Link
+            <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link
               to="/w/$workspaceId/settings"
               params={{ workspaceId: ws.id }}
               search={{ tab: "connections" }}
               className="btn btn-light btn-sm"
             >
               Get a key
-            </Link>
+            </Link></GlassButton>
           )}
         </li>
         <li>
@@ -160,7 +161,7 @@ function Setup({ ws }: { ws: WorkspaceSummary }) {
           </div>
         </li>
       </ol>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -193,7 +194,7 @@ function ReviewSettings({ ws }: { ws: WorkspaceSummary }) {
   };
   const pro = !!plan?.appeals;
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Reviews and appeals</h2>
@@ -289,7 +290,7 @@ function ReviewSettings({ ws }: { ws: WorkspaceSummary }) {
         }
         onDiscard={() => setDraft(base)}
       />
-    </section>
+    </GlassCard>
   );
 }
 
@@ -334,7 +335,7 @@ function Filters({ ws }: { ws: WorkspaceSummary }) {
   const only = draft.adonis_commands.length > 0;
 
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>What gets logged</h2>
@@ -447,7 +448,7 @@ function Filters({ ws }: { ws: WorkspaceSummary }) {
         onSave={() => update.mutate(draft as never)}
         onDiscard={() => setDraft(base)}
       />
-    </section>
+    </GlassCard>
   );
 }
 
@@ -472,7 +473,7 @@ function Logs({ ws }: { ws: WorkspaceSummary }) {
     refetchInterval: 15000,
   });
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Command log</h2>
@@ -521,6 +522,6 @@ function Logs({ ws }: { ws: WorkspaceSummary }) {
           ))}
         </div>
       )}
-    </section>
+    </GlassCard>
   );
 }

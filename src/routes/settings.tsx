@@ -13,7 +13,7 @@ import {
   Moon,
   Sun,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { LinkedAvatar, useDisplayName } from "@/components/mantra/user-menu";

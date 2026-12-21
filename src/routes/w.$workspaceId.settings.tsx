@@ -14,7 +14,7 @@ import {
   Trash2,
   Trophy,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   ApiSection,
   CustomBotSection,
@@ -38,6 +38,7 @@ import {
 import { confirmed, asked } from "@/components/mantra/blocks";
 import { SaveBar } from "@/components/mantra/blocks";
 import { WorkspacePicture } from "@/components/mantra/workspace-picture";
+import { GlassCard, GlassButton } from "@/components/liquid-glass";
 import { TrelloSection } from "@/components/mantra/trello-section";
 
 type SettingsTab = "start" | "general" | "access" | "sessions" | "connections" | "plan";
@@ -161,7 +162,7 @@ function General({ ws }: { ws: WorkspaceSummary }) {
   const goalMinutes = Math.round(goal / POINTS_PER_MINUTE);
   const goalMessages = Math.round(goal / POINTS_PER_MESSAGE);
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>About this workspace</h2>
@@ -360,7 +361,7 @@ function General({ ws }: { ws: WorkspaceSummary }) {
           setFormKey((k) => k + 1);
         }}
       />
-    </section>
+    </GlassCard>
   );
 }
 
@@ -397,7 +398,7 @@ function LeaveWorkspace({ ws }: { ws: WorkspaceSummary }) {
     onError: (e) => toast.error(e.message),
   });
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="leave-row">
         <div className="list-grow">
           <strong>Leave workspace</strong>
@@ -405,7 +406,7 @@ function LeaveWorkspace({ ws }: { ws: WorkspaceSummary }) {
             You lose access until you use the invite again. Your posts and records stay.
           </p>
         </div>
-        <button
+        <GlassButton material="clear"
           type="button"
           className="btn btn-outline btn-sm"
           disabled={leaveRun.isPending}
@@ -418,9 +419,9 @@ function LeaveWorkspace({ ws }: { ws: WorkspaceSummary }) {
           }
         >
           <LogOut size={14} /> {leaveRun.isPending ? "Leaving…" : "Leave workspace"}
-        </button>
+        </GlassButton>
       </div>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -446,7 +447,7 @@ function GameTracking({ ws }: { ws: WorkspaceSummary }) {
 \tMIN_RANK = ${ws.min_staff_rank},
 }`;
   return (
-    <section className="card section-card" id="game">
+    <GlassCard className="card section-card rounded-[20px]" id="game">
       <div className="card-head">
         <div>
           <h2>Activity tracking</h2>
@@ -463,7 +464,7 @@ function GameTracking({ ws }: { ws: WorkspaceSummary }) {
             <strong>Generate a game key</strong>
             <p>It's shown once. Generating a new one stops the old key working.</p>
           </div>
-          <button
+          <GlassButton material="tinted"
             type="button"
             className="btn btn-light btn-sm"
             onClick={() =>
@@ -479,7 +480,7 @@ function GameTracking({ ws }: { ws: WorkspaceSummary }) {
             disabled={gen.isPending}
           >
             <KeyRound size={14} /> {ws.game_key_hash ? "Regenerate" : "Generate"}
-          </button>
+          </GlassButton>
         </li>
         <li>
           <span className="step-dot">2</span>
@@ -503,7 +504,7 @@ function GameTracking({ ws }: { ws: WorkspaceSummary }) {
         <pre>{config}</pre>
         <CopyField value={config} label="config" />
       </div>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -521,7 +522,7 @@ function Danger({ ws }: { ws: WorkspaceSummary }) {
     onError: (e) => toast.error(e.message),
   });
   return (
-    <section className="card section-card danger">
+    <GlassCard className="card section-card danger rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Delete workspace</h2>
@@ -530,7 +531,7 @@ function Danger({ ws }: { ws: WorkspaceSummary }) {
             bot created in Discord are kept.
           </p>
         </div>
-        <button
+        <GlassButton material="tinted"
           type="button"
           className="btn btn-danger btn-sm"
           disabled={run.isPending}
@@ -544,9 +545,9 @@ function Danger({ ws }: { ws: WorkspaceSummary }) {
           }
         >
           <Trash2 size={14} /> Delete
-        </button>
+        </GlassButton>
       </div>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -603,7 +604,7 @@ function StartHere({ ws, open }: { ws: WorkspaceSummary; open: (t: SettingsTab) 
   const done = required.filter((s) => s.done).length;
   const all = done === required.length;
   return (
-    <section className="card setup-guide">
+    <GlassCard className="card setup-guide rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>{all ? "Your workspace is set up" : "Set up your workspace"}</h2>
@@ -635,6 +636,6 @@ function StartHere({ ws, open }: { ws: WorkspaceSummary; open: (t: SettingsTab) 
           </li>
         ))}
       </ol>
-    </section>
+    </GlassCard>
   );
 }

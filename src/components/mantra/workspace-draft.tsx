@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useBlocker } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { SaveBar } from "./blocks";
 import { useSaveRecord, useUpdateWorkspace } from "@/lib/mantra/hooks";
 import type { WorkspaceSummary } from "@/lib/mantra/types";

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Unlink,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { confirmed } from "@/components/mantra/blocks";
 import { LinkedServers } from "@/components/mantra/linked-servers";
@@ -41,6 +41,7 @@ import {
   verifyRobloxGroup,
 } from "@/lib/mantra/integrations.functions";
 import { DISCORD_BOT_PERMISSIONS } from "@/lib/mantra/templates";
+import { GlassCard, GlassButton } from "@/components/liquid-glass";
 import { useWorkspace } from "@/lib/mantra/hooks";
 
 export const Route = createFileRoute("/w/$workspaceId/integrations")({
@@ -118,9 +119,9 @@ function Integrations() {
           title="Integrations"
           text="Connect your Roblox group and Discord server."
         />
-        <div className="card">
+        <GlassCard className="card rounded-[20px]">
           <p className="muted">Only workspace admins can see and change integrations.</p>
-        </div>
+        </GlassCard>
       </div>
     );
   }
@@ -218,7 +219,7 @@ function RobloxGroupSection({
   const live = d.live;
 
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Roblox groups</h2>
@@ -227,18 +228,18 @@ function RobloxGroupSection({
             people.
           </p>
         </div>
-        <button type="button" className="btn btn-light btn-sm" onClick={() => setLinkOpen(true)}>
+        <GlassButton material="tinted" type="button" className="btn btn-light btn-sm" onClick={() => setLinkOpen(true)}>
           {g.id ? "Change group" : "Link group"}
-        </button>
+        </GlassButton>
       </div>
 
       {!g.id ? (
         <div className="empty">
           <strong>No Roblox group linked</strong>
           <p>Link your group to see ranks and promote people.</p>
-          <button type="button" className="btn btn-dark btn-sm" onClick={() => setLinkOpen(true)}>
+          <GlassButton material="clear" type="button" className="btn btn-dark btn-sm" onClick={() => setLinkOpen(true)}>
             Link group
-          </button>
+          </GlassButton>
         </div>
       ) : (
         <>
@@ -321,44 +322,44 @@ function RobloxGroupSection({
                 </li>
               </ol>
               <div className="row wrap">
-                <button
+                <GlassButton material="clear"
                   type="button"
                   className="btn btn-dark btn-sm"
                   disabled={verifyMut.isPending}
                   onClick={() => verifyMut.mutate()}
                 >
                   <ShieldCheck size={14} /> {verifyMut.isPending ? "Checking Roblox…" : "Verify"}
-                </button>
-                <button
+                </GlassButton>
+                <GlassButton material="clear"
                   type="button"
                   className="btn btn-ghost btn-sm"
                   disabled={codeMut.isPending}
                   onClick={() => codeMut.mutate()}
                 >
                   <RefreshCw size={14} /> New code
-                </button>
+                </GlassButton>
               </div>
             </div>
           )}
 
           <div className="row wrap integration-actions">
-            <button
+            <GlassButton material="clear"
               type="button"
               className="btn btn-outline btn-sm"
               onClick={() => setKeyOpen(true)}
             >
               <KeyRound size={14} /> {g.hasApiKey ? "Replace API key" : "Add API key"}
-            </button>
-            <button
+            </GlassButton>
+            <GlassButton material="clear"
               type="button"
               className="btn btn-outline btn-sm"
               disabled={syncMut.isPending}
               onClick={() => syncMut.mutate()}
             >
               <RefreshCw size={14} /> {syncMut.isPending ? "Syncing…" : "Sync ranks"}
-            </button>
+            </GlassButton>
             {g.hasApiKey && (
-              <button
+              <GlassButton material="clear"
                 type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={dropKeyMut.isPending}
@@ -370,9 +371,9 @@ function RobloxGroupSection({
                 }
               >
                 Remove key
-              </button>
+              </GlassButton>
             )}
-            <button
+            <GlassButton material="clear"
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() =>
@@ -384,7 +385,7 @@ function RobloxGroupSection({
               }
             >
               <Unlink size={14} /> Unlink
-            </button>
+            </GlassButton>
           </div>
 
           {g.hasApiKey && (
@@ -474,9 +475,9 @@ function RobloxGroupSection({
           )}
           {linkMut.error && <ErrorNote error={linkMut.error} />}
           <div className="form-actions">
-            <button className="btn btn-dark" disabled={linkMut.isPending}>
+            <GlassButton material="clear" type="submit" className="btn btn-dark" disabled={linkMut.isPending}>
               {linkMut.isPending ? "Checking with Roblox…" : "Link group"}
-            </button>
+            </GlassButton>
           </div>
         </form>
       </Modal>
@@ -506,13 +507,13 @@ function RobloxGroupSection({
           </Field>
           {keyMut.error && <ErrorNote error={keyMut.error} />}
           <div className="form-actions">
-            <button className="btn btn-dark" disabled={keyMut.isPending}>
+            <GlassButton material="clear" type="submit" className="btn btn-dark" disabled={keyMut.isPending}>
               {keyMut.isPending ? "Checking with Roblox…" : "Check and save"}
-            </button>
+            </GlassButton>
           </div>
         </form>
       </Modal>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -523,7 +524,7 @@ function DiscordSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace
   const [codeOpen, setCodeOpen] = useState(false);
   const command = `/setup code:${ws.link_code ?? "…"}`;
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Discord servers</h2>
@@ -531,15 +532,15 @@ function DiscordSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace
         </div>
         <div className="row wrap">
           {url ? (
-            <a className="btn btn-light btn-sm" href={url} target="_blank" rel="noreferrer">
+            <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><a className="btn btn-light btn-sm" href={url} target="_blank" rel="noreferrer">
               <DiscordIcon size={14} /> Add Mantra <ArrowUpRight size={12} />
-            </a>
+            </a></GlassButton>
           ) : (
             <span className="chip chip-pending">Bot invite not configured</span>
           )}
-          <button type="button" className="btn btn-dark btn-sm" onClick={() => setCodeOpen(true)}>
+          <GlassButton material="clear" type="button" className="btn btn-dark btn-sm" onClick={() => setCodeOpen(true)}>
             Get link code
-          </button>
+          </GlassButton>
         </div>
       </div>
       <div className="stack-sm">
@@ -562,9 +563,9 @@ function DiscordSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace
               <p>Use the Add Mantra button if the bot is not in your server yet.</p>
             </div>
             {url && (
-              <a className="btn btn-light btn-sm" href={url} target="_blank" rel="noreferrer">
+              <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><a className="btn btn-light btn-sm" href={url} target="_blank" rel="noreferrer">
                 <DiscordIcon size={14} /> Add Mantra
-              </a>
+              </a></GlassButton>
             )}
           </li>
           <li>
@@ -584,7 +585,7 @@ function DiscordSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace
         </div>
         <p className="field-hint">Refresh the page after running the command.</p>
       </Modal>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -647,7 +648,7 @@ function ReportSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>
     : "";
 
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Activity reports {!d.allowed && <span className="chip chip-plan">Pro</span>}</h2>
@@ -715,9 +716,9 @@ function ReportSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>
             </div>
             {run.error && <ErrorNote error={run.error} />}
             <div className="form-actions">
-              <button className="btn btn-dark" disabled={run.isPending}>
+              <GlassButton material="clear" type="submit" className="btn btn-dark" disabled={run.isPending}>
                 {run.isPending ? "Saving…" : "Save report settings"}
-              </button>
+              </GlassButton>
             </div>
           </form>
 
@@ -740,6 +741,6 @@ function ReportSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>
           </div>
         </>
       )}
-    </section>
+    </GlassCard>
   );
 }

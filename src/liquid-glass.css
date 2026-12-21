@@ -1,0 +1,307 @@
+/* Liquid Glass bridge for Mantra.
+   The components in src/components/liquid-glass/ stay verbatim; this file only carries
+   Mantra's look onto them and gives every control the kit's plain CSS fallback look
+   before the WebGL glass draws and when WebGL2 is not available.
+   Layout, spacing and the less rounded corners (20 px cards, 12-14 px controls) stay as they were. */
+
+/* ------------------------------------------------------------ shared surfaces */
+/* Triggers and panels that carry a GlassLayer directly. */
+.glass-trigger {
+  position: relative;
+}
+.glass-trigger[data-glass-ready],
+.terms-sheet[data-glass-ready],
+.mk-nav[data-glass-ready] {
+  background: transparent;
+}
+
+/* Plain CSS fallback for cards until the glass draws (and without WebGL2). */
+.card[data-glass-host] {
+  border-radius: 20px;
+  background: rgb(var(--tc-ffffff) / 0.72);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--tc-000000) / 0.08),
+    inset 0 1px 0 rgb(var(--tc-ffffff) / 0.45),
+    0 12px 32px -22px rgb(0 0 0 / 0.35);
+}
+.card[data-glass-host]:hover {
+  background: rgb(var(--tc-ffffff) / 0.78);
+}
+
+/* Top bar and mobile tab bar fallbacks. */
+.mk-nav[data-glass-host] {
+  border-bottom-color: transparent;
+}
+.mk-nav[data-glass-host][data-glass-ready] {
+  border-bottom-color: var(--m-line);
+}
+.tabbar[data-glass-host][data-glass-ready] {
+  border-color: transparent;
+}
+
+/* Sidebar and workspace plan badge. */
+.app .side.glass-side {
+  border-radius: 22px;
+}
+.side-plan-badge {
+  width: auto;
+  min-width: 46px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: rgb(var(--tc-000000));
+  color: rgb(var(--tc-ffffff));
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Triggers that sit inside the sidebars and top bar keep their spacing. */
+.side-search.glass-trigger,
+.switcher-btn.glass-trigger,
+.sel-trigger.glass-trigger,
+.am-trigger.glass-trigger,
+.nav-portals-btn.glass-trigger {
+  position: relative;
+  overflow: hidden;
+}
+.side-search[data-glass-ready],
+.switcher-btn[data-glass-ready],
+.sel-trigger[data-glass-ready],
+.am-trigger[data-glass-ready],
+.nav-portals-btn[data-glass-ready] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Popups, menus and selects rendered as GlassCard. */
+.sel-pop-glass,
+.am,
+.menu.menu-wide,
+.nav-portals-menu {
+  border-radius: 18px;
+}
+.sel-pop-glass[data-glass-ready],
+.am[data-glass-ready],
+.menu.menu-wide[data-glass-ready],
+.nav-portals-menu[data-glass-ready] {
+  background: transparent;
+  border-color: transparent;
+}
+.sel-pop-glass[data-glass-ready] {
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------ inputs (CSS fallback) */
+/* Native fields use the kit's search-field fallback: translucent fill, frost, soft rim. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not([type="range"]):not([class*="bg-transparent"]),
+select,
+textarea,
+.blk-input {
+  border-radius: 12px;
+  background: rgb(var(--tc-ffffff) / 0.66);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--tc-000000) / 0.1),
+    inset 0 1px 0 rgb(var(--tc-ffffff) / 0.4),
+    0 4px 14px -10px rgb(0 0 0 / 0.3);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not([type="range"]):not([class*="bg-transparent"]):focus,
+select:focus,
+textarea:focus,
+.blk-input:focus {
+  background: rgb(var(--tc-ffffff) / 0.8);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(var(--tc-000000) / 0.75),
+    0 6px 18px -12px rgb(0 0 0 / 0.35);
+}
+.blk-input-glass input {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.ws-search-input {
+  width: 100%;
+}
+
+/* ------------------------------------------------------------ dialogs and confirms */
+.modal-glass {
+  width: min(480px, calc(100% - 2rem));
+  max-width: 480px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 24px;
+}
+.modal-glass.modal-wide {
+  width: min(720px, calc(100% - 2rem));
+  max-width: 720px;
+}
+.modal-glass > * {
+  min-width: 0;
+}
+.modal-glass .modal-head {
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.modal-glass-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.modal-glass-desc {
+  margin-top: 4px;
+  color: var(--m-muted);
+  font-size: 14px;
+}
+.modal-glass-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 12px;
+  color: inherit;
+  background: rgb(var(--tc-000000) / 0.06);
+}
+.modal-glass-close:hover {
+  background: rgb(var(--tc-000000) / 0.12);
+}
+
+.blk-confirm-glass {
+  align-items: flex-start;
+  gap: 10px;
+  width: min(24rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 22px;
+  border-radius: 22px;
+  text-align: left;
+}
+.blk-confirm-glass .blk-confirm-icon {
+  margin-bottom: 4px;
+}
+.blk-confirm-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.blk-confirm-body {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: rgb(var(--tc-000000) / 0.65);
+  overflow-wrap: anywhere;
+}
+.blk-confirm-glass .blk-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+.blk-glass-btn {
+  flex: 1 1 0;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.blk-confirm-glass .blk-actions .blk-glass-btn:last-child {
+  order: 2;
+}
+.blk-confirm-glass .blk-actions .blk-glass-btn:first-child {
+  order: 1;
+}
+.blk-confirm-glass .blk-input-glass {
+  width: 100%;
+}
+
+/* ------------------------------------------------------------ tabs */
+.glass-tabs {
+  justify-self: start;
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.glass-tabs::-webkit-scrollbar {
+  display: none;
+}
+.glass-tabs.glass-tabs-wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.glass-tabs [role="radio"] {
+  white-space: nowrap;
+}
+/* Tabs that still use Mantra's own segmented markup get the glass fallback look. */
+.segmented {
+  background: rgb(var(--tc-ffffff) / 0.55);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--tc-000000) / 0.08),
+    inset 0 1px 0 rgb(var(--tc-ffffff) / 0.4),
+    0 6px 18px -14px rgb(0 0 0 / 0.35);
+}
+.segmented button.is-active {
+  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.4);
+}
+
+/* ------------------------------------------------------------ switches, checkboxes */
+.toggle-glass {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.blk-check-glass {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.blk-check-glass.is-disabled {
+  opacity: 0.55;
+}
+.blk-check-glass .blk-check-text {
+  display: grid;
+  min-width: 0;
+}
+.blk-check-glass .blk-check-text small {
+  color: var(--m-muted);
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------ small screens */
+@media (max-width: 560px) {
+  .modal-glass,
+  .modal-glass.modal-wide,
+  .blk-confirm-glass {
+    width: calc(100vw - 1.5rem);
+    max-width: none;
+    padding: 18px;
+    border-radius: 20px;
+  }
+  .blk-glass-btn {
+    white-space: nowrap;
+  }
+  .side-plan-badge {
+    flex: none;
+  }
+}
+
+/* Reduced motion: the kit's springs stand still; keep our own states plain too. */
+@media (prefers-reduced-motion: reduce) {
+  .card[data-glass-host] {
+    animation: none;
+  }
+}

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Select } from "@/components/mantra/controls";
 import { RankRoles } from "@/components/mantra/rank-roles";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
@@ -29,6 +29,7 @@ import {
   QuotaReportSection,
 } from "@/components/mantra/bot-commands";
 import { confirmed } from "@/components/mantra/blocks";
+import { GlassButton, GlassCard, GlassTabs } from "@/components/liquid-glass";
 
 export const Route = createFileRoute("/w/$workspaceId/bot")({
   head: () => ({ meta: [{ title: "Mantra Bot & roles" }, { name: "robots", content: "noindex" }] }),
@@ -97,19 +98,13 @@ function BotPage() {
           <span>Only admins can change bot settings.</span>
         </div>
       )}
-      <div className="segmented bot-tabs" role="tablist">
-        {BOT_TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? "is-active" : ""}
-            onClick={() => go(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <GlassTabs
+        aria-label="Bot sections"
+        className="bot-tabs glass-tabs"
+        value={tab}
+        onValueChange={(next) => go(next)}
+        options={BOT_TABS.map((t) => ({ value: t.id, label: t.label }))}
+      />
       <p className="tab-explainer">{BOT_TABS.find((t) => t.id === tab)?.text}</p>
       {tab === "commands" && (
         <fieldset disabled={!admin} className="bare">
@@ -202,7 +197,7 @@ function SetupGuide({ ws, go }: { ws: WorkspaceSummary; go: (t: BotTab) => void 
   const done = steps.filter((s) => s.done && !s.optional).length;
   const required = steps.filter((s) => !s.optional).length;
   return (
-    <section className="card setup-guide">
+    <GlassCard className="card setup-guide rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>{done === required ? "Your bot is set up" : "Set up your bot"}</h2>
@@ -234,7 +229,7 @@ function SetupGuide({ ws, go }: { ws: WorkspaceSummary; go: (t: BotTab) => void 
           </li>
         ))}
       </ol>
-    </section>
+    </GlassCard>
   );
 }
 
@@ -250,7 +245,7 @@ function Section({
   aside?: ReactNode;
 }) {
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>{title}</h2>
@@ -259,7 +254,7 @@ function Section({
         {aside}
       </div>
       {children}
-    </section>
+    </GlassCard>
   );
 }
 
@@ -311,9 +306,9 @@ function Connection({ ws }: { ws: WorkspaceSummary }) {
               <p>You need the Manage Server permission.</p>
             </div>
             {url ? (
-              <a className="btn btn-discord btn-sm" href={url} target="_blank" rel="noreferrer">
+              <GlassButton asChild material="tinted" className="btn btn-discord btn-sm"><a className="btn btn-discord btn-sm" href={url} target="_blank" rel="noreferrer">
                 <DiscordIcon size={15} /> Invite bot <ArrowUpRight size={13} />
-              </a>
+              </a></GlassButton>
             ) : (
               <span
                 className="chip chip-pending"
@@ -747,9 +742,9 @@ function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
             required
           />
         )}
-        <button className="btn btn-light btn-sm" disabled={save.isPending || !min || !role}>
+        <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" disabled={save.isPending || !min || !role}>
           <Plus size={14} /> Add bind
-        </button>
+        </GlassButton>
       </form>
     </Section>
   );
@@ -787,10 +782,10 @@ function MemberSync({ ws }: { ws: WorkspaceSummary }) {
       title="Member sync"
       text="Re-checks every member of your server: verified role, rank binds and nickname. Use it after changing binds."
       aside={
-        <button
+        <GlassButton material="clear" type="submit"
           className="btn btn-outline btn-sm"
-          disabled={!ws.bot_connected_at || queue.isPending || running}
-          title={ws.bot_connected_at ? undefined : "Connect the bot first"}
+          disabled={!ws.bot_connected_at || queue.isPending || !!running}
+          {...(ws.bot_connected_at ? {} : { title: "Connect the bot first" })}
           onClick={() =>
             queue.mutate(
               { values: { kind: "sync_all", payload: {} } },
@@ -800,7 +795,7 @@ function MemberSync({ ws }: { ws: WorkspaceSummary }) {
         >
           <RefreshCw size={14} className={running ? "spin" : ""} />{" "}
           {running ? "Syncing…" : "Sync all members"}
-        </button>
+        </GlassButton>
       }
     >
       {jobs.data?.length ? (
@@ -847,9 +842,9 @@ function AltLock({ ws }: { ws: WorkspaceSummary }) {
             Pro also adds <code>/update everyone</code> and <code>/update role</code>, so you can
             refresh a whole rank or server in one go.
           </span>
-          <Link to="/pricing" className="btn btn-light btn-sm">
+          <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/pricing" className="btn btn-light btn-sm">
             See Pro
-          </Link>
+          </Link></GlassButton>
         </div>
       )}
       <div className={`settings-list ${ws.alt_lock_enabled ? "" : "is-dim"}`}>

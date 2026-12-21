@@ -22,6 +22,7 @@
 @import "./modportal.css";
 @import "./motion.css";
 @import "./workspace.css";
+@import "./liquid-glass.css";
 
 @custom-variant dark (&:is(.dark *));
 

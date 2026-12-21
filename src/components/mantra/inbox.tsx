@@ -18,6 +18,7 @@ import {
   markNotifications,
   type Notification,
 } from "@/lib/mantra/platform.functions";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 const ICONS: Record<string, typeof BellRing> = {
   support: LifeBuoy,
@@ -59,7 +60,7 @@ export function Inbox() {
       />
     );
   return (
-    <section className="card inbox">
+    <GlassCard className="card inbox rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>Inbox</h2>
@@ -67,11 +68,11 @@ export function Inbox() {
         </div>
         <div className="page-actions">
           {unread > 0 && (
-            <button className="btn btn-outline btn-sm" onClick={() => run.mutate({})}>
+            <GlassButton material="clear" type="submit" className="btn btn-outline btn-sm" onClick={() => run.mutate({})}>
               <CheckCheck size={14} /> Mark all read
-            </button>
+            </GlassButton>
           )}
-          <button
+          <GlassButton material="clear" type="submit"
             className="btn btn-ghost btn-sm"
             onClick={() =>
               run.mutate({ ids: items.filter((n) => n.read_at).map((n) => n.id), remove: true })
@@ -79,7 +80,7 @@ export function Inbox() {
             disabled={!items.some((n) => n.read_at)}
           >
             <Trash2 size={14} /> Clear read
-          </button>
+          </GlassButton>
         </div>
       </div>
       <div className="inbox-list">
@@ -92,7 +93,7 @@ export function Inbox() {
           />
         ))}
       </div>
-    </section>
+    </GlassCard>
   );
 }
 

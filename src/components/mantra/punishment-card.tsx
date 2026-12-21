@@ -11,11 +11,12 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { timeAgo } from "./ui";
 import { asked } from "./blocks";
 import { ActionPill, Face, StatusPill } from "./mod-kit";
 import { addEvidence, decidePunishment, removeEvidence } from "@/lib/mantra/moderation.functions";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import type { AdonisLog, ReviewStatus } from "@/lib/mantra/types";
 
 export const REVIEW_LABEL: Record<ReviewStatus, [string, string]> = {
@@ -111,7 +112,7 @@ export function PunishmentCard({
   const created = new Date(log.created_at);
 
   return (
-    <article className={`mp-card is-${status}`}>
+    <GlassCard className={`mp-card is-${status} rounded-[20px]`}>
       <div className="mp-card-head">
         <Face src={avatar} name={log.target_username} size={42} />
         <div className="mp-row-main">
@@ -202,14 +203,14 @@ export function PunishmentCard({
                 upload.mutate({ file: { name: file.name, dataUrl: await readFile(file) } });
               }}
             />
-            <button
+            <GlassButton material="clear"
               type="button"
               className="mp-btn is-outline"
               disabled={upload.isPending}
               onClick={() => fileRef.current?.click()}
             >
               <Upload size={14} /> {upload.isPending ? "Uploading…" : "Upload screenshot or clip"}
-            </button>
+            </GlassButton>
             <form
               className="mp-link-form"
               onSubmit={(e) => {
@@ -224,9 +225,9 @@ export function PunishmentCard({
                 aria-label="Evidence link"
                 onChange={(e) => setLink(e.target.value)}
               />
-              <button className="mp-btn is-ghost" disabled={!link.trim() || upload.isPending}>
+              <GlassButton material="clear" type="submit" className="mp-btn is-ghost" disabled={!link.trim() || upload.isPending}>
                 Add
-              </button>
+              </GlassButton>
             </form>
           </div>
         )}
@@ -276,7 +277,7 @@ export function PunishmentCard({
               : "Approve keeps it. Decline undoes it in the game."}
           </span>
           <div className="mp-card-actions">
-            <button
+            <GlassButton material="tinted"
               type="button"
               className="mp-btn is-outline is-danger"
               disabled={decision.isPending}
@@ -292,8 +293,8 @@ export function PunishmentCard({
               }
             >
               <X size={14} /> Decline
-            </button>
-            <button
+            </GlassButton>
+            <GlassButton material="tinted"
               type="button"
               className="mp-btn is-primary"
               disabled={decision.isPending || !evidence.length}
@@ -307,10 +308,10 @@ export function PunishmentCard({
               }
             >
               <Check size={14} /> Approve
-            </button>
+            </GlassButton>
           </div>
         </div>
       )}
-    </article>
+    </GlassCard>
   );
 }

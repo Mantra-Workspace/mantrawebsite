@@ -42,7 +42,7 @@ import {
   SiteTab,
   TeamTab,
 } from "@/components/mantra/admin-site";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useDisplayName } from "@/components/mantra/user-menu";

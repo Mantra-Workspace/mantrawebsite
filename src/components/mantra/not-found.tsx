@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, LayoutGrid, LifeBuoy, LogIn } from "lucide-react";
 import { SiteFooter, SiteNav } from "./site-chrome";
+import { GlassButton } from "@/components/liquid-glass";
 
 /** One 404 design used by the root route and every page that can hit "not found". */
 export function NotFoundPage({
@@ -40,9 +41,9 @@ export function NotFoundPage({
             </Link>
           ))}
         </div>
-        <Link to="/" className="btn btn-light">
+        <GlassButton asChild material="tinted" className="btn btn-light"><Link to="/" className="btn btn-light">
           <ArrowLeft size={15} /> Go home
-        </Link>
+        </Link></GlassButton>
       </main>
       <SiteFooter />
     </div>

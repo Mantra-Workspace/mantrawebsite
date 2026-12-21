@@ -7,6 +7,7 @@ import { useMantraAuth } from "@/components/mantra/auth-context";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { WallPost } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 export const Route = createFileRoute("/w/$workspaceId/wall")({
   head: () => ({ meta: [{ title: "Mantra Wall" }, { name: "robots", content: "noindex" }] }),
@@ -55,9 +56,9 @@ function WallPage() {
               e.currentTarget.form?.requestSubmit();
           }}
         />
-        <button className="btn btn-light btn-sm" disabled={!text.trim() || save.isPending}>
+        <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" disabled={!text.trim() || save.isPending}>
           <Send size={14} /> Post
-        </button>
+        </GlassButton>
       </form>
 
       {posts.error ? (
@@ -73,7 +74,7 @@ function WallPage() {
       ) : (
         <div className="feed">
           {sorted.map((p) => (
-            <article key={p.id} className={`card post ${p.pinned ? "is-pinned" : ""}`}>
+            <GlassCard key={p.id} className={`card post ${p.pinned ? "is-pinned" : ""} rounded-[20px]`}>
               <div className="post-head">
                 <Avatar name={p.author_name} size={32} />
                 <strong>{p.author_name}</strong>
@@ -111,7 +112,7 @@ function WallPage() {
                 </span>
               </div>
               <p className="post-body">{p.content}</p>
-            </article>
+            </GlassCard>
           ))}
         </div>
       )}

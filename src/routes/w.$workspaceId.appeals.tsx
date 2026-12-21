@@ -14,7 +14,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorNote, timeAgo } from "@/components/mantra/ui";
 import { asked } from "@/components/mantra/blocks";
 import {
@@ -35,6 +35,7 @@ import {
   ListSkeleton,
 } from "@/components/mantra/mod-kit";
 import { decideAppeal, listAppeals, type AppealRow } from "@/lib/mantra/moderation.functions";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import { useWorkspace } from "@/lib/mantra/hooks";
 
 // Players asking for a punishment to be undone. Accepting undoes it, declining keeps it.
@@ -102,18 +103,18 @@ function AppealsPage() {
         text="Players who think a punishment was unfair can ask for it to be undone. Read their side next to the original action, then accept to undo it or decline to keep it."
         actions={
           <>
-            <button type="button" className="mp-btn is-outline" onClick={() => void copy()}>
+            <GlassButton material="clear" type="button" className="mp-btn is-outline" onClick={() => void copy()}>
               {copied ? <Check size={14} /> : <Copy size={14} />} Copy appeal link
-            </button>
+            </GlassButton>
             {allowedRank && (
-              <button
+              <GlassButton material="clear"
                 type="button"
                 className="mp-btn is-outline"
                 onClick={() => void q.refetch()}
                 disabled={q.isFetching}
               >
                 <RefreshCw size={14} className={q.isFetching ? "spin" : ""} /> Refresh
-              </button>
+              </GlassButton>
             )}
           </>
         }
@@ -132,9 +133,9 @@ function AppealsPage() {
           title="Appeals are part of Pro"
           text="Punished players sign in with Roblox and Discord and appeal right from Mantra, even if they aren't in your workspace."
           action={
-            <Link to="/pricing" className="mp-btn is-ghost">
+            <GlassButton asChild material="clear" className="mp-btn is-ghost"><Link to="/pricing" className="mp-btn is-ghost">
               See Pro
-            </Link>
+            </Link></GlassButton>
           }
         />
       ) : (
@@ -147,13 +148,13 @@ function AppealsPage() {
               text={`The oldest came in ${timeAgo(oldest.created_at)}.`}
               action={
                 tab !== "pending" ? (
-                  <button
+                  <GlassButton material="clear"
                     type="button"
                     className="mp-btn is-ghost"
                     onClick={() => setTab("pending")}
                   >
                     Show them
-                  </button>
+                  </GlassButton>
                 ) : undefined
               }
             />
@@ -311,7 +312,7 @@ function AppealCard({
   const evidence = act?.source === "game" ? (act.log.evidence ?? []) : [];
   const [label, tone] = APPEAL_PILL[a.status] ?? ["Waiting", "amber"];
   return (
-    <article className={`mp-card is-${a.status}`}>
+    <GlassCard className={`mp-card is-${a.status} rounded-[20px]`}>
       <div className="mp-card-head">
         <Face src={avatar} name={a.roblox_username} size={42} />
         <div className="mp-row-main">
@@ -374,7 +375,7 @@ function AppealCard({
         <div className="mp-card-foot">
           <span className="mp-foot-hint">Accepting undoes the punishment. Declining keeps it.</span>
           <div className="mp-card-actions">
-            <button
+            <GlassButton material="tinted"
               type="button"
               className="mp-btn is-outline is-danger"
               disabled={run.isPending}
@@ -391,8 +392,8 @@ function AppealCard({
               }
             >
               <X size={14} /> Decline
-            </button>
-            <button
+            </GlassButton>
+            <GlassButton material="tinted"
               type="button"
               className="mp-btn is-primary"
               disabled={run.isPending}
@@ -409,10 +410,10 @@ function AppealCard({
               }
             >
               <Check size={14} /> Accept and undo
-            </button>
+            </GlassButton>
           </div>
         </div>
       )}
-    </article>
+    </GlassCard>
   );
 }

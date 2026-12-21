@@ -4,11 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { songArtwork } from "@/lib/mantra/music.functions";
 import { ArrowDown, ArrowUp, ExternalLink, Music, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Field, Toggle } from "./ui";
 import { SaveBar } from "./blocks";
 import { useUpdateWorkspace } from "@/lib/mantra/hooks";
 import type { MusicTrack, WorkspaceSummary } from "@/lib/mantra/types";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 /** The song for today: everyone sees the same one, and it changes at midnight. */
 function todays(tracks: MusicTrack[]) {
@@ -77,7 +78,7 @@ export function MusicCornerCard({ ws }: { ws: WorkspaceSummary }) {
   const spotify = url.includes("spotify");
   const pic = t.cover ?? cover.data?.cover ?? null;
   return (
-    <section className="card music-card">
+    <GlassCard className="card music-card rounded-[20px]">
       <span className="eyebrow">
         <Music size={13} /> Music Corner, today's song
       </span>
@@ -94,9 +95,9 @@ export function MusicCornerCard({ ws }: { ws: WorkspaceSummary }) {
           <strong>{t.title}</strong>
           <small>{t.artist}</small>
         </div>
-        <a className="btn btn-light btn-sm" href={url} target="_blank" rel="noreferrer">
+        <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><a className="btn btn-light btn-sm" href={url} target="_blank" rel="noreferrer">
           {spotify ? "Play on Spotify" : "Listen"} <ExternalLink size={13} />
-        </a>
+        </a></GlassButton>
       </div>
       {!own && ws.my_perms.admin && (
         <small className="muted">
@@ -107,7 +108,7 @@ export function MusicCornerCard({ ws }: { ws: WorkspaceSummary }) {
           .
         </small>
       )}
-    </section>
+    </GlassCard>
   );
 }
 
@@ -159,7 +160,7 @@ export function MusicCornerSettings({ ws }: { ws: WorkspaceSummary }) {
   }
 
   return (
-    <section className="card section-card">
+    <GlassCard className="card section-card rounded-[20px]">
       <div className="card-head">
         <div>
           <h2>
@@ -249,14 +250,14 @@ export function MusicCornerSettings({ ws }: { ws: WorkspaceSummary }) {
           </div>
         ))}
         {!tracks.length && <p className="muted">No songs yet.</p>}
-        <button
+        <GlassButton material="clear"
           type="button"
           className="btn btn-outline btn-sm"
           disabled={tracks.length >= 60}
           onClick={() => setTracks((t) => [...t, { ...blank }])}
         >
           <Plus size={14} /> Add a song
-        </button>
+        </GlassButton>
       </div>
       <SaveBar
         dirty={dirty}
@@ -268,6 +269,6 @@ export function MusicCornerSettings({ ws }: { ws: WorkspaceSummary }) {
           setTracks(ws.music_tracks);
         }}
       />
-    </section>
+    </GlassCard>
   );
 }

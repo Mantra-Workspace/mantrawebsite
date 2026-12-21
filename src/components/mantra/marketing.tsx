@@ -27,6 +27,7 @@ import {
   planLabel,
   type PlanLimits,
 } from "@/lib/mantra/site.functions";
+import { GlassButton } from "@/components/liquid-glass";
 
 // Marketing sections shared by the home page and the Features, Pricing and Mantra pages.
 
@@ -220,9 +221,9 @@ export function BotSection() {
               </li>
             ))}
           </ul>
-          <Link to="/auth" className="btn btn-light">
+          <GlassButton asChild material="tinted" className="btn btn-light"><Link to="/auth" className="btn btn-light">
             Add the bot <ArrowRight size={15} />
-          </Link>
+          </Link></GlassButton>
         </div>
         <div className="bot-explain reveal">
           {botFeatures.map((f) => (
@@ -387,7 +388,7 @@ export function PricingSection({ head = true }: { head?: boolean }) {
               </ul>
               {paid ? (
                 // Opens the pricing page's "Ask about" form, which needs no account.
-                <button
+                <GlassButton material="clear"
                   type="button"
                   className="btn btn-outline btn-block"
                   onClick={() =>
@@ -397,11 +398,11 @@ export function PricingSection({ head = true }: { head?: boolean }) {
                   }
                 >
                   Ask about {planLabel(p)}
-                </button>
+                </GlassButton>
               ) : (
-                <Link to="/auth" className="btn btn-light btn-block">
+                <GlassButton asChild material="tinted" className="btn btn-light btn-block"><Link to="/auth" className="btn btn-light btn-block">
                   Start for free
-                </Link>
+                </Link></GlassButton>
               )}
             </article>
           );
@@ -427,9 +428,9 @@ export function PricingSection({ head = true }: { head?: boolean }) {
                 <Check size={15} /> One price for several groups
               </li>
             </ul>
-            <Link to="/support" search={{ topic: "billing" }} className="btn btn-outline btn-block">
+            <GlassButton asChild material="clear" className="btn btn-outline btn-block"><Link to="/support" search={{ topic: "billing" }} className="btn btn-outline btn-block">
               Build a custom plan
-            </Link>
+            </Link></GlassButton>
           </article>
         )}
       </div>
@@ -491,12 +492,12 @@ export function CtaSection() {
       <h2>Give it a go</h2>
       <p>Free to start. Upgrade when your team grows.</p>
       <div className="hero-actions">
-        <Link to="/auth" className="btn btn-light btn-lg">
+        <GlassButton asChild material="tinted" className="btn btn-light btn-lg"><Link to="/auth" className="btn btn-light btn-lg">
           Sign Up <ArrowRight size={16} />
-        </Link>
-        <Link to="/features" className="btn btn-ghost btn-lg">
+        </Link></GlassButton>
+        <GlassButton asChild material="clear" className="btn btn-ghost btn-lg"><Link to="/features" className="btn btn-ghost btn-lg">
           See features
-        </Link>
+        </Link></GlassButton>
       </div>
     </section>
   );
