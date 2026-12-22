@@ -2137,3 +2137,166 @@ select[data-needs-fix] {
   background: none;
   color: var(--m-text);
 }
+
+/* ------------------------------------------------------------ beta badge */
+.mk-brand-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+}
+button.mk-beta {
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+button.mk-beta:hover {
+  background: rgb(var(--tc-000000) / 0.05);
+}
+.mk-beta.is-away {
+  visibility: hidden;
+}
+.mk-beta.is-landing {
+  animation: beta-land 640ms cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes beta-land {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--tc-000000) / 0.35);
+    transform: scale(0.86);
+  }
+  45% {
+    transform: scale(1.12);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgb(var(--tc-000000) / 0);
+    transform: none;
+  }
+}
+.beta-show {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+  color: rgb(var(--tc-000000));
+  cursor: pointer;
+}
+.beta-show::before {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--tc-ffffff) / 0.985);
+  content: "";
+  animation: blk-fade 260ms ease both;
+  transition: opacity 620ms ease;
+}
+.beta-show.is-leaving::before {
+  opacity: 0;
+}
+.beta-show svg {
+  position: relative;
+  width: min(620px, 82vw);
+  overflow: visible;
+  will-change: transform;
+}
+.beta-show path {
+  stroke: currentColor;
+  stroke-width: 19;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1.2;
+  animation: beta-draw both cubic-bezier(0.6, 0, 0.2, 1);
+}
+.beta-show .beta-line {
+  stroke-width: 9;
+}
+.beta-show.is-leaving .beta-line {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+@keyframes beta-draw {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  2% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ------------------------------------------------------------ connect accounts */
+.connect-list {
+  display: grid;
+  gap: 10px;
+}
+.connect-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 14px 12px 18px;
+  border: 1px solid #d6d6d6;
+  border-radius: 16px;
+  background: #fff;
+  color: #000;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.connect-row:hover:not(:disabled) {
+  border-color: #000;
+}
+.connect-row > svg {
+  flex: none;
+}
+.connect-row > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.connect-row strong {
+  font-size: 16px;
+  font-weight: 650;
+}
+.connect-row small {
+  overflow: hidden;
+  color: #555;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.connect-row b {
+  padding: 9px 14px;
+  border-radius: 11px;
+  background: #000;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.connect-row:disabled {
+  cursor: default;
+}
+.connect-row.is-on {
+  border-color: transparent;
+  background: #f3f3f3;
+}
+.connect-row.is-on > svg:last-child {
+  color: #12924f;
+}
+.connect-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.connect-note {
+  margin: 0;
+  color: #666;
+  font-size: 13px;
+}
+.connect-sheet .terms-pill {
+  padding: 8px 14px;
+}

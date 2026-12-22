@@ -85,11 +85,11 @@ type Busy = Provider | Mode | "local" | null;
 const COPY: Record<Mode, { title: string; sub: string }> = {
   login: {
     title: "Welcome Back.",
-    sub: "Log in with your email address and password.",
+    sub: "Log in with Discord and Roblox, or with your email.",
   },
   signup: {
     title: "Create Your Account.",
-    sub: "Sign up with your name, email address and a password.",
+    sub: "Use Discord and Roblox, or start with your email. You'll connect both either way.",
   },
 };
 
@@ -176,9 +176,11 @@ function Auth() {
     }
   }
 
+  // Signed in already: move on, unless a PIN is still to be entered here.
+  const waiting = busy === "login" || !!emailPin || state.isPending || pending?.step === "pin";
   useEffect(() => {
-    if (ready && user) navigate({ to: next ?? "/dashboard" });
-  }, [ready, user, next, navigate]);
+    if (ready && user && !waiting) navigate({ to: next ?? "/dashboard" });
+  }, [ready, user, waiting, next, navigate]);
 
   useEffect(() => {
     setMode(modeParam === "signup" ? "signup" : "login");
@@ -703,34 +705,6 @@ function Auth() {
                         </button>
                       </form>
                     )}
-                  </>
-                )}
-                {step === 1 && (
-                  <>
-                    <div className="auth__divider" aria-hidden="true">
-                      <span>or continue with</span>
-                    </div>
-                    <div className="auth__social">
-                      {(["discord", "roblox"] as const).map((p) => {
-                        const Icon = ICONS[p];
-                        return (
-                          <button
-                            key={p}
-                            className="auth__social-btn"
-                            type="button"
-                            disabled={!!busy || state.isPending}
-                            onClick={() => go(p)}
-                          >
-                            {busy === p ? (
-                              <Loader2 size={16} className="spin" aria-hidden="true" />
-                            ) : (
-                              <Icon size={16} />
-                            )}
-                            {busy === p ? "Redirecting…" : `Continue with ${NAMES[p]}`}
-                          </button>
-                        );
-                      })}
-                    </div>
                   </>
                 )}
               </>

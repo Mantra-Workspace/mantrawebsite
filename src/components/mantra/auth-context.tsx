@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionUser } from "@/lib/mantra/session.functions";
+import { hasBoth } from "@/lib/mantra/connected";
 import { activeSuspension, readModeration, type Suspension } from "@/lib/mantra/account-mod";
 
 export type MantraUser = {
@@ -10,6 +11,8 @@ export type MantraUser = {
   email?: string | null;
   user_metadata?: Record<string, unknown>;
   suspension?: Suspension | null;
+  /** An email account that may still have to connect Roblox and Discord. */
+  mustConnect?: boolean;
   identities?: { provider: string; id: string; identity_data?: { [key: string]: unknown } }[];
 };
 
@@ -17,7 +20,11 @@ export type MantraUser = {
 function fromSupabase(user: unknown): MantraUser | null {
   if (!user) return null;
   const u = user as MantraUser & { app_metadata?: unknown };
-  return { ...u, suspension: activeSuspension(readModeration(u.app_metadata)) };
+  return {
+    ...u,
+    suspension: activeSuspension(readModeration(u.app_metadata)),
+    mustConnect: !hasBoth(u.app_metadata),
+  };
 }
 
 const AuthContext = createContext<{ user: MantraUser | null; ready: boolean }>({

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { Brand } from "./brand";
+import { BetaBadge } from "./beta-badge";
 import { useMantraAuth } from "./auth-context";
 import { UserMenu } from "./user-menu";
 import { useQuery } from "@tanstack/react-query";
@@ -153,23 +154,25 @@ export function SiteNav() {
   return (
     <header className={`mk-nav ${scrolled || open ? "is-scrolled" : ""} ${open ? "is-open" : ""}`}>
       <div className="mk-nav__inner">
-        <Link
-          to="/"
-          className="mk-brand"
-          aria-label="Mantra home"
-          translate="no"
-          onClick={() => setOpen(false)}
-        >
-          <img
-            src="/logo.png"
-            alt="Mantra"
-            width={412}
-            height={85}
-            fetchPriority="high"
-            decoding="async"
-          />
-          <span className="mk-beta">Beta 1.0</span>
-        </Link>
+        <div className="mk-brand-row">
+          <Link
+            to="/"
+            className="mk-brand"
+            aria-label="Mantra home"
+            translate="no"
+            onClick={() => setOpen(false)}
+          >
+            <img
+              src="/logo.png"
+              alt="Mantra"
+              width={412}
+              height={85}
+              fetchPriority="high"
+              decoding="async"
+            />
+          </Link>
+          <BetaBadge />
+        </div>
         <nav className="mk-nav__links" aria-label="Primary">
           {links.map((l) => (
             <Link key={l.to} to={l.to} className={path === l.to ? "is-active" : ""}>

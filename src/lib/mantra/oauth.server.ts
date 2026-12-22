@@ -2,6 +2,7 @@ import { activeSuspension, readModeration, type Suspension } from "./account-mod
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "./public-env.server";
 import { hasPin } from "./pin.server";
+import { LINKS_KEY, hasBoth } from "./connected";
 import { LOCAL_ADMIN_ID } from "./local-dev";
 import { localAdminUser } from "./local-dev.server";
 
@@ -382,14 +383,14 @@ function metadataFor(profile: OAuthProfile) {
 
 type Admin = ReturnType<typeof service>;
 
-async function findUserByMetadata(admin: Admin, key: string, value: string) {
+async function findUserByMetadata(admin: Admin, key: string, value: string, except?: string) {
   for (let page = 1; page <= 50; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw new Error("Accounts could not be loaded. Try again.");
     const users = data.users ?? [];
     const hit = users.find((u) => {
       const m = (u.user_metadata ?? {}) as Record<string, unknown>;
-      return m[key] === value;
+      return m[key] === value && u.id !== except;
     });
     if (hit) return hit;
     if (users.length < 1000) break;
@@ -592,7 +593,9 @@ const PENDING_MINUTES = 15;
 
 type PendingLogin =
   | { step: "second"; first: OAuthProfile; next: string; exp: number }
-  | { step: "pin"; uid: string; provider: Provider; next: string; name: string; exp: number };
+  | { step: "pin"; uid: string; provider: Provider; next: string; name: string; exp: number }
+  // Signed in with email, now connecting both. Nothing is saved until both have answered.
+  | { step: "email"; uid: string; first: OAuthProfile | null; next: string; exp: number };
 
 export type PendingLoginInfo =
   | {
@@ -620,7 +623,8 @@ async function readPending(request: Request) {
 /** What the sign-in page should ask for next, if a sign-in is half done. */
 export async function getPendingLogin(request: Request): Promise<PendingLoginInfo | null> {
   const p = await readPending(request);
-  if (!p) return null;
+  // Email accounts finish connecting on their own screen, not the sign-in page.
+  if (!p || p.step === "email") return null;
   if (p.step === "second") {
     return {
       step: "second",
@@ -673,13 +677,142 @@ async function accountForPair(a: OAuthProfile, b: OAuthProfile) {
   const other = start === discord ? roblox : discord;
   const user = await findOrCreateUser(start);
   await linkProviderToUser(user.id, other);
+  await saveLinks(admin, user.id, discord, roblox);
   return user.id;
+}
+
+/** Records that both logins were proven, where only the server can write. */
+async function saveLinks(admin: Admin, uid: string, discord: OAuthProfile, roblox: OAuthProfile) {
+  const { data } = await admin.auth.admin.getUserById(uid);
+  const { error } = await admin.auth.admin.updateUserById(uid, {
+    app_metadata: {
+      ...(data?.user?.app_metadata ?? {}),
+      [LINKS_KEY]: { discord: discord.providerId, roblox: roblox.providerId },
+    },
+  });
+  if (error) throw new Error("Your account could not be updated. Try again.");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Email accounts: connecting Roblox and Discord is part of signing in
+// ---------------------------------------------------------------------------------------------
+
+/** Whether an email account still has to connect them. Off while either login isn't set up. */
+export function mustConnect(appMetadata: unknown) {
+  const ready =
+    !!discordConfig().clientSecret && !!robloxConfig().clientId && !!robloxConfig().clientSecret;
+  return ready && !hasBoth(appMetadata);
+}
+
+/** Remembers which email account is connecting, keeping a half that is already done. */
+export async function emailConnectCookie(request: Request, uid: string, next: string) {
+  const p = await readPending(request);
+  return pendingCookie(
+    {
+      step: "email",
+      uid,
+      first: p?.step === "email" && p.uid === uid ? p.first : null,
+      next: safeNext(next, "/dashboard"),
+      exp: Date.now() + PENDING_MINUTES * 60000,
+    },
+    request,
+  );
+}
+
+/** The half this email account has already connected, if any. */
+export async function emailConnectState(request: Request, uid: string) {
+  const p = await readPending(request);
+  if (p?.step !== "email" || p.uid !== uid || !p.first) return null;
+  return { provider: p.first.provider, name: p.first.displayName || p.first.username };
+}
+
+/**
+ * Both are proven, so whoever holds them may use any account they already had: it moves into
+ * this one. Accounts with a PIN or a suspension are left alone, as this would skip both.
+ */
+async function connectEmailAccount(uid: string, a: OAuthProfile, b: OAuthProfile) {
+  const admin = service();
+  const discord = a.provider === "discord" ? a : b;
+  const roblox = a.provider === "roblox" ? a : b;
+  const { data: mine, error } = await admin.auth.admin.getUserById(uid);
+  if (error || !mine.user) throw new Error("Please sign in again.");
+  const pairs = [
+    [discord, roblox],
+    [roblox, discord],
+  ] as const;
+  // Check everything first, so a refusal leaves every account as it was.
+  for (const [p, partner] of pairs) {
+    const other = await findUserByMetadata(admin, `${p.provider}_id`, p.providerId, uid);
+    if (!other) continue;
+    const linked = (other.user_metadata as Record<string, unknown> | null)?.[
+      `${partner.provider}_id`
+    ];
+    if (linked && String(linked) !== partner.providerId)
+      throw new Error(
+        `That ${label(p.provider)} account is already linked to a different ${label(partner.provider)} account. Use the pair that belongs together.`,
+      );
+    if (activeSuspension(readModeration(other.app_metadata)))
+      throw new Error(`The Mantra account for that ${label(p.provider)} login is suspended.`);
+    if (await hasPin(other.id))
+      throw new Error(
+        `That ${label(p.provider)} login already has a Mantra account with a PIN. Sign out, then log in with ${label(p.provider)} instead.`,
+      );
+  }
+  for (const [p] of pairs) {
+    const other = await findUserByMetadata(admin, `${p.provider}_id`, p.providerId, uid);
+    if (other) await mergeAccountInto(admin, other, uid, p.provider);
+  }
+  const meta = (mine.user.user_metadata ?? {}) as Record<string, unknown>;
+  const name = typeof meta["full_name"] === "string" ? meta["full_name"].trim() : "";
+  const shown = { ...roblox, displayName: name || roblox.displayName };
+  const merged = { ...meta, ...metadataFor(discord), ...metadataFor(shown) };
+  const { error: upError } = await admin.auth.admin.updateUserById(uid, { user_metadata: merged });
+  if (upError) throw new Error("Your account could not be updated. Try again.");
+  await updateProfileRow(admin, uid, shown);
+  await saveVerifiedLink(admin, uid, merged);
+  await saveLinks(admin, uid, discord, roblox);
+}
+
+/** Adds a message for the connect screen to the page it sits on. */
+function withParam(path: string, key: string, value: string) {
+  const url = new URL(path, "http://mantra.local");
+  url.searchParams.set(key, value);
+  return url.pathname + url.search + url.hash;
+}
+
+/** A provider answered while an email account is connecting. */
+async function continueEmailConnect(
+  request: Request,
+  pending: Extract<PendingLogin, { step: "email" }>,
+  profile: OAuthProfile,
+) {
+  const clearOAuth = cookie(OAUTH_COOKIE, "", 0, request);
+  const { first, uid, next } = pending;
+  if (!first || first.provider === profile.provider) {
+    const token = await pendingCookie(
+      { ...pending, first: profile, exp: Date.now() + PENDING_MINUTES * 60000 },
+      request,
+    );
+    return redirect(next, [clearOAuth, token]);
+  }
+  try {
+    await connectEmailAccount(uid, first, profile);
+  } catch (e) {
+    // Start both again: one of the two is the wrong account.
+    const message = e instanceof Error ? e.message : "That didn't work. Try again.";
+    return redirect(withParam(next, "connect_error", message), [
+      clearOAuth,
+      clearPendingCookieHeader(request),
+    ]);
+  }
+  return finishLogin(request, uid, profile.provider, next, first.displayName || first.username);
 }
 
 /** Called once a provider has answered during a normal (not linking) sign-in. */
 async function continueLogin(request: Request, profile: OAuthProfile, next: string) {
   const clearOAuth = cookie(OAUTH_COOKIE, "", 0, request);
   const pending = await readPending(request);
+  if (pending?.step === "email") return continueEmailConnect(request, pending, profile);
   const first = pending?.step === "second" ? pending.first : null;
   if (!first || first.provider === profile.provider) {
     // First half. Remember who they are and ask for the other provider.
@@ -691,14 +824,26 @@ async function continueLogin(request: Request, profile: OAuthProfile, next: stri
     return redirect(`/auth?${q.toString()}`, [clearOAuth, token]);
   }
   const uid = await accountForPair(first, profile);
+  return finishLogin(request, uid, profile.provider, next, first.displayName || first.username);
+}
+
+/** Everything is proven: ask for the PIN if there is one, otherwise sign them in. */
+async function finishLogin(
+  request: Request,
+  uid: string,
+  provider: Provider,
+  next: string,
+  name: string,
+) {
+  const clearOAuth = cookie(OAUTH_COOKIE, "", 0, request);
   if (await hasPin(uid)) {
     const token = await pendingCookie(
       {
         step: "pin",
         uid,
-        provider: profile.provider,
+        provider,
         next,
-        name: first.displayName || first.username,
+        name,
         exp: Date.now() + PENDING_MINUTES * 60000,
       },
       request,
@@ -709,7 +854,7 @@ async function continueLogin(request: Request, profile: OAuthProfile, next: stri
   return redirect(next, [
     clearOAuth,
     clearPendingCookieHeader(request),
-    await sessionCookieHeader(uid, profile.provider, request),
+    await sessionCookieHeader(uid, provider, request),
   ]);
 }
 
@@ -779,8 +924,14 @@ async function finishOAuth(request: Request, provider: Provider) {
     uid: string | null;
   }>(cookies[OAUTH_COOKIE]);
   const clearOAuth = cookie(OAUTH_COOKIE, "", 0, request);
+  const connecting = await readPending(request);
   const fail = (message: string) =>
-    redirect(`/auth?error=${encodeURIComponent(message)}`, [clearOAuth]);
+    redirect(
+      connecting?.step === "email"
+        ? withParam(connecting.next, "connect_error", message)
+        : `/auth?error=${encodeURIComponent(message)}`,
+      [clearOAuth],
+    );
   const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error");
   if (providerError) return fail(providerError);
   const code = url.searchParams.get("code");

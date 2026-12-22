@@ -16,6 +16,7 @@ import { socialMeta } from "@/lib/seo";
 import { MaintenanceGate } from "@/components/mantra/maintenance";
 import { SuspendedGate } from "@/components/mantra/suspended";
 import { ConfirmHost } from "@/components/mantra/blocks";
+import { ConnectGate } from "@/components/mantra/connect-gate";
 import { FieldCheck } from "@/components/mantra/field-check";
 import { TermsGate } from "@/components/mantra/terms-sheet";
 import { NotificationPopups } from "@/components/mantra/notification-popups";
@@ -194,7 +195,9 @@ function RootComponent() {
       <AuthProvider>
         <MaintenanceGate>
           <SuspendedGate>
-            <Outlet />
+            <ConnectGate>
+              <Outlet />
+            </ConnectGate>
           </SuspendedGate>
         </MaintenanceGate>
         <ConfirmHost />

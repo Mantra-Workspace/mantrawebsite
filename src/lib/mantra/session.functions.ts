@@ -5,13 +5,17 @@ import { anonClient } from "./service.server";
 import {
   clearPendingCookieHeader,
   clearSessionCookieHeader,
+  emailConnectCookie,
+  emailConnectState,
   getPendingLogin,
   getSessionFromRequest,
   loadSessionUser,
+  mustConnect,
   pendingPinLogin,
   sessionCookieHeader,
 } from "./oauth.server";
 import { checkPin } from "./pin.server";
+import { requireMantraAuthConnecting } from "../mantra-auth.server";
 import { activeSuspension, readModeration, type Suspension } from "./account-mod";
 import {
   LOCAL_ADMIN_EMAIL,
@@ -50,6 +54,8 @@ export type SessionUserInfo = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   user_metadata: { [key: string]: any };
   suspension: Suspension | null;
+  /** An email account that still has to connect Roblox and Discord. */
+  mustConnect: boolean;
 };
 
 /** The signed-in user from our own session cookie, or from a Supabase session (email login). */
@@ -67,6 +73,7 @@ export const getSessionUser = createServerFn({ method: "GET" }).handler(async ()
             email: user.email,
             user_metadata: user.user_metadata as { [key: string]: unknown },
             suspension: user.suspension,
+            mustConnect: false,
           } satisfies SessionUserInfo,
         };
       }
@@ -85,6 +92,7 @@ export const getSessionUser = createServerFn({ method: "GET" }).handler(async ()
             email: data.user.email ?? null,
             user_metadata: (data.user.user_metadata ?? {}) as { [key: string]: unknown },
             suspension: activeSuspension(readModeration(data.user.app_metadata)),
+            mustConnect: mustConnect(data.user.app_metadata),
           } satisfies SessionUserInfo,
         };
       }
@@ -110,6 +118,28 @@ export const getLoginState = createServerFn({ method: "GET" }).handler(async () 
   setResponseHeader("Cache-Control", "private, no-store");
   return { pending: await getPendingLogin(getRequest()) };
 });
+
+/** Email accounts: whether Roblox and Discord are still to connect, and which half is done. */
+export const getConnectState = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuthConnecting])
+  .handler(async ({ context }) => ({
+    needed: context.mustConnect,
+    done: context.mustConnect ? await emailConnectState(getRequest(), context.userId) : null,
+  }));
+
+/** Email accounts: remember who is connecting before the browser leaves for Discord or Roblox. */
+export const startConnect = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuthConnecting])
+  .inputValidator(z.object({ next: z.string().max(500) }))
+  .handler(async ({ context, data }) => {
+    if (context.user.suspension) throw new Error("Your Mantra account is suspended.");
+    if (!context.mustConnect) return { needed: false };
+    setResponseHeader(
+      "Set-Cookie",
+      await emailConnectCookie(getRequest(), context.userId, data.next),
+    );
+    return { needed: true };
+  });
 
 /** Starts the sign-in again from the first provider. */
 export const cancelLogin = createServerFn({ method: "POST" }).handler(async () => {

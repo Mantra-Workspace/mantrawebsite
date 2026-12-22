@@ -2,7 +2,13 @@ import { createMiddleware } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { supabasePublishableKey, supabaseUrl } from "./mantra/public-env.server";
-import { getSessionFromRequest, loadSessionUser, type SessionUser } from "./mantra/oauth.server";
+import {
+  getSessionFromRequest,
+  loadSessionUser,
+  mustConnect,
+  type SessionUser,
+} from "./mantra/oauth.server";
+import { CONNECT_FIRST } from "./mantra/connected";
 import { serviceClient } from "./mantra/service.server";
 import { activeSuspension, readModeration } from "./mantra/account-mod";
 import { LOCAL_ADMIN_ID } from "./mantra/local-dev";
@@ -24,6 +30,7 @@ async function signedIn() {
     // Dev-only local admin session: use the seeded in-memory mock instead of Supabase.
     if (session.uid === LOCAL_ADMIN_ID && isLocalDevRequest()) {
       return {
+        mustConnect: false,
         supabase: localSupabase() as unknown as ReturnType<typeof serviceClient>,
         userId: user.id,
         user,
@@ -31,6 +38,7 @@ async function signedIn() {
       };
     }
     return {
+      mustConnect: false,
       supabase: serviceClient(user.id),
       userId: user.id,
       user,
@@ -63,6 +71,7 @@ async function signedIn() {
   };
   setResponseHeader("Cache-Control", "private, no-store");
   return {
+    mustConnect: mustConnect(su.app_metadata),
     supabase: client,
     userId: user.id,
     user,
@@ -70,13 +79,19 @@ async function signedIn() {
   };
 }
 
-/** The normal check. Suspended accounts are turned away. */
+/** The normal check. Suspended accounts, and email accounts that still have to connect, stop here. */
 export const requireMantraAuth = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const context = await signedIn();
   if (context.user.suspension)
     throw new Error("Your Mantra account is suspended. Open Support Central to appeal.");
+  if (context.mustConnect) throw new Error(CONNECT_FIRST);
   return next({ context });
 });
+
+/** For the screen where an email account connects Roblox and Discord. */
+export const requireMantraAuthConnecting = createMiddleware({ type: "function" }).server(
+  async ({ next }) => next({ context: await signedIn() }),
+);
 
 /** For support tickets and the inbox only: suspended people can still read those and appeal. */
 export const requireMantraAuthAllowSuspended = createMiddleware({ type: "function" }).server(
