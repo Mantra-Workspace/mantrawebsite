@@ -326,7 +326,13 @@ export interface RoleBind {
 }
 
 export type BotJobKind =
-  "sync_all" | "announce_session" | "refresh_guild" | "mod_action" | "sync_commands";
+  | "sync_all"
+  | "announce_session"
+  | "refresh_guild"
+  | "mod_action"
+  | "sync_commands"
+  | "workspace_roles"
+  | "import_roles";
 export interface BotJob {
   id: string;
   workspace_id: string;

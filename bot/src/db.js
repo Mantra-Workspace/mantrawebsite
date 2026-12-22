@@ -30,7 +30,7 @@ export async function checkDatabase() {
 /** Tables added by later updates of docs/database.sql that are not there yet. */
 export async function missingTables() {
   const missing = [];
-  for (const t of ['message_activity', 'rank_roles', 'workspace_roles']) {
+  for (const t of ['message_activity', 'rank_roles', 'workspace_roles', 'workspace_role_holders']) {
     const { error } = await db.from(t).select('*').limit(1);
     if (error?.code === 'PGRST205' || error?.code === '42P01') missing.push(t);
   }

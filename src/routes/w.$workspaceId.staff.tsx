@@ -328,7 +328,7 @@ function StaffPage() {
                 const m = points.get(Number(s.roblox_user_id)) ?? 0;
                 const st = quotaState(m, quota);
                 const mine = (roles.data?.roles ?? []).filter((r) =>
-                  hasRole(r, { userId: s.user_id, rank: s.rank_number }),
+                  hasRole(r, { userId: s.user_id, rank: s.rank_number, discordId: s.discord_id }),
                 );
                 return (
                   <tr
@@ -369,7 +369,7 @@ function StaffPage() {
                       )}
                       {mine.length > 0 && (
                         <span className="team-roles">
-                          {mine.map((r) => (
+                          {mine.slice(0, 5).map((r) => (
                             <span key={r.id}>
                               <i
                                 className={`role-dot ${r.color ? "" : "is-none"}`}
@@ -378,6 +378,16 @@ function StaffPage() {
                               {r.name}
                             </span>
                           ))}
+                          {mine.length > 5 && (
+                            <span
+                              title={mine
+                                .slice(5)
+                                .map((r) => r.name)
+                                .join(", ")}
+                            >
+                              and {mine.length - 5} more
+                            </span>
+                          )}
                         </span>
                       )}
                     </td>

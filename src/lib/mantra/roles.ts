@@ -16,8 +16,14 @@ export interface WorkspaceRole {
   created_by_mantra: boolean;
   /** What stopped the bot last time, in plain words. */
   sync_note: string | null;
-  /** People it was given to by hand (user ids). */
+  /** Copied from Discord: Discord decides who has it, and its name and colour. */
+  from_discord: boolean;
+  /** How many people have it in Discord. Null until the bot has counted. */
+  discord_count: number | null;
+  /** People who have it by hand, or through Discord (user ids). */
   people: string[];
+  /** Discord ids of people on the staff list who have it in Discord. */
+  discord_people: string[];
 }
 
 /** Full admin access is only given in Invites & access, never by a role. */
@@ -25,12 +31,17 @@ export const ROLE_PERMS = PERMS.filter((p) => p.key !== "admin");
 const ROLE_PERM_KEYS = new Set<string>(ROLE_PERMS.map((p) => p.key));
 
 export function hasRole(
-  role: Pick<WorkspaceRole, "ranks" | "people">,
-  person: { userId?: string | null | undefined; rank?: number | null | undefined },
+  role: Pick<WorkspaceRole, "ranks" | "people"> & { discord_people?: string[] },
+  person: {
+    userId?: string | null | undefined;
+    rank?: number | null | undefined;
+    discordId?: string | null | undefined;
+  },
 ) {
   return (
     (!!person.rank && role.ranks.includes(person.rank)) ||
-    (!!person.userId && role.people.includes(person.userId))
+    (!!person.userId && role.people.includes(person.userId)) ||
+    (!!person.discordId && !!role.discord_people?.includes(person.discordId))
   );
 }
 
@@ -132,3 +143,15 @@ export const READY_ROLES: { group: string; roles: ReadyRole[] }[] = [
 ];
 
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A name no other role has. Discord allows two roles with the same name, a workspace doesn't. */
+export function freeName(wanted: string, taken: readonly string[]) {
+  const base = wanted.trim().slice(0, 60).trim() || "Role";
+  const used = new Set(taken.map((n) => n.toLowerCase()));
+  if (!used.has(base.toLowerCase())) return base;
+  for (let n = 1; ; n++) {
+    const end = n === 1 ? " (Discord)" : ` (Discord ${n})`;
+    const name = base.slice(0, 60 - end.length).trim() + end;
+    if (!used.has(name.toLowerCase())) return name;
+  }
+}

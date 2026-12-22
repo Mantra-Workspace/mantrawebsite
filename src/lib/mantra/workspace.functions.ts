@@ -667,6 +667,8 @@ export const unlinkServer = createServerFn({ method: "POST" })
         .update({ discord_server_id: null, bot_connected_at: null })
         .eq("id", data.id)
         .eq("discord_server_id", data.guildId);
+      // Roles copied from that server stop counting. The table is missing before the v15 update.
+      await db.from("workspace_role_holders").delete().eq("workspace_id", data.id);
     }
     return { ok: true };
   });

@@ -6,6 +6,12 @@ import { Check, Pipette, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox, confirmed } from "@/components/mantra/blocks";
 import { Select } from "@/components/mantra/controls";
+import {
+  CopyDiscordRoles,
+  DiscordRoleEditor,
+  peopleText,
+  RoleDot as Dot,
+} from "@/components/mantra/discord-roles";
 import { fromHex, RankRoles, SWATCHES, toHex } from "@/components/mantra/rank-roles";
 import {
   Avatar,
@@ -98,7 +104,7 @@ function RolesPage() {
       <PageHeader
         eyebrow="Admin portal"
         title="Roles"
-        text="Make a role, choose who gets it, and the bot gives those people the matching role in Discord."
+        text="Add the roles you already have in Discord, or make new ones and the bot gives them out."
       />
       <div className="segmented wrap" role="tablist">
         {(
@@ -162,6 +168,7 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
     staleTime: 600000,
   });
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [copying, setCopying] = useState(false);
 
   if (roles.error) return <ErrorNote error={roles.error} />;
   if (!roles.data) return <Spinner label="Loading roles" />;
@@ -183,8 +190,19 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
     .sort((a, b) => b.rank - a.rank);
   const holders = (r: Pick<WorkspaceRole, "ranks" | "people">) =>
     people.filter((m) => hasRole(r, { userId: m.user_id, rank: m.roblox_rank }));
+  const countText = (r: WorkspaceRole) =>
+    !r.from_discord
+      ? peopleText(holders(r).length)
+      : r.discord_count === null
+        ? "Reading Discord"
+        : `${peopleText(r.discord_count)} in Discord`;
   const saved = draft?.id ? list.find((r) => r.id === draft.id) : null;
-  const dirty = !!draft && sorted(draft) !== sorted(saved ? toDraft(saved) : BLANK);
+  // Discord can change everything about a copied role except what it allows here.
+  const dirty =
+    !!draft &&
+    (saved?.from_discord
+      ? [...draft.perms].sort().join() !== [...saved.perms].sort().join()
+      : sorted(draft) !== sorted(saved ? toDraft(saved) : BLANK));
 
   const open = async (next: Draft | null) => {
     if (
@@ -196,14 +214,30 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
       }))
     )
       return;
+    setCopying(false);
     setDraft(next);
+  };
+  const openCopy = async () => {
+    await open(null);
+    setCopying(true);
   };
 
   return (
     <>
       <DiscordStatus ws={ws} />
-      {!list.length && !draft ? (
-        <ReadyRoles ws={ws} list={list} ranks={groupRanks} onPick={setDraft} first />
+      {!list.length && !draft && !copying ? (
+        <>
+          <section className="card roles-status">
+            <div className="list-grow">
+              <strong>Already have roles in Discord?</strong>
+              <small>Add all of them at once, together with the people who have them.</small>
+            </div>
+            <button type="button" className="btn btn-light btn-sm" onClick={() => void openCopy()}>
+              Add from Discord
+            </button>
+          </section>
+          <ReadyRoles ws={ws} list={list} ranks={groupRanks} onPick={setDraft} first />
+        </>
       ) : (
         <div className="roles-grid">
           <aside className="card roles-list" aria-label="Your roles">
@@ -214,8 +248,15 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
             >
               <Plus size={15} /> New role
             </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              aria-pressed={copying}
+              onClick={() => !copying && void openCopy()}
+            >
+              Add from Discord
+            </button>
             {list.map((r) => {
-              const n = holders(r).length;
               return (
                 <button
                   key={r.id}
@@ -228,7 +269,7 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
                   <span>
                     <strong>{r.name}</strong>
                     <small>
-                      {n} {n === 1 ? "person" : "people"}
+                      {countText(r)}
                       {r.sync_note ? ", needs a look" : ""}
                     </small>
                   </span>
@@ -236,7 +277,25 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
               );
             })}
           </aside>
-          {draft ? (
+          {copying ? (
+            <CopyDiscordRoles
+              ws={ws}
+              list={list}
+              canCopy={roles.data.canCopy}
+              onClose={() => setCopying(false)}
+            />
+          ) : draft && saved?.from_discord ? (
+            <DiscordRoleEditor
+              key={saved.id}
+              ws={ws}
+              role={saved}
+              perms={draft.perms}
+              setPerms={(perms) => setDraft((d) => (d ? { ...d, perms } : d))}
+              dirty={dirty}
+              onClose={() => void open(null)}
+              onDeleted={() => setDraft(null)}
+            />
+          ) : draft ? (
             <RoleEditor
               key={draft.id ?? "new"}
               ws={ws}
@@ -259,13 +318,6 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
     </>
   );
 }
-
-const Dot = ({ color }: { color: number }) => (
-  <span
-    className={`role-dot ${color ? "" : "is-none"}`}
-    style={color ? { background: toHex(color) } : undefined}
-  />
-);
 
 type GroupRank = { id: number; name: string; rank: number };
 
@@ -434,7 +486,7 @@ function DiscordStatus({ ws }: { ws: WorkspaceSummary }) {
         </Link>
       </div>
     );
-  const last = jobs.data?.find((j) => (j.kind as string) === "workspace_roles");
+  const last = jobs.data?.find((j) => ["workspace_roles", "import_roles"].includes(j.kind));
   const busy = last?.status === "pending" || last?.status === "running";
   return (
     <div className="card roles-status">

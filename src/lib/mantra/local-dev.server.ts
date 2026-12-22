@@ -455,6 +455,14 @@ function seed(): Db {
     { id: "31313131-3131-4131-8131-313131313111", workspace_id: W, name: "Trainer", color: 0x2ecc71, hoist: true, ranks: [150], perms: ["sessions", "attend"], in_discord: true, discord_role_id: "123456789012345681", created_by_mantra: false, sync_note: null, created_at: iso(-60 * 24 * 5), updated_at: iso(-60 * 24) },
     { id: "31313131-3131-4131-8131-313131313112", workspace_id: W, name: "Event Host", color: 0xe91e63, hoist: false, ranks: [], perms: ["sessions"], in_discord: true, discord_role_id: null, created_by_mantra: false, sync_note: "The bot needs the Manage Roles permission.", created_at: iso(-60 * 24 * 4), updated_at: iso(-60 * 24) },
   ];
+  const COPIED = "31313131-3131-4131-8131-313131313113";
+  workspace_roles.push({ id: COPIED, workspace_id: W, name: "Management", color: 0xc27a12, hoist: false, ranks: [], perms: ["announce"], in_discord: false, from_discord: true, discord_count: 4, discord_role_id: "123456789012345682", created_by_mantra: false, sync_note: null, created_at: iso(-60 * 24 * 3), updated_at: iso(-60 * 24) });
+  const workspace_role_holders = [
+    ["900000000000000011", "Alex Rivera"],
+    ["900000000000000012", "Sam Carter"],
+    ["900000000000000098", "Riley Stone"],
+    ["900000000000000099", "Casey Brook"],
+  ].map(([discord_id, name]) => ({ role_id: COPIED, workspace_id: W, discord_id, name, avatar_url: null }));
   const workspace_role_members = [
     { role_id: "31313131-3131-4131-8131-313131313112", workspace_id: W, user_id: M3, added_by: U, created_at: iso(-60 * 24) },
   ];
@@ -602,6 +610,7 @@ function seed(): Db {
     rank_roles,
     workspace_roles,
     workspace_role_members,
+    workspace_role_holders,
     bot_jobs,
     command_logs,
     custom_commands,

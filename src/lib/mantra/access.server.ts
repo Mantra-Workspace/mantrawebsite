@@ -140,7 +140,8 @@ export async function rolePerms(
   rank: number | null,
 ): Promise<string[]> {
   const [roles, given] = await Promise.all([
-    supabase.from("workspace_roles").select("id, ranks, perms").eq("workspace_id", workspaceId),
+    // Everything, because from_discord only exists after the v15 update.
+    supabase.from("workspace_roles").select("*").eq("workspace_id", workspaceId),
     supabase
       .from("workspace_role_members")
       .select("role_id")
@@ -150,7 +151,29 @@ export async function rolePerms(
   // Not set up yet, or not readable: no extras. This can only ever give less.
   if (roles.error || given.error) return [];
   const mine = new Set(((given.data ?? []) as { role_id: string }[]).map((g) => g.role_id));
-  return ((roles.data ?? []) as { id: string; ranks: number[]; perms: string[] }[])
+  const all = (roles.data ?? []) as {
+    id: string;
+    ranks: number[];
+    perms: string[];
+    from_discord?: boolean;
+  }[];
+  // Roles copied from Discord count for whoever has them there.
+  if (all.some((r) => r.from_discord && r.perms.length)) {
+    const { data: accounts } = await supabase
+      .from("verified_accounts")
+      .select("discord_id")
+      .eq("user_id", userId);
+    const discord = ((accounts ?? []) as { discord_id: string }[]).map((a) => a.discord_id);
+    if (discord.length) {
+      const { data: held } = await supabase
+        .from("workspace_role_holders")
+        .select("role_id")
+        .eq("workspace_id", workspaceId)
+        .in("discord_id", discord);
+      for (const h of (held ?? []) as { role_id: string }[]) mine.add(h.role_id);
+    }
+  }
+  return all
     .filter((r) => mine.has(r.id) || (!!rank && r.ranks.includes(rank)))
     .flatMap((r) => r.perms);
 }

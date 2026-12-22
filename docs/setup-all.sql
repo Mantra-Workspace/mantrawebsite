@@ -524,7 +524,7 @@ drop table if exists public.tickets;
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 -- ---------------------------------------------------------------------
 -- RLS for workspace-scoped tables
@@ -1277,7 +1277,7 @@ create policy announcements_write on public.announcements for all to authenticat
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 alter table public.workspaces add column if not exists announce_channel_id text;
 
 -- ---------------------------------------------------------------------
@@ -1453,7 +1453,7 @@ create policy rank_roles_write on public.rank_roles for all to authenticated
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 
 -- ---------------------------------------------------------------------
@@ -1915,7 +1915,7 @@ create policy custom_commands_read on public.custom_commands for select to authe
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 -- ---------------------------------------------------------------------
 -- Account PINs (optional). Only a salted PBKDF2 hash is stored, and only the website
@@ -2216,7 +2216,7 @@ create policy appeals_read on public.appeals for select to authenticated
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 -- Evidence files (screenshots, clips). Private: the website hands out short-lived links.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -2254,7 +2254,7 @@ create unique index if not exists staff_members_ws_discord_idx
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 
 -- =====================================================================
@@ -2622,7 +2622,7 @@ grant all on public.workspace_roles, public.workspace_role_members to service_ro
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 -- =====================================================================
 -- v13: Mantra team ranks (Junior Staff to Staffing Lead, Junior Moderator to Moderation Lead).
@@ -2646,5 +2646,35 @@ alter table public.site_staff drop constraint if exists site_staff_ranks_check;
 alter table public.site_staff add constraint site_staff_ranks_check
   check (ranks <@ array['junior_staff', 'staff', 'senior_staff', 'staffing_lead',
     'junior_moderator', 'moderator', 'senior_moderator', 'moderation_lead']::text[]);
+
+-- =====================================================================
+-- v15: Roles copied from Discord. Discord decides who has them: the bot copies the role and the
+-- people in it, and never gives or takes these roles itself. They are saved with in_discord = false
+-- so that a bot from before this update leaves them alone too.
+-- =====================================================================
+alter table public.workspace_roles add column if not exists from_discord boolean not null default false;
+alter table public.workspace_roles add column if not exists discord_count int;
+create unique index if not exists workspace_roles_from_discord_idx
+  on public.workspace_roles(workspace_id, discord_role_id) where from_discord;
+
+create table if not exists public.workspace_role_holders (
+  role_id uuid not null references public.workspace_roles(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  discord_id text not null,
+  name text not null,
+  avatar_url text,
+  primary key (role_id, discord_id)
+);
+create index if not exists workspace_role_holders_person_idx
+  on public.workspace_role_holders(workspace_id, discord_id);
+
+alter table public.workspace_role_holders enable row level security;
+revoke all on public.workspace_role_holders from anon, authenticated;
+grant all on public.workspace_role_holders to service_role;
+
+alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
+alter table public.bot_jobs add constraint bot_jobs_kind_check
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 commit;

@@ -4,6 +4,7 @@ import { definitions, handleInteraction, syncGuildCommands } from './commands.js
 import { logTo, refreshGuildCache, syncMany, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
 import { buildWorkspaceRoles } from './workspaceroles.js';
+import { copyDiscordRoles, followDiscordRoles } from './discordroles.js';
 import { applyCase, checkAltLock, notifyMember, reverseCase } from './moderation.js';
 import { decryptToken } from './crypto.js';
 import { countMessage, startMessageFlush } from './messages.js';
@@ -138,6 +139,24 @@ function createBot({ token, workspaceId = null }) {
     );
   };
   for (const e of [Events.GuildRoleCreate, Events.GuildRoleDelete, Events.GuildRoleUpdate]) client.on(e, (role) => scheduleRefresh(role.guild));
+
+  // Someone got or lost a role in Discord: update the roles the workspace copied. Changes within
+  // a few seconds are handled together.
+  const copyTimers = new Set();
+  const scheduleCopy = (guild) => {
+    if (!handles(guild.id) || copyTimers.has(guild.id)) return;
+    copyTimers.add(guild.id);
+    setTimeout(() => {
+      copyTimers.delete(guild.id);
+      followDiscordRoles(guild).catch((e) => console.error('copy roles', e.message));
+    }, 5000);
+  };
+  client.on(Events.GuildMemberUpdate, (before, after) => {
+    const same = !before.partial && before.roles.cache.size === after.roles.cache.size && before.roles.cache.every((_, id) => after.roles.cache.has(id));
+    if (!same) scheduleCopy(after.guild);
+  });
+  client.on(Events.GuildMemberRemove, (member) => scheduleCopy(member.guild));
+  for (const e of [Events.GuildRoleDelete, Events.GuildRoleUpdate]) client.on(e, (role) => scheduleCopy(role.guild));
   for (const e of [Events.ChannelCreate, Events.ChannelDelete, Events.ChannelUpdate]) client.on(e, (ch) => ch.guild && scheduleRefresh(ch.guild));
 
   client.handles = handles;
@@ -181,6 +200,16 @@ async function runJobs() {
     }
   } finally {
     busy = false;
+  }
+}
+
+/** Catches up on role changes made while the bot was off, or that Discord never told it about. */
+async function followAllRoles() {
+  const { data, error } = await db.from('workspace_roles').select('workspace:workspaces(discord_server_id)').eq('from_discord', true);
+  if (error) return; // before the v15 database update
+  for (const id of new Set(data.map((r) => r.workspace?.discord_server_id).filter(Boolean))) {
+    const guild = clientFor(id).guilds.cache.get(id);
+    if (guild) await followDiscordRoles(guild).catch((e) => console.error('copy roles', e.message));
   }
 }
 
@@ -241,6 +270,11 @@ async function runJob(job, ws, guild, client) {
       forgetGuild(guild.id);
       await syncGuildCommands(guild, ws);
       return 'Updated the commands in your server. Discord can take a minute to show them.';
+    case 'import_roles': {
+      await refreshGuildCache(guild, ws.id);
+      const n = await copyDiscordRoles(guild, ws);
+      return `Copied ${n.roles} ${n.roles === 1 ? 'role' : 'roles'} and ${n.people} ${n.people === 1 ? 'person' : 'people'} from Discord.${n.gone ? ` ${n.gone} no longer in Discord.` : ''}`;
+    }
     case 'workspace_roles': {
       const summary = await buildWorkspaceRoles(guild, ws, { remove: job.payload?.remove ?? [] });
       await refreshGuildCache(guild, ws.id);
@@ -316,6 +350,8 @@ main.once(Events.ClientReady, async () => {
   const missing = dbProblem ? [] : await missingTables().catch(() => []);
   if (missing.length) console.log(`Database: missing ${missing.join(', ')}. Run docs/database.sql in the Supabase SQL editor.`);
   setInterval(runJobs, 5000);
+  setTimeout(followAllRoles, 20_000);
+  setInterval(followAllRoles, 30 * 60_000);
   // Heartbeat so the website's admin Configure tab can show the bot is running.
   const beat = () => db.from('site_settings').update({ bot_last_seen: new Date().toISOString() }).eq('id', 1).then(() => {}, () => {});
   beat();

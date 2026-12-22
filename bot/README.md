@@ -25,6 +25,7 @@ Slash commands are registered globally when the bot starts. Discord can take a f
 
 - An admin invites the bot from the workspace **Bot** page, then runs `/setup code:XXXX` in the server. That proves they manage the server and links it to the workspace.
 - The bot writes the server's roles and channels back to the workspace, so the dashboard can show dropdowns.
+- Roles added with "Add from Discord" on the Roles page are only copied: Discord decides who has them, and the bot never gives or takes them. Changes show up within seconds, with a full check every 30 minutes.
 - Dashboard actions such as **Announce** and **Sync all members** are queued in `bot_jobs`. The bot polls that queue every 5 seconds.
 
 ## Commands

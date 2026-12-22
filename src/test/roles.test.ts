@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasRole, READY_ROLES, ROLE_PERMS, withRolePerms } from "@/lib/mantra/roles";
+import { freeName, hasRole, READY_ROLES, ROLE_PERMS, withRolePerms } from "@/lib/mantra/roles";
 import { PERMS, type PermSet } from "@/lib/mantra/perms";
 
 const none = Object.fromEntries(PERMS.map((p) => [p.key, false])) as PermSet;
@@ -32,5 +32,19 @@ describe("workspace roles", () => {
     expect(out.wall).toBe(true);
     expect(out.admin).toBe(false);
     expect(Object.keys(out).sort()).toEqual(Object.keys(none).sort());
+  });
+
+  it("counts people who have a copied role in Discord", () => {
+    const role = { ranks: [], people: [], discord_people: ["111"] };
+    expect(hasRole(role, { userId: null, rank: 5, discordId: "111" })).toBe(true);
+    expect(hasRole(role, { userId: null, rank: 5, discordId: "222" })).toBe(false);
+    expect(hasRole(role, { userId: null, rank: 5, discordId: null })).toBe(false);
+  });
+
+  it("finds a free name when Discord has two roles with the same name", () => {
+    expect(freeName(" Staff ", [])).toBe("Staff");
+    expect(freeName("Staff", ["staff"])).toBe("Staff (Discord)");
+    expect(freeName("Staff", ["Staff", "Staff (Discord)"])).toBe("Staff (Discord 2)");
+    expect(freeName("x".repeat(100), ["x".repeat(60)])).toHaveLength(60);
   });
 });

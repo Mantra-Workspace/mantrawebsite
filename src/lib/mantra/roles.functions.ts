@@ -2,14 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { requirePerm, requireRole } from "./access.server";
-import { ROLE_PERMS, type WorkspaceRole } from "./roles";
+import { freeName, ROLE_PERMS, type WorkspaceRole } from "./roles";
 import type { Perm } from "./perms";
 import type { serviceClient } from "./service.server";
 
 type Db = ReturnType<typeof serviceClient>;
 type PgError = { code?: string } | null;
 const id = z.string().uuid();
-const MAX_ROLES = 50;
+// As many as a Discord server can have.
+const MAX_ROLES = 250;
 
 const missing = (e: PgError) => ["42P01", "PGRST205"].includes(e?.code ?? "");
 function fail(error: PgError, fallback: string): never {
@@ -17,9 +18,58 @@ function fail(error: PgError, fallback: string): never {
   throw new Error(fallback);
 }
 
-type Row = Omit<WorkspaceRole, "people">;
-const COLUMNS =
-  "id, name, color, hoist, ranks, perms, in_discord, discord_role_id, created_by_mantra, sync_note";
+type Row = Omit<WorkspaceRole, "people" | "discord_people">;
+
+/** Splits a long list, so one request never gets too big. */
+const chunks = <T>(list: T[], size: number) =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
+    list.slice(i * size, (i + 1) * size),
+  );
+
+type Holder = { role_id: string; discord_id: string };
+
+/** Which of these Discord accounts have a role that was copied from Discord. */
+async function holdersAmong(db: Db, workspaceId: string, discordIds: string[]) {
+  const found = await Promise.all(
+    chunks(discordIds, 100).map(async (ids) => {
+      const out: Holder[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await db
+          .from("workspace_role_holders")
+          .select("role_id, discord_id")
+          .eq("workspace_id", workspaceId)
+          .in("discord_id", ids)
+          .order("role_id")
+          .order("discord_id")
+          .range(from, from + 999);
+        if (error) fail(error, "Roles could not be loaded.");
+        out.push(...((data ?? []) as Holder[]));
+        if ((data?.length ?? 0) < 1000) return out;
+      }
+    }),
+  );
+  return found.flat();
+}
+
+/** Discord account -> Mantra account, for everyone in the workspace. */
+async function membersByDiscord(db: Db, workspaceId: string) {
+  const { data: members, error } = await db
+    .from("workspace_members")
+    .select("user_id")
+    .eq("workspace_id", workspaceId);
+  if (error) fail(error, "The people in this workspace could not be loaded.");
+  const ids = ((members ?? []) as { user_id: string }[]).map((m) => m.user_id);
+  const links = await Promise.all(
+    chunks(ids, 100).map((some) =>
+      db.from("verified_accounts").select("discord_id, user_id").in("user_id", some),
+    ),
+  );
+  return new Map(
+    links
+      .flatMap((l) => (l.data ?? []) as { discord_id: string; user_id: string }[])
+      .map((l) => [l.discord_id, l.user_id]),
+  );
+}
 
 /** Every role in the workspace, and who was given each one by hand. */
 export const listRoles = createServerFn({ method: "GET" })
@@ -30,7 +80,8 @@ export const listRoles = createServerFn({ method: "GET" })
     const [roles, people] = await Promise.all([
       context.supabase
         .from("workspace_roles")
-        .select(COLUMNS)
+        // Everything, because from_discord only exists after the v15 update.
+        .select("*")
         .eq("workspace_id", data.id)
         .order("created_at"),
       context.supabase
@@ -40,20 +91,67 @@ export const listRoles = createServerFn({ method: "GET" })
     ]);
     const error = roles.error ?? people.error;
     // The page explains what to do when the tables aren't there yet.
-    if (missing(error)) return { ready: false, roles: [] as WorkspaceRole[] };
+    if (missing(error)) return { ready: false, canCopy: false, roles: [] as WorkspaceRole[] };
     if (error) fail(error, "Roles could not be loaded.");
+    const rows = (roles.data ?? []) as Row[];
     const given = (people.data ?? []) as { role_id: string; user_id: string }[];
+    const inDiscord = new Map<string, string[]>();
+    let canCopy = true;
+    if (rows.some((r) => r.from_discord)) {
+      const [linked, staff] = await Promise.all([
+        membersByDiscord(context.supabase, data.id),
+        context.supabase
+          .from("staff_members")
+          .select("discord_id")
+          .eq("workspace_id", data.id)
+          .not("discord_id", "is", null),
+      ]);
+      const ids = new Set([
+        ...linked.keys(),
+        ...((staff.data ?? []) as { discord_id: string }[]).map((x) => x.discord_id),
+      ]);
+      for (const h of await holdersAmong(context.supabase, data.id, [...ids])) {
+        const user = linked.get(h.discord_id);
+        if (user) given.push({ role_id: h.role_id, user_id: user });
+        inDiscord.set(h.role_id, [...(inDiscord.get(h.role_id) ?? []), h.discord_id]);
+      }
+    } else {
+      const probe = await context.supabase
+        .from("workspace_role_holders")
+        .select("role_id")
+        .limit(1);
+      canCopy = !missing(probe.error);
+    }
     return {
       ready: true,
-      roles: ((roles.data ?? []) as Row[]).map((r) => ({
-        ...r,
+      /** False until the v15 database update is there. */
+      canCopy,
+      roles: rows.map((r): WorkspaceRole => ({
+        id: r.id,
+        name: r.name,
+        color: r.color,
+        hoist: r.hoist,
+        ranks: r.ranks,
+        perms: r.perms,
+        in_discord: r.in_discord,
+        discord_role_id: r.discord_role_id,
+        created_by_mantra: r.created_by_mantra,
+        sync_note: r.sync_note,
+        from_discord: !!r.from_discord,
+        discord_count: r.discord_count ?? null,
         people: given.filter((g) => g.role_id === r.id).map((g) => g.user_id),
-      })) as WorkspaceRole[],
+        discord_people: inDiscord.get(r.id) ?? [],
+      })),
     };
   });
 
 /** Asks the bot to make the Discord roles match. False when no bot is connected. */
-async function queueSync(db: Db, workspaceId: string, remove: string[] = []) {
+async function queueSync(
+  db: Db,
+  workspaceId: string,
+  remove: string[] = [],
+  kind: "workspace_roles" | "import_roles" = "workspace_roles",
+) {
   const { data: ws } = await db
     .from("workspaces")
     .select("bot_connected_at")
@@ -66,14 +164,14 @@ async function queueSync(db: Db, workspaceId: string, remove: string[] = []) {
       .from("bot_jobs")
       .select("id")
       .eq("workspace_id", workspaceId)
-      .eq("kind", "workspace_roles")
+      .eq("kind", kind)
       .eq("status", "pending")
       .limit(1);
     if (waiting?.length) return true;
   }
   const { error } = await db
     .from("bot_jobs")
-    .insert({ workspace_id: workspaceId, kind: "workspace_roles", payload: { remove }, status: "pending" });
+    .insert({ workspace_id: workspaceId, kind, payload: { remove }, status: "pending" });
   if (error) throw new Error("Saved here, but the bot could not be asked to update Discord.");
   return true;
 }
@@ -103,12 +201,22 @@ export const saveRole = createServerFn({ method: "POST" })
     await requirePerm(db, data.id, context.userId, "admin");
     const [{ data: ws }, all] = await Promise.all([
       db.from("workspaces").select("discord_roles").eq("id", data.id).maybeSingle(),
-      db.from("workspace_roles").select(COLUMNS).eq("workspace_id", data.id),
+      db.from("workspace_roles").select("*").eq("workspace_id", data.id),
     ]);
     if (all.error) fail(all.error, "The role could not be saved.");
     const roles = (all.data ?? []) as Row[];
     const before = data.roleId ? roles.find((r) => r.id === data.roleId) : null;
     if (data.roleId && !before) throw new Error("That role doesn't exist any more.");
+    if (before?.from_discord) {
+      // Discord decides the rest: its name, its colour and who has it.
+      const { error } = await db
+        .from("workspace_roles")
+        .update({ perms: [...new Set(data.perms)], updated_at: new Date().toISOString() })
+        .eq("id", before.id)
+        .eq("workspace_id", data.id);
+      if (error) fail(error, "The role could not be saved.");
+      return { roleId: before.id, syncing: false };
+    }
     if (!before && roles.length >= MAX_ROLES)
       throw new Error(`A workspace can have ${MAX_ROLES} roles. Delete one first.`);
     const others = roles.filter((r) => r.id !== before?.id);
@@ -226,8 +334,112 @@ export const syncRoles = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
-    await requirePerm(context.supabase, data.id, context.userId, "admin");
-    if (!(await queueSync(context.supabase, data.id)))
-      throw new Error("Connect the Discord bot first.");
+    const db = context.supabase;
+    await requirePerm(db, data.id, context.userId, "admin");
+    if (!(await queueSync(db, data.id))) throw new Error("Connect the Discord bot first.");
+    // Fails before the v15 update, and then there is nothing to copy either.
+    const { data: copied } = await db
+      .from("workspace_roles")
+      .select("id")
+      .eq("workspace_id", data.id)
+      .eq("from_discord", true)
+      .limit(1);
+    if (copied?.length) await queueSync(db, data.id, [], "import_roles");
     return { ok: true };
+  });
+
+/** Copies roles from the Discord server. The bot then fills in who has each one. */
+export const copyDiscordRoles = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      roleIds: z
+        .array(z.string().regex(/^\d{17,20}$/))
+        .min(1)
+        .max(MAX_ROLES),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const db = context.supabase;
+    await requirePerm(db, data.id, context.userId, "admin");
+    const [{ data: ws }, all] = await Promise.all([
+      db
+        .from("workspaces")
+        .select("discord_roles, bot_connected_at")
+        .eq("id", data.id)
+        .maybeSingle(),
+      db.from("workspace_roles").select("*").eq("workspace_id", data.id),
+    ]);
+    if (all.error) fail(all.error, "The roles could not be added.");
+    const w = ws as {
+      discord_roles: { id: string; name: string; color?: number; position?: number }[] | null;
+      bot_connected_at: string | null;
+    } | null;
+    if (!w?.bot_connected_at) throw new Error("Connect the Discord bot first.");
+    const have = (all.data ?? []) as Row[];
+    const used = new Set(have.map((r) => r.discord_role_id));
+    const picked = (w.discord_roles ?? [])
+      .filter((r) => data.roleIds.includes(r.id) && !used.has(r.id) && r.name !== "@everyone")
+      .sort((a, b) => (b.position ?? 0) - (a.position ?? 0));
+    if (!picked.length) throw new Error("Those roles are already here, or gone from Discord.");
+    if (have.length + picked.length > MAX_ROLES)
+      throw new Error(`A workspace can have ${MAX_ROLES} roles. Pick fewer, or delete some first.`);
+    const names = have.map((r) => r.name);
+    const now = Date.now();
+    const rows = picked.map((r, i) => {
+      const name = freeName(r.name, names);
+      names.push(name);
+      return {
+        workspace_id: data.id,
+        name,
+        color: r.color ?? 0,
+        hoist: false,
+        ranks: [],
+        perms: [],
+        in_discord: false,
+        from_discord: true,
+        discord_role_id: r.id,
+        created_by_mantra: false,
+        // Keeps the order they have in Discord.
+        created_at: new Date(now + i).toISOString(),
+      };
+    });
+    const { error } = await db.from("workspace_roles").insert(rows);
+    if (["PGRST204", "42703"].includes(error?.code ?? ""))
+      throw new Error("Mantra database update pending: apply docs/database.sql.");
+    if (error?.code === "23505") throw new Error("Some of those were just added. Try again.");
+    if (error) fail(error, "The roles could not be added.");
+    await queueSync(db, data.id, [], "import_roles");
+    return { added: rows.length };
+  });
+
+export type RoleHolder = { discordId: string; name: string; avatar: string | null; here: boolean };
+
+/** Everyone who has a role that was copied from Discord. "here" means they're in this workspace. */
+export const listRoleHolders = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, roleId: id }))
+  .handler(async ({ context, data }) => {
+    const db = context.supabase;
+    await requirePerm(db, data.id, context.userId, "admin");
+    const [held, linked] = await Promise.all([
+      db
+        .from("workspace_role_holders")
+        .select("discord_id, name, avatar_url")
+        .eq("workspace_id", data.id)
+        .eq("role_id", data.roleId)
+        .order("name")
+        .limit(1000),
+      membersByDiscord(db, data.id),
+    ]);
+    if (held.error) fail(held.error, "The people with this role could not be loaded.");
+    return (
+      (held.data ?? []) as { discord_id: string; name: string; avatar_url: string | null }[]
+    ).map((h): RoleHolder => ({
+      discordId: h.discord_id,
+      name: h.name,
+      avatar: h.avatar_url,
+      here: linked.has(h.discord_id),
+    }));
   });

@@ -596,7 +596,7 @@ function StartHere({ ws, open }: { ws: WorkspaceSummary; open: (t: SettingsTab) 
     {
       done: !!roles.data?.roles.length,
       title: "Make your roles",
-      text: "Like Trainer or Event Host. The bot gives them out in Discord.",
+      text: "Add the ones you have in Discord, or make new ones like Trainer.",
       cta: "Make a role",
       go: () => void navigate({ to: "/w/$workspaceId/roles", params }),
     },
