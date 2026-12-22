@@ -492,7 +492,17 @@ export function FeatureRequestsSection({ ws }: { ws: WorkspaceSummary }) {
         ))}
         {q.data?.length === 0 && <p className="muted">No requests yet.</p>}
       </div>
-      <Modal open={open} onClose={() => setOpen(false)} title="Request a feature">
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        pill={
+          <>
+            <Lightbulb size={16} /> Request
+          </>
+        }
+        title="Request a feature"
+        description="Tell us what your workspace needs. Approved requests get built for you."
+      >
         <form
           className="form"
           onSubmit={(e) => {

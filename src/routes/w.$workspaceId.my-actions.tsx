@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import {
   BadgeCheck,
   Gavel,
-  Hourglass,
+  Inbox,
   ImageUp,
   Link2,
   RefreshCw,
@@ -107,7 +107,7 @@ function MyActionsPage() {
           },
           {
             key: "pending",
-            icon: Hourglass,
+            icon: Inbox,
             tone: "blue",
             value: count("pending"),
             label: "Waiting for review",

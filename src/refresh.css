@@ -1653,3 +1653,428 @@ button.mp-sort:hover {
 .mp-notice .mp-btn {
   color: var(--m-text);
 }
+
+/* ------------------------------------------------------------ request sheets */
+/* A form drawn like the terms sheet: always white, pill, big title, full-width button. */
+.modal.is-sheet {
+  color-scheme: light;
+  --tc-000000: 0 0 0;
+  --tc-0a0a0a: 10 10 10;
+  --tc-111111: 17 17 17;
+  --tc-121215: 18 18 21;
+  --tc-141414: 20 20 20;
+  --tc-141712: 20 23 18;
+  --tc-1f291c: 31 41 28;
+  --tc-222222: 34 34 34;
+  --tc-262626: 38 38 38;
+  --tc-27272a: 39 39 42;
+  --tc-dcdcdc: 220 220 220;
+  --tc-e2e2e2: 226 226 226;
+  --tc-e2eee4: 226 238 228;
+  --tc-e4ebf4: 228 235 244;
+  --tc-e6e6e6: 230 230 230;
+  --tc-e6f5ff: 230 245 255;
+  --tc-e8f7ee: 232 247 238;
+  --tc-e9e9e9: 233 233 233;
+  --tc-e9ede6: 233 237 230;
+  --tc-eaeaea: 234 234 234;
+  --tc-eaf7ee: 234 247 238;
+  --tc-ececec: 236 236 236;
+  --tc-ececee: 236 236 238;
+  --tc-eef0ff: 238 240 255;
+  --tc-efede6: 239 237 230;
+  --tc-efefef: 239 239 239;
+  --tc-f0abfc: 240 171 252;
+  --tc-f1f0ea: 241 240 234;
+  --tc-f1f1f1: 241 241 241;
+  --tc-f1f4f8: 241 244 248;
+  --tc-f2f2f2: 242 242 242;
+  --tc-f3f3f3: 243 243 243;
+  --tc-f4f4f4: 244 244 244;
+  --tc-f4f4f5: 244 244 245;
+  --tc-f5f5f5: 245 245 245;
+  --tc-f6e7d6: 246 231 214;
+  --tc-f6f5f1: 246 245 241;
+  --tc-f6f6f6: 246 246 246;
+  --tc-f7f7f7: 247 247 247;
+  --tc-f8f8f8: 248 248 248;
+  --tc-fafafa: 250 250 250;
+  --tc-fcfcfc: 252 252 252;
+  --tc-fde4e2: 253 228 226;
+  --tc-fdf3e6: 253 243 230;
+  --tc-fecdca: 254 205 202;
+  --tc-fef3f2: 254 243 242;
+  --tc-fff4d6: 255 244 214;
+  --tc-fff4e5: 255 244 229;
+  --tc-ffffff: 255 255 255;
+  --m-panel: #fff;
+  --m-panel-2: #f6f6f6;
+  --m-line: rgb(0 0 0 / 0.1);
+  --m-line-2: #d6d6d6;
+  --m-line-3: rgb(0 0 0 / 0.3);
+  --m-text: #000;
+  --m-muted: #555;
+  --m-dim: #777;
+  --blk-grey: #efefef;
+  --blk-grey-2: #e6e6e6;
+  --blk-ink: #000;
+  background: #fff;
+  color: #000;
+}
+.modal.is-sheet > .terms-pill {
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 8px 14px 8px 12px;
+  border: 1px solid #dcdcdc;
+  background: #fff;
+  color: #000;
+}
+.modal.is-sheet .modal-head {
+  margin-bottom: 18px;
+}
+.modal.is-sheet .modal-head h2 {
+  color: #000;
+  font-size: clamp(26px, 5vw, 32px);
+  text-wrap: balance;
+}
+.modal.is-sheet .modal-head p {
+  margin-top: 8px;
+  color: #444;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.modal.is-sheet input:not([type="checkbox"]):not([type="radio"]),
+.modal.is-sheet textarea,
+.modal.is-sheet .sel-trigger {
+  border: 1px solid #d6d6d6;
+  border-radius: 14px;
+  background: #fff;
+  color: #000;
+  box-shadow: none;
+}
+.modal.is-sheet input:focus,
+.modal.is-sheet textarea:focus {
+  border-color: #000;
+}
+.modal.is-sheet .form-actions {
+  margin: 0;
+}
+.modal.is-sheet .form-actions .btn {
+  width: 100%;
+  height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: #000;
+  color: #fff;
+  font-size: 16px;
+}
+.modal.is-sheet .form-actions .btn:disabled {
+  background: #e9e9e9;
+  color: #8a8a8a;
+  opacity: 1;
+}
+.modal.is-sheet > .pin-sheet-cancel {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  margin-top: 12px;
+  color: #555;
+}
+
+/* ------------------------------------------------------------ portals */
+/* Which portal you're in, at the top of its menu. */
+.pswitch,
+.pswitch-list {
+  display: grid;
+  gap: 2px;
+}
+.pswitch-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 10px 7px 7px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-panel);
+  color: var(--m-text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.pswitch-now.is-only {
+  cursor: default;
+}
+.pswitch-now:not(.is-only):hover {
+  background: rgb(var(--tc-000000) / 0.04);
+}
+.pswitch-now strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+}
+.pswitch-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgb(var(--tc-000000));
+  color: rgb(var(--tc-ffffff));
+}
+.pswitch-chev {
+  flex: none;
+  color: var(--m-dim);
+}
+.pswitch.is-open {
+  padding: 4px;
+  border: 1px solid var(--m-line);
+  border-radius: 18px;
+}
+.pswitch.is-open .pswitch-now {
+  border-color: transparent;
+}
+.pswitch-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--m-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.pswitch-item:hover {
+  background: rgb(var(--tc-000000) / 0.05);
+}
+.pswitch-item > svg {
+  flex: none;
+  margin-left: 6px;
+}
+.pswitch-item > span:not(.side-badge) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.pswitch-item strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.pswitch-item small {
+  color: var(--m-muted);
+  font-size: 12px;
+}
+.app .side-portal {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.side-portal > :first-child {
+  margin-bottom: 8px;
+}
+.portal-side {
+  border-radius: 22px;
+}
+.portal-side .side-item {
+  border-radius: 12px;
+}
+.portal-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 4px;
+  border: 0;
+  border-top: 1px solid var(--m-line);
+  background: none;
+  color: var(--m-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.portal-all:hover {
+  color: var(--m-text);
+}
+
+/* /admin: pick a portal. */
+.portal.is-front {
+  grid-template-columns: minmax(0, 1fr);
+}
+.front h1 {
+  margin: 0;
+  font-size: clamp(32px, 5vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.front > p {
+  margin: 6px 0 26px;
+  color: var(--m-muted);
+  font-size: 17px;
+}
+.front-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.front-card {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 26px;
+  border: 1px solid var(--m-line);
+  border-radius: 24px;
+  background: var(--m-panel);
+  color: var(--m-text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.4s var(--blk-ease),
+    border-color 0.2s;
+}
+.front-card:hover {
+  border-color: rgb(var(--tc-000000) / 0.35);
+  transform: translateY(-3px);
+}
+.front-card strong {
+  margin-top: 22px;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.front-card > span {
+  color: var(--m-muted);
+  font-size: 15px;
+}
+.front-card small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--m-line);
+  color: var(--m-muted);
+  font-size: 13.5px;
+}
+.front-card small.is-waiting {
+  color: var(--m-text);
+  font-weight: 600;
+}
+
+/* What waits on you: one plain list. */
+.todo,
+.todo-clear {
+  border: 1px solid var(--m-line);
+  border-radius: 22px;
+  background: var(--m-panel);
+}
+.todo {
+  display: grid;
+  padding: 6px;
+}
+.todo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--m-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.todo-row:hover {
+  background: rgb(var(--tc-000000) / 0.04);
+}
+.todo-row > svg {
+  flex: none;
+}
+.todo-row > svg:last-child {
+  color: var(--m-dim);
+}
+.todo-row > span,
+.todo-clear > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.todo-row strong,
+.todo-clear strong {
+  font-size: 15.5px;
+  font-weight: 650;
+}
+.todo-row small,
+.todo-clear span {
+  color: var(--m-muted);
+  font-size: 13.5px;
+}
+.todo-row b {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.todo-clear {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+}
+.todo-clear > svg {
+  flex: none;
+  color: #12924f;
+}
+.staff-next {
+  display: grid;
+  gap: 12px;
+}
+.staff-next h2 {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+@media (max-width: 900px) {
+  /* The menu sits on top: the switch first, then the pages in one swipeable row. */
+  .portal > .portal-side {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .portal-side > .portal-group {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .portal-side > .portal-group::-webkit-scrollbar {
+    display: none;
+  }
+  .portal-all {
+    display: none;
+  }
+}
+
+.pswitch-now strong {
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.portal .mp-page .mp-panel {
+  border: 1px solid var(--m-line);
+  background: var(--m-panel);
+}
+.portal-main {
+  grid-template-columns: minmax(0, 1fr);
+}

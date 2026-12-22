@@ -7,7 +7,7 @@ import {
   Ban,
   FileCheck2,
   Filter,
-  Hourglass,
+  Inbox,
   ImageUp,
   ListChecks,
   Lock,
@@ -159,7 +159,7 @@ function ReviewPage() {
             items={[
               {
                 key: "pending",
-                icon: Hourglass,
+                icon: Inbox,
                 tone: "amber",
                 value: t?.pending,
                 label: "Ready to review",

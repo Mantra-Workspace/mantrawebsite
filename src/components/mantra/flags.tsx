@@ -7,7 +7,7 @@ import { Empty, ErrorNote, Spinner, Toggle, timeAgo } from "./ui";
 import { listFlags, reviewFlag, type Flag } from "@/lib/mantra/site.functions";
 import { useUpdateWorkspace } from "@/lib/mantra/hooks";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
-import { asked } from "./blocks";
+import { asked, confirmed } from "./blocks";
 
 const kindLabel: Record<string, string> = {
   wall_post: "Wall post",
@@ -121,6 +121,8 @@ export function FlagQueue({
                     onClick={() =>
                       void asked("What did you do?", {
                         body: "Optional. A short note for the record.",
+                        kind: "handled",
+                        about: { label: f.target_label, text: f.reason },
                         confirmLabel: "Mark handled",
                         input: { placeholder: "For example: removed the post", multiline: true },
                       }).then((note) => {
@@ -136,7 +138,14 @@ export function FlagQueue({
                     aria-label="Dismiss"
                     title="Dismiss"
                     disabled={act.isPending}
-                    onClick={() => act.mutate({ id: f.id, status: "dismissed" })}
+                    onClick={() =>
+                      void confirmed("Dismiss this flag?", {
+                        body: "Nothing happens to them. You can reopen it later.",
+                        kind: "dismiss",
+                        about: { label: f.target_label, text: f.reason },
+                        confirmLabel: "Dismiss",
+                      }).then((ok) => ok && act.mutate({ id: f.id, status: "dismissed" }))
+                    }
                   >
                     <X size={15} />
                   </button>

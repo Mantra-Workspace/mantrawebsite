@@ -37,6 +37,7 @@ export function Modal({
   description,
   children,
   wide = false,
+  pill,
 }: {
   open: boolean;
   onClose: () => void;
@@ -44,6 +45,8 @@ export function Modal({
   description?: string | undefined;
   children: ReactNode;
   wide?: boolean;
+  /** Draws the box like the terms sheet: this pill on top, a big title, Cancel at the bottom. */
+  pill?: ReactNode;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -58,22 +61,30 @@ export function Modal({
   return createPortal(
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div
-        className={`modal ${wide ? "modal-wide" : ""}`}
+        className={`modal ${wide ? "modal-wide" : ""} ${pill ? "is-sheet" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
       >
+        {pill && <span className="terms-pill">{pill}</span>}
         <div className="modal-head">
           <div>
             <h2>{title}</h2>
             {description && <p>{description}</p>}
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={18} />
-          </button>
+          {!pill && (
+            <button className="icon-btn" onClick={onClose} aria-label="Close">
+              <X size={18} />
+            </button>
+          )}
         </div>
         {children}
+        {pill && (
+          <button type="button" className="pin-sheet-cancel" onClick={onClose}>
+            Close
+          </button>
+        )}
       </div>
     </div>,
     document.body,

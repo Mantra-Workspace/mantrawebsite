@@ -18,7 +18,6 @@ import {
   Check,
   Circle,
   Gauge,
-  Hourglass,
   MessageCircle,
   Plane,
   Trophy,
@@ -129,8 +128,7 @@ function Overview() {
   const isAdmin = ws.my_perms.admin;
   const isWorkspaceAdmin = ws.my_perms.admin || ws.my_role === "owner" || ws.my_role === "admin";
   // Workspace owners/admins and Mantra admins/moderators get the admin view, not the staff one.
-  const adminView =
-    isWorkspaceAdmin || siteRole === "admin" || siteRole === "moderator";
+  const adminView = isWorkspaceAdmin || siteRole === "admin" || siteRole === "moderator";
   const can = PERMS.filter((p) => ws.my_perms[p.key] && p.key !== "admin");
   const myName = String(user?.user_metadata?.["roblox_username"] ?? "").toLowerCase();
   const mine = activity.data?.people.find((p) => p.roblox_username.toLowerCase() === myName);
@@ -149,9 +147,7 @@ function Overview() {
   const teamPct = people.length ? Math.round((metCount / people.length) * 100) : 0;
   const myQuota = quotaState(myPoints, quota);
   const pendingTotal =
-    pending.length +
-    (summary.data?.pendingReview ?? 0) +
-    (summary.data?.pendingAppeals ?? 0);
+    pending.length + (summary.data?.pendingReview ?? 0) + (summary.data?.pendingAppeals ?? 0);
 
   const checklist = [
     { done: !!ws.roblox_group_id, label: "Link your Roblox group", to: "integrations" },
@@ -240,22 +236,14 @@ function Overview() {
                   />
                   <p className="quota-card-note">
                     {formatPoints(quota)} points per person each week.{" "}
-                    <Link
-                      to="/w/$workspaceId/settings"
-                      params={{ workspaceId }}
-                      className="link"
-                    >
+                    <Link to="/w/$workspaceId/settings" params={{ workspaceId }} className="link">
                       Quota settings
                     </Link>
                   </p>
                 </>
               ) : (
                 <p className="quota-card-note">
-                  <Link
-                    to="/w/$workspaceId/settings"
-                    params={{ workspaceId }}
-                    className="link"
-                  >
+                  <Link to="/w/$workspaceId/settings" params={{ workspaceId }} className="link">
                     Set a weekly goal
                   </Link>{" "}
                   so staff know how active to be.
@@ -349,7 +337,6 @@ function Overview() {
         adminWaiting.length > 0 ? (
           <Notice
             tone="amber"
-            icon={Hourglass}
             title="Needs admin attention"
             text={adminWaiting.map((w) => `${w.n} ${w.label}`).join(", ")}
             action={
@@ -380,7 +367,6 @@ function Overview() {
       ) : waiting.length > 0 ? (
         <Notice
           tone="amber"
-          icon={Hourglass}
           title="Waiting on you"
           text={waiting.map((w) => `${w.n} ${w.label}`).join(", ")}
           action={
@@ -398,12 +384,7 @@ function Overview() {
         />
       )}
 
-      <QuickActions
-        workspaceId={workspaceId}
-        perms={ws.my_perms}
-        waiting={s}
-        admin={adminView}
-      />
+      <QuickActions workspaceId={workspaceId} perms={ws.my_perms} waiting={s} admin={adminView} />
 
       {adminView ? (
         <StatRow
@@ -566,9 +547,7 @@ function Overview() {
                         )}
                       </div>
                       {quota > 0 && (
-                        <span className={`quota-status ${st.met ? "is-met" : ""}`}>
-                          {st.label}
-                        </span>
+                        <span className={`quota-status ${st.met ? "is-met" : ""}`}>{st.label}</span>
                       )}
                     </li>
                   );

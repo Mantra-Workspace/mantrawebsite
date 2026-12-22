@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { ArrowRight, Check, Clock, Scale, X } from "lucide-react";
+import { ArrowRight, Check, Scale, X } from "lucide-react";
 import { toast } from "sonner";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
@@ -185,9 +185,7 @@ function Row({
         {appeal?.decision_note && <small>Their note: "{appeal.decision_note}"</small>}
       </div>
       {appeal?.status === "pending" ? (
-        <span className="chip chip-pending">
-          <Clock size={11} /> Appeal waiting
-        </span>
+        <span className="chip chip-pending">Appeal waiting</span>
       ) : appeal?.status === "accepted" ? (
         <span className="chip chip-active">
           <Check size={11} /> Appeal accepted
@@ -230,6 +228,11 @@ function AppealModal({ target, onClose }: { target: Target | null; onClose: () =
     <Modal
       open={!!target}
       onClose={onClose}
+      pill={
+        <>
+          <Scale size={16} /> Appeal
+        </>
+      }
       title={`Appeal ${target?.label ?? ""}`}
       description={target ? `To ${target.workspaceName}'s reviewers.` : undefined}
     >

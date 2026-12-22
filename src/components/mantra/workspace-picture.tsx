@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, ImagePlus, Trash2, X } from "lucide-react";
+import { ImagePlus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { confirmed } from "./blocks";
 import { removeWorkspaceIcon, uploadWorkspaceIcon } from "@/lib/mantra/workspace.functions";
@@ -95,11 +95,7 @@ export function WorkspacePicture({ ws }: { ws: WorkspaceSummary }) {
           MB. The Mantra team checks every picture before it goes live.
         </p>
         <div className="ws-picture-status">
-          {pending && (
-            <span className="chip chip-pending">
-              <Clock size={12} /> Under review
-            </span>
-          )}
+          {pending && <span className="chip chip-pending">Under review</span>}
           {ws.icon_status === "approved" && <span className="chip chip-active">Approved</span>}
           {ws.icon_status === "rejected" && (
             <span className="chip chip-bad">

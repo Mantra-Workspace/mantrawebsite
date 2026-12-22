@@ -31,6 +31,7 @@ import {
 } from "@/components/mantra/portals";
 import { usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
 import { planLabel } from "@/lib/mantra/site.functions";
+import { PortalSwitch } from "@/components/mantra/portal-switch";
 import { WorkspaceSearchButton } from "@/components/mantra/workspace-search";
 
 export const Route = createFileRoute("/w/$workspaceId")({
@@ -96,6 +97,8 @@ function WorkspaceLayout() {
     current?.pages.find(
       (pg) => pg.to === sub && (pg.search?.["tab"] ?? null) === (search["tab"] ?? null),
     ) ?? current?.pages.find((pg) => pg.to === sub);
+  const waitingIn = (p: (typeof portals)[number]) =>
+    p.pages.reduce((n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0), 0);
   // Straight to the portal's first page, no landing page in between.
   const openPortal = (id: PortalId) => {
     setPortal(id);
@@ -218,35 +221,22 @@ function WorkspaceLayout() {
                 {pinned.map((pg) => pageLink(pg))}
               </div>
             )}
-            {portals.length > 1 && current && (
-              <div className="side-group portal-list" role="group" aria-label="Portals">
-                <span className="side-label">Portals</span>
-                {portals.map((p) => {
-                  const waiting = p.pages.reduce(
-                    (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
-                    0,
-                  );
-                  const on = p.id === current.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className={`portal-pick ${on ? "is-active" : ""}`}
-                      aria-pressed={on}
-                      title={p.text}
-                      onClick={() => openPortal(p.id)}
-                    >
-                      <p.icon size={15} />
-                      <span>{p.short}</span>
-                      {waiting > 0 && <span className="side-badge">{waiting}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             {current && (
-              <div className="side-group side-portal-pages" key={current.id}>
-                <span className="side-label">{current.short} pages</span>
+              <div className="side-group side-portal" key={current.id}>
+                <PortalSwitch
+                  portals={portals.map((p) => ({
+                    id: p.id,
+                    label: p.label,
+                    text: p.pages
+                      .slice(0, 3)
+                      .map((pg) => pg.tab ?? pg.label)
+                      .join(", "),
+                    icon: p.icon,
+                    waiting: waitingIn(p),
+                  }))}
+                  current={current.id}
+                  onPick={openPortal}
+                />
                 {current.pages.map((item) => pageLink(item, current.id))}
               </div>
             )}
@@ -296,29 +286,6 @@ function WorkspaceLayout() {
                 </span>
                 <Menu size={15} />
               </button>
-              {portals.length > 1 && (
-                <div className="mp-where-portals" role="group" aria-label="Switch portal">
-                  {portals.map((p) => {
-                    const on = p.id === current.id;
-                    const waiting = p.pages.reduce(
-                      (n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0),
-                      0,
-                    );
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className={`mp-where-portal ${on ? "is-active" : ""}`}
-                        aria-pressed={on}
-                        onClick={() => openPortal(p.id)}
-                      >
-                        <p.icon size={14} /> {p.short}
-                        {waiting > 0 && <span className="side-badge">{waiting}</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           )}
           <main className="app-content" key={sub}>

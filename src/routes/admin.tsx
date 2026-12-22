@@ -61,13 +61,14 @@ import {
 import { Select } from "@/components/mantra/controls";
 import { FlagQueue } from "@/components/mantra/flags";
 import { ModBotTab, UpdatesTab } from "@/components/mantra/modbot-admin";
-import { Chips, ModHero } from "@/components/mantra/mod-kit";
+import { Chips, ModHero, Todo } from "@/components/mantra/mod-kit";
 import {
   CasesTab,
   ModHomeTab,
   MyActionsTab,
   PlayerHistoryTab,
   ReviewQueueTab,
+  needsMe,
 } from "@/components/mantra/modbot-cases";
 import { TicketList, TicketThread } from "@/components/mantra/support";
 import {
@@ -81,6 +82,8 @@ import {
   getMe,
   type SiteRole,
 } from "@/lib/mantra/admin.functions";
+import { PortalSwitch } from "@/components/mantra/portal-switch";
+import { listMyModCases } from "@/lib/mantra/modbot.functions";
 import { adminSetupStatus, adminUpdateSettings } from "@/lib/mantra/setup.functions";
 import {
   listGuestSupport,
@@ -127,6 +130,7 @@ export const Route = createFileRoute("/admin")({
 
 type Tab =
   | "overview"
+  | "staffhome"
   | "support"
   | "modhome"
   | "modactions"
@@ -154,14 +158,20 @@ type Tab =
 /** Every page: its name, a short hint for the menu, and one sentence under the title. */
 const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof LayoutGrid }> = {
   overview: { label: "Overview", hint: "What's happening", text: "", icon: Gauge },
+  staffhome: {
+    label: "Home",
+    hint: "What needs you",
+    text: "",
+    icon: LayoutDashboard,
+  },
   support: {
-    label: "Support",
+    label: "Support tickets",
     hint: "Tickets from people",
     text: "Questions and problems people sent to Mantra Support. Answer them here.",
     icon: LifeBuoy,
   },
   modhome: {
-    label: "Moderation home",
+    label: "Home",
     hint: "What needs you",
     text: "",
     icon: LayoutDashboard,
@@ -300,8 +310,9 @@ const tabLabel = Object.fromEntries(Object.entries(TAB).map(([k, v]) => [k, v.la
 // Which site role can open each page. Every action is checked again by the database.
 const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   overview: "staff",
+  staffhome: "staff",
   support: "staff",
-  modhome: "staff",
+  modhome: "moderator",
   modactions: "staff",
   modreview: "moderator",
   modhistory: "moderator",
@@ -326,7 +337,15 @@ const minRole: Record<Tab, Exclude<SiteRole, null>> = {
 };
 const level = { staff: 1, moderator: 2, admin: 3 } as const;
 /** Pages laid out like a workspace's Moderation portal; they draw their own header. */
-const MOD_PAGES: Tab[] = ["modhome", "modactions", "modreview", "modhistory", "modcases", "people"];
+const MOD_PAGES: Tab[] = [
+  "staffhome",
+  "modhome",
+  "modactions",
+  "modreview",
+  "modhistory",
+  "modcases",
+  "people",
+];
 /**
  * Admin pages that belong together share one sidebar entry, with a switch between them under
  * the title, so the sidebar stays short. Each page keeps its own link (?tab=...).
@@ -373,18 +392,35 @@ const MOVED: Partial<Record<Tab, { to: Tab; view: string }>> = {
 };
 
 type PortalId = "staff" | "moderation" | "admin";
-/** Three portals, like a workspace: each one only shows its own pages. */
-const PORTALS: { id: PortalId; label: string; icon: typeof LayoutGrid; tabs: Tab[] }[] = [
-  { id: "staff", label: "Staff", icon: UsersRound, tabs: ["support"] },
+/**
+ * Three portals, each with its own menu and front page. "My actions" sits in Moderation for
+ * moderators, and in Staff for staff, who don't have the Moderation portal.
+ */
+const PORTALS: {
+  id: PortalId;
+  label: string;
+  text: string;
+  icon: typeof LayoutGrid;
+  tabs: Tab[];
+}[] = [
+  {
+    id: "staff",
+    label: "Staff portal",
+    text: "Answer support tickets",
+    icon: LifeBuoy,
+    tabs: ["staffhome", "support", "modactions"],
+  },
   {
     id: "moderation",
-    label: "Moderation",
+    label: "Moderation portal",
+    text: "Cases, flags and accounts",
     icon: ShieldCheck,
     tabs: ["modhome", "modactions", "modreview", "modhistory", "modcases", "people"],
   },
   {
     id: "admin",
-    label: "Admin",
+    label: "Admin portal",
+    text: "The site, bots and plans",
     icon: Settings2,
     tabs: [
       "updates",
@@ -402,12 +438,6 @@ const PORTALS: { id: PortalId; label: string; icon: typeof LayoutGrid; tabs: Tab
     ],
   },
 ];
-const roleTitle = {
-  staff: "Staff portal",
-  moderator: "Moderation portal",
-  admin: "Admin portal",
-} as const;
-
 function PortalPage() {
   const { user, ready } = useMantraAuth();
   const navigate = useNavigate();
@@ -426,10 +456,16 @@ function PortalPage() {
 
   const role = meQ.data?.siteRole ?? null;
   const open = (t: Tab) => !!role && level[role] >= level[minRole[t]];
-  const current: Tab = open(tab) ? tab : "overview";
-  const portals = PORTALS.map((p) => ({ ...p, tabs: p.tabs.filter(open) })).filter(
-    (p) => p.tabs.length,
-  );
+  const isMod = open("modreview");
+  const portals = PORTALS.map((p) => ({
+    ...p,
+    tabs: p.tabs.filter(
+      (t) => open(t) && (t !== "modactions" || p.id === (isMod ? "moderation" : "staff")),
+    ),
+  })).filter((p) => p.tabs.length);
+  // With one portal there's nothing to pick, so it opens right away.
+  const front: Tab = portals.length === 1 ? portals[0]!.tabs[0]! : "overview";
+  const current: Tab = open(tab) && tab !== "overview" ? tab : front;
   const portal = portals.find((p) => p.tabs.includes(current)) ?? null;
   const info = TAB[current];
   const group = groupOf(current);
@@ -460,40 +496,20 @@ function PortalPage() {
       </div>
     );
 
+  const accounts = isMod ? { myId: meQ.data!.userId, isAdmin: role === "admin" } : undefined;
   return (
     <div className="site">
       <SiteNav />
       <main className="dash-main">
-        <div className="portal">
-          <aside className="portal-side" aria-label="Portal">
-            <div className="portal-group">
-              <button
-                className={`side-item ${current === "overview" ? "is-active" : ""}`}
-                onClick={() => setTab("overview")}
-              >
-                <Gauge size={16} strokeWidth={1.8} />
-                Overview
-              </button>
-            </div>
-            {portals.length > 1 && (
-              <div className="portal-group" role="group" aria-label="Portals">
-                <span className="side-label">Portals</span>
-                {portals.map((p) => (
-                  <button
-                    key={p.id}
-                    className={`side-item ${portal?.id === p.id ? "is-active" : ""}`}
-                    aria-pressed={portal?.id === p.id}
-                    onClick={() => setTab(p.tabs[0]!)}
-                  >
-                    <p.icon size={16} strokeWidth={1.8} />
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {portal && (
-              <div className="portal-group side-portal-pages" key={portal.id}>
-                <span className="side-label">{portal.label} portal</span>
+        <div className={`portal ${portal ? "" : "is-front"}`}>
+          {portal && (
+            <aside className="portal-side" aria-label={portal.label}>
+              <PortalSwitch
+                portals={portals}
+                current={portal.id}
+                onPick={(id) => setTab(portals.find((p) => p.id === id)!.tabs[0]!)}
+              />
+              <nav className="portal-group" key={portal.id} aria-label="Pages">
                 {portal.tabs.map((t) => {
                   const g = groupOf(t);
                   // A group shows once, at its first page this person can open.
@@ -512,15 +528,19 @@ function PortalPage() {
                     </button>
                   );
                 })}
-              </div>
-            )}
-          </aside>
+              </nav>
+              {portals.length > 1 && (
+                <button className="portal-all" onClick={() => setTab("overview")}>
+                  <LayoutGrid size={14} /> All portals
+                </button>
+              )}
+            </aside>
+          )}
           <div className="portal-main" key={current}>
             {MOD_PAGES.includes(current) ? (
               <div className="mp-page">
-                {current === "modhome" && (
-                  <ModHomeTab canReview={level[role] >= level.moderator} onOpen={setTab} />
-                )}
+                {current === "staffhome" && <StaffHomeTab onOpen={setTab} accounts={accounts} />}
+                {current === "modhome" && <ModHomeTab onOpen={setTab} />}
                 {current === "modactions" && <MyActionsTab focus={focusCase} />}
                 {current === "modreview" && (
                   <ReviewHub
@@ -541,11 +561,11 @@ function PortalPage() {
                 {current === "modcases" && <CasesTab />}
               </div>
             ) : current === "overview" ? (
-              <PortalHero role={role} />
+              <PortalFront portals={portals} onOpen={setTab} />
             ) : group && groupTabs.length > 1 ? (
               <>
                 <PageHeader
-                  eyebrow={portal ? `${portal.label} portal` : "Mantra"}
+                  eyebrow={portal?.label ?? "Mantra"}
                   title={group.label}
                   text={info.text}
                 />
@@ -558,22 +578,10 @@ function PortalPage() {
                 </div>
               </>
             ) : (
-              <PageHeader
-                eyebrow={portal ? `${portal.label} portal` : "Mantra"}
-                title={info.label}
-                text={info.text}
-              />
+              <PageHeader eyebrow={portal?.label ?? "Mantra"} title={info.label} text={info.text} />
             )}
-            {current === "overview" && <Overview />}
-            {current === "support" && (
-              <SupportTab
-                accounts={
-                  level[role] >= level.moderator
-                    ? { myId: meQ.data!.userId, isAdmin: role === "admin" }
-                    : undefined
-                }
-              />
-            )}
+            {current === "overview" && isMod && <Overview />}
+            {current === "support" && <SupportTab accounts={accounts} />}
             {current === "modbot" && <ModBotTab />}
             {current === "updates" && <UpdatesTab />}
             {current === "plans" && <PlansTab />}
@@ -682,37 +690,128 @@ function PeopleHub({
   );
 }
 
-function PortalHero({ role }: { role: Exclude<SiteRole, null> }) {
-  const { name, avatar } = useDisplayName();
+/** /admin itself: one card per portal, with what waits inside. */
+function PortalFront({ portals, onOpen }: { portals: typeof PORTALS; onOpen: (tab: Tab) => void }) {
+  const { name } = useDisplayName();
   const load = useServerFn(adminOverview);
   const q = useQuery({ queryKey: ["admin", "overview"], queryFn: () => load() });
   const d = q.data;
-  const stats = [
-    { label: "Open tickets", value: d?.open_tickets, icon: LifeBuoy },
-    { label: "Flags to review", value: d?.open_flags, icon: Flag },
-    { label: "Workspaces", value: d?.workspaces, icon: LayoutGrid },
-    { label: "Accounts", value: d?.users, icon: UsersRound },
-  ];
+  const waiting: Record<PortalId, [number | undefined, string]> = {
+    staff: [d?.open_tickets, "open ticket"],
+    moderation: [d?.open_flags, "flag to review"],
+    admin: [d?.pending_requests, "feature request"],
+  };
+  const line = ([n, what]: [number | undefined, string]) => {
+    if (n === undefined) return "…";
+    if (!n) return "Nothing waiting";
+    return `${n} ${n === 1 ? what : what.replace(/^(open ticket|flag|feature request)/, "$1s")}`;
+  };
   return (
-    <section className="portal-hero">
-      <div className="portal-hero-top">
-        <Avatar name={name} src={avatar} size={64} />
-        <div>
-          <span className="eyebrow">{roleTitle[role]}</span>
-          <h1>Hey, {name.split(" ")[0]}</h1>
-          <p>You're signed in as Mantra {role}.</p>
-        </div>
-      </div>
-      <div className="portal-stats">
-        {stats.map((s) => (
-          <div key={s.label} className="portal-stat">
-            <s.icon size={17} />
-            <strong>{s.value === undefined ? "..." : s.value.toLocaleString()}</strong>
-            <span>{s.label}</span>
-          </div>
+    <section className="front">
+      <h1>Hey, {name.split(" ")[0]}</h1>
+      <p>Pick a portal.</p>
+      <div className="front-grid">
+        {portals.map((p) => (
+          <button key={p.id} className="front-card" onClick={() => onOpen(p.tabs[0]!)}>
+            <p.icon size={26} strokeWidth={1.8} />
+            <strong>{p.label}</strong>
+            <span>{p.text}</span>
+            <small className={waiting[p.id][0] ? "is-waiting" : ""}>
+              {line(waiting[p.id])}
+              <ChevronRight size={15} />
+            </small>
+          </button>
         ))}
       </div>
     </section>
+  );
+}
+
+type AccountAccess = { myId: string; isAdmin: boolean } | undefined;
+
+/** The Staff portal's front page: what's waiting, and the tickets that waited longest. */
+function StaffHomeTab({
+  onOpen,
+  accounts,
+}: {
+  onOpen: (tab: Tab) => void;
+  accounts: AccountAccess;
+}) {
+  const { name } = useDisplayName();
+  const load = useServerFn(listSupportTickets);
+  const loadGuests = useServerFn(listGuestSupport);
+  const loadMine = useServerFn(listMyModCases);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const q = useQuery({
+    queryKey: ["support-tickets", "all"],
+    queryFn: () => load({ data: { scope: "all" } }),
+    refetchInterval: 15000,
+  });
+  const guests = useQuery({ queryKey: ["support-guests"], queryFn: () => loadGuests() });
+  const mine = useQuery({
+    queryKey: ["my-mod-cases"],
+    queryFn: () => loadMine(),
+    enabled: !accounts,
+  });
+  if (openId)
+    return <TicketThread id={openId} onBack={() => setOpenId(null)} asStaff accounts={accounts} />;
+  const open = q.data
+    ?.filter((t) => t.status === "open")
+    .sort((a, b) => a.updated_at.localeCompare(b.updated_at));
+  const failed = q.error ?? guests.error ?? mine.error;
+  return (
+    <>
+      <ModHero
+        icon={LifeBuoy}
+        eyebrow="Staff portal"
+        title={`Hi, ${name.split(" ")[0]}`}
+        text="Here's who is waiting for an answer."
+      />
+      {failed ? (
+        <ErrorNote error={failed} />
+      ) : (
+        <Todo
+          clear="Every ticket has an answer."
+          items={[
+            {
+              key: "tickets",
+              icon: LifeBuoy,
+              label: "Tickets to answer",
+              text: "From people with an account",
+              value: open?.length,
+              onPick: () => onOpen("support"),
+            },
+            {
+              key: "guests",
+              icon: InboxIcon,
+              label: "Guest messages",
+              text: "From people who aren't logged in",
+              value: guests.data?.filter((g) => g.status === "new").length,
+              onPick: () => onOpen("support"),
+            },
+            // Moderators have this one on their own portal's home.
+            ...(accounts
+              ? []
+              : [
+                  {
+                    key: "mine",
+                    icon: Upload,
+                    label: "Your cases missing evidence",
+                    text: "Add a screenshot or clip",
+                    value: mine.data?.cases.filter(needsMe).length,
+                    onPick: () => onOpen("modactions"),
+                  },
+                ]),
+          ]}
+        />
+      )}
+      {!!open?.length && (
+        <section className="staff-next">
+          <h2>Waiting longest</h2>
+          <TicketList tickets={open.slice(0, 5)} onOpen={setOpenId} showOpener />
+        </section>
+      )}
+    </>
   );
 }
 
@@ -764,7 +863,8 @@ function SearchBox({
 }
 
 // ------------------------------------------------------------------------------ support
-function SupportTab({ accounts }: { accounts: { myId: string; isAdmin: boolean } | undefined }) {
+function SupportTab({ accounts }: { accounts: AccountAccess }) {
+  const [view, setView] = useState<"tickets" | "guests">("tickets");
   const load = useServerFn(listSupportTickets);
   const loadGuests = useServerFn(listGuestSupport);
   const setGuest = useServerFn(updateGuestSupport);
@@ -811,62 +911,78 @@ function SupportTab({ accounts }: { accounts: { myId: string; isAdmin: boolean }
     );
   return (
     <div className="page-wide">
-      <div className="toolbar">
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder="Search subject, name or #number…"
+      <div className="mp-page admin-switch">
+        <Chips
+          value={view}
+          onChange={setView}
+          options={[
+            { key: "tickets", label: "Tickets" },
+            {
+              key: "guests",
+              label: "Guest messages",
+              count: guests.data ? guests.data.filter((g) => g.status === "new").length : null,
+            },
+          ]}
         />
-        <div className="toolbar-select">
-          <Select
-            size="sm"
-            label="Topic"
-            value={topic}
-            onChange={setTopic}
-            options={[
-              { value: "all" as const, label: "All topics" },
-              ...SUPPORT_TOPICS.map((t) => ({ value: t, label: topicInfo[t].label })),
-            ]}
-          />
-        </div>
       </div>
-      <div className="segmented wrap" role="tablist">
-        {(
-          [
-            ["open", `Waiting on staff (${count("open")})`],
-            ["answered", `Replied (${count("answered")})`],
-            ["closed", `Finished (${count("closed")})`],
-            ["all", "All"],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={filter === k}
-            className={filter === k ? "is-active" : ""}
-            onClick={() => setFilter(k)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {q.error ? (
-        <ErrorNote error={q.error} />
-      ) : !q.data ? (
-        <Spinner />
-      ) : !shown.length ? (
-        <Empty
-          icon={<LifeBuoy size={22} />}
-          title="Nothing here"
-          text={needle || topic !== "all" ? "No tickets match that." : "No tickets in this list."}
-        />
-      ) : (
-        <TicketList tickets={shown} onOpen={setOpenId} showOpener />
-      )}
-      <div className="section-row">
-        <h2>Messages from people without an account</h2>
-      </div>
-      {guests.error ? (
+      {view === "tickets" ? (
+        <>
+          <div className="toolbar">
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              placeholder="Search subject, name or #number…"
+            />
+            <div className="toolbar-select">
+              <Select
+                size="sm"
+                label="Topic"
+                value={topic}
+                onChange={setTopic}
+                options={[
+                  { value: "all" as const, label: "All topics" },
+                  ...SUPPORT_TOPICS.map((t) => ({ value: t, label: topicInfo[t].label })),
+                ]}
+              />
+            </div>
+          </div>
+          <div className="segmented wrap" role="tablist">
+            {(
+              [
+                ["open", `Waiting on staff (${count("open")})`],
+                ["answered", `Replied (${count("answered")})`],
+                ["closed", `Finished (${count("closed")})`],
+                ["all", "All"],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                role="tab"
+                aria-selected={filter === k}
+                className={filter === k ? "is-active" : ""}
+                onClick={() => setFilter(k)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {q.error ? (
+            <ErrorNote error={q.error} />
+          ) : !q.data ? (
+            <Spinner />
+          ) : !shown.length ? (
+            <Empty
+              icon={<LifeBuoy size={22} />}
+              title="Nothing here"
+              text={
+                needle || topic !== "all" ? "No tickets match that." : "No tickets in this list."
+              }
+            />
+          ) : (
+            <TicketList tickets={shown} onOpen={setOpenId} showOpener />
+          )}
+        </>
+      ) : guests.error ? (
         <ErrorNote error={guests.error} />
       ) : !guests.data ? (
         <Spinner />
@@ -1630,6 +1746,8 @@ function RequestsTab() {
                 }
                 void asked(v === "approved" ? "Approve this request?" : "Decline this request?", {
                   body: "Optional: a note the workspace will see.",
+                  kind: v === "approved" ? "approve" : "decline",
+                  about: { label: r.workspace?.name ?? "Workspace", text: r.title },
                   confirmLabel: v === "approved" ? "Approve" : "Decline",
                   danger: v === "declined",
                   input: { multiline: true, placeholder: "Note for the workspace" },

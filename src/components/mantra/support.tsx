@@ -2,7 +2,15 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, Lightbulb, MessageSquareText, Send, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  LifeBuoy,
+  Lightbulb,
+  MessageSquareText,
+  Send,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, ErrorNote, Field, Modal, Spinner, timeAgo } from "./ui";
 import { Select } from "./controls";
@@ -317,7 +325,17 @@ export function NewTicketModal({
     },
   });
   return (
-    <Modal open={open} onClose={onClose} title="New ticket" description="Tell us what's going on.">
+    <Modal
+      open={open}
+      onClose={onClose}
+      pill={
+        <>
+          <LifeBuoy size={16} /> Request
+        </>
+      }
+      title="New ticket"
+      description="Tell us what's going on."
+    >
       <form
         className="form"
         onSubmit={(e) => {

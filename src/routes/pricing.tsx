@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check } from "lucide-react";
+import { Check, PenLine } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { CtaSection, FaqSection, PageIntro, PricingSection } from "@/components/mantra/marketing";
 import { ErrorNote, Field, Modal } from "@/components/mantra/ui";
@@ -85,6 +85,11 @@ function InquiryModal({ plan, onClose }: { plan: PlanName | null; onClose: () =>
     <Modal
       open={!!plan}
       onClose={onClose}
+      pill={
+        <>
+          <PenLine size={16} /> {done ? "Sent" : "Request"}
+        </>
+      }
       title={done ? "Thanks, we got it" : `Ask about ${label}`}
       {...(done
         ? {}
@@ -102,11 +107,6 @@ function InquiryModal({ plan, onClose }: { plan: PlanName | null; onClose: () =>
             </Link>{" "}
             in the meantime.
           </p>
-          <div className="form-actions">
-            <button type="button" className="btn btn-light" onClick={onClose}>
-              Done
-            </button>
-          </div>
         </div>
       ) : (
         <form className="form" noValidate onSubmit={onSubmit}>
@@ -179,9 +179,6 @@ function InquiryModal({ plan, onClose }: { plan: PlanName | null; onClose: () =>
           </Field>
           {general && <ErrorNote error={new Error(general)} />}
           <div className="form-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>
-              Cancel
-            </button>
             <button className="btn btn-light" disabled={run.isPending}>
               <Check size={15} /> {run.isPending ? "Sending…" : "Send inquiry"}
             </button>

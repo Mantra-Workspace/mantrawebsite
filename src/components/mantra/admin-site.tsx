@@ -32,7 +32,7 @@ import {
   type SiteConfig,
   type TeamMember,
 } from "@/lib/mantra/platform.functions";
-import { Checkbox, SaveBar, confirmed } from "./blocks";
+import { Checkbox, SaveBar, asked, confirmed } from "./blocks";
 import { LEGAL_DEFAULTS } from "@/lib/mantra/legal-defaults";
 
 // Admin portal sections for running the site itself: switches, the team page and legal pages.
@@ -658,8 +658,6 @@ export function PicturesTab() {
   const review = useServerFn(reviewIcon);
   const client = useQueryClient();
   const q = useQuery({ queryKey: ["icon-reviews"], queryFn: () => load(), refetchInterval: 30000 });
-  const [declining, setDeclining] = useState<string | null>(null);
-  const [note, setNote] = useState("");
   const m = useMutation({
     mutationFn: (v: { workspaceId: string; approve: boolean; note?: string }) =>
       review({ data: v }),
@@ -667,8 +665,6 @@ export function PicturesTab() {
       toast.success(
         v.approve ? "Approved. It's live now." : "Declined. The owner has been told why.",
       );
-      setDeclining(null);
-      setNote("");
       void client.invalidateQueries();
     },
     onError: (e) => toast.error(e.message),
@@ -707,48 +703,40 @@ export function PicturesTab() {
               .filter(Boolean)
               .join(", ")}
           </small>
-          {declining === r.id ? (
-            <div className="pic-decline">
-              <input
-                autoFocus
-                placeholder="Why? The owner sees this."
-                maxLength={300}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <div className="blk-actions">
-                <button
-                  className="blk-btn blk-btn-soft blk-btn-sm"
-                  onClick={() => setDeclining(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="blk-btn blk-btn-danger blk-btn-sm"
-                  disabled={m.isPending}
-                  onClick={() => m.mutate({ workspaceId: r.id, approve: false, note })}
-                >
-                  Decline
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="blk-actions">
-              <button
-                className="blk-btn blk-btn-soft blk-btn-sm"
-                onClick={() => setDeclining(r.id)}
-              >
-                <X size={15} /> Decline
-              </button>
-              <button
-                className="blk-btn blk-btn-sm"
-                disabled={m.isPending}
-                onClick={() => m.mutate({ workspaceId: r.id, approve: true })}
-              >
-                <Check size={15} /> Approve
-              </button>
-            </div>
-          )}
+          <div className="blk-actions">
+            <button
+              className="blk-btn blk-btn-soft blk-btn-sm"
+              disabled={m.isPending}
+              onClick={() =>
+                void asked("Decline this picture?", {
+                  body: "The old picture stays. The owner sees your reason.",
+                  kind: "decline",
+                  danger: true,
+                  about: { label: "Workspace", text: r.name },
+                  confirmLabel: "Decline",
+                  input: { placeholder: "Why? (optional)", multiline: true, maxLength: 300 },
+                }).then(
+                  (note) => note !== null && m.mutate({ workspaceId: r.id, approve: false, note }),
+                )
+              }
+            >
+              <X size={15} /> Decline
+            </button>
+            <button
+              className="blk-btn blk-btn-sm"
+              disabled={m.isPending}
+              onClick={() =>
+                void confirmed("Approve this picture?", {
+                  body: "Everyone in the workspace sees it right away.",
+                  kind: "approve",
+                  about: { label: "Workspace", text: r.name },
+                  confirmLabel: "Approve",
+                }).then((ok) => ok && m.mutate({ workspaceId: r.id, approve: true }))
+              }
+            >
+              <Check size={15} /> Approve
+            </button>
+          </div>
         </article>
       ))}
     </div>

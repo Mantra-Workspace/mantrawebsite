@@ -5,13 +5,13 @@ import {
   ArrowRight,
   BadgeCheck,
   Ban,
-  CalendarClock,
   FileStack,
   Filter,
   Gavel,
-  Hourglass,
   ImageUp,
   Inbox,
+  Flag,
+  Image as ImageIcon,
   LayoutDashboard,
   ListChecks,
   MessageSquareWarning,
@@ -29,6 +29,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorNote, timeAgo } from "@/components/mantra/ui";
+import { asked, confirmed } from "@/components/mantra/blocks";
+import { adminOverview } from "@/lib/mantra/admin.functions";
+import { listIconReviews } from "@/lib/mantra/platform.functions";
 import {
   Chips,
   Face,
@@ -40,6 +43,7 @@ import {
   SearchBox,
   SortPick,
   StatRow,
+  Todo,
   matches,
   sortByDate,
   type SortOrder,
@@ -114,7 +118,7 @@ function useScrollTo(focus: string | undefined, ready: unknown) {
   }, [focus, ready]);
 }
 
-const needsMe = (c: ModBotCase) =>
+export const needsMe = (c: ModBotCase) =>
   c.review_status === "changes_requested" ||
   (c.review_status === "pending" && !(c.evidence ?? []).length);
 
@@ -148,222 +152,139 @@ function Nothing({ icon: Icon, title, text }: { icon: typeof Inbox; title: strin
 }
 
 // ------------------------------------------------------------------ moderation home
-/** The site Moderation portal's front page: what's waiting, this week, the latest cases. */
+/** The site Moderation portal's front page: what's waiting, then the latest cases. */
 export function ModHomeTab({
-  canReview,
   onOpen,
 }: {
-  canReview: boolean;
-  onOpen: (tab: "modactions" | "modreview" | "modcases") => void;
+  onOpen: (tab: "modactions" | "modreview" | "modcases" | "moderation" | "pictures") => void;
 }) {
   const { name } = useDisplayName();
   const loadMine = useServerFn(listMyModCases);
   const loadQueue = useServerFn(listReviewQueue);
   const loadAll = useServerFn(listModCases);
+  const loadSite = useServerFn(adminOverview);
+  const loadPictures = useServerFn(listIconReviews);
   const mine = useQuery({ queryKey: ["my-mod-cases"], queryFn: () => loadMine() });
-  const queue = useQuery({
-    queryKey: ["mod-review-queue"],
-    queryFn: () => loadQueue(),
-    enabled: canReview,
-  });
+  const queue = useQuery({ queryKey: ["mod-review-queue"], queryFn: () => loadQueue() });
+  const site = useQuery({ queryKey: ["admin", "overview"], queryFn: () => loadSite() });
+  const pictures = useQuery({ queryKey: ["icon-reviews"], queryFn: () => loadPictures() });
   const all = useQuery({
     queryKey: ["mod-cases"],
     queryFn: () => loadAll(),
-    enabled: canReview,
     refetchInterval: 30000,
   });
-  const myNeeds = (mine.data?.cases ?? []).filter(needsMe).length;
-  const ready = (queue.data?.cases ?? []).filter((c) => c.review_status === "pending");
-  const onHold = (queue.data?.cases ?? []).filter((c) => c.review_status === "changes_requested");
   const cases = all.data ?? [];
   const week = Date.now() - 7 * 86400000;
   const thisWeek = cases.filter((c) => new Date(c.created_at).getTime() > week);
-  const waiting = myNeeds + (canReview ? ready.length : 0);
-  const loaded = !!mine.data && (!canReview || !!queue.data);
+  const bans = thisWeek.filter((c) => c.action === "ban").length;
+  const failed = mine.error ?? queue.error ?? site.error ?? pictures.error;
 
   return (
     <>
       <ModHero
         icon={LayoutDashboard}
-        eyebrow="Mantra Moderation"
+        eyebrow="Moderation portal"
         title={`Hi, ${name.split(/\s+/)[0] ?? name}`}
-        text={
-          canReview
-            ? "Cases from the Mantra Moderation bot that need evidence or a decision, and what happened in your servers this week."
-            : "Cases you made with the Mantra Moderation bot. Add evidence so a reviewer can sign them off."
+        text="Here's what needs a decision."
+      />
+      {failed ? (
+        <ErrorNote error={failed} />
+      ) : (
+        <Todo
+          clear="No cases, flags or pictures are waiting."
+          items={[
+            {
+              key: "review",
+              icon: ListChecks,
+              label: "Cases to review",
+              text: "Approve to keep, decline to undo in Discord",
+              value: queue.data?.cases.filter((c) => c.review_status === "pending").length,
+              onPick: () => onOpen("modreview"),
+            },
+            {
+              key: "flags",
+              icon: Flag,
+              label: "Flags to look at",
+              text: "Reported workspaces and posts",
+              value: site.data?.open_flags,
+              onPick: () => onOpen("moderation"),
+            },
+            {
+              key: "pictures",
+              icon: ImageIcon,
+              label: "Pictures to approve",
+              text: "New workspace pictures",
+              value: pictures.data?.length,
+              onPick: () => onOpen("pictures"),
+            },
+            {
+              key: "mine",
+              icon: ImageUp,
+              label: "Your cases missing evidence",
+              text: "Add a screenshot or clip",
+              value: mine.data?.cases.filter(needsMe).length,
+              onPick: () => onOpen("modactions"),
+            },
+          ]}
+        />
+      )}
+      <Panel
+        title="Latest cases"
+        sub={
+          all.data
+            ? `${thisWeek.length} this week${bans ? `, including ${bans} ${bans === 1 ? "ban" : "bans"}` : ""}.`
+            : undefined
         }
-        actions={
-          <button
-            type="button"
-            className="mp-btn is-primary"
-            onClick={() => onOpen(canReview ? "modreview" : "modactions")}
-          >
-            {canReview ? "Open the review queue" : "Add my evidence"} <ArrowRight size={15} />
+        tools={
+          <button type="button" className="mp-viewall" onClick={() => onOpen("modcases")}>
+            All cases <ArrowRight size={14} />
           </button>
         }
-        aside={
-          <div className="mp-todo">
-            <div className="mp-todo-head">
-              <div>
-                <small>Waiting on you</small>
-                <strong>Mantra Moderation</strong>
-              </div>
-              <span className="mp-icon tone-green">
-                <ShieldHalf size={16} />
-              </span>
-            </div>
-            <div className="mp-todo-grid">
-              {canReview && (
-                <button
-                  type="button"
-                  className="mp-todo-tile tone-amber"
-                  onClick={() => onOpen("modreview")}
-                >
-                  <strong>{queue.data ? ready.length : "..."}</strong>
-                  <small>Ready to review</small>
-                </button>
-              )}
-              <button
-                type="button"
-                className="mp-todo-tile tone-green"
-                onClick={() => onOpen("modactions")}
-              >
-                <strong>{mine.data ? myNeeds : "..."}</strong>
-                <small>Missing my evidence</small>
-              </button>
-            </div>
+      >
+        {all.error ? (
+          <div className="mp-pad">
+            <ErrorNote error={all.error} />
           </div>
-        }
-      />
-      {loaded &&
-        (waiting === 0 ? (
-          <Notice
-            tone="green"
-            icon={BadgeCheck}
-            title="You're all caught up"
-            text={
-              canReview
-                ? "Your cases have their evidence, and nothing is waiting for a decision."
-                : "Every case you made has its evidence."
-            }
+        ) : !all.data ? (
+          <ListSkeleton />
+        ) : !cases.length ? (
+          <Nothing
+            icon={Inbox}
+            title="No cases yet"
+            text="Warnings, timeouts, kicks and bans from Mantra Moderation show up here."
           />
         ) : (
-          <Notice
-            tone="amber"
-            icon={Hourglass}
-            title={`${waiting} ${waiting === 1 ? "case needs" : "cases need"} you`}
-            text={[
-              myNeeds ? `${myNeeds} missing your evidence` : null,
-              canReview && ready.length ? `${ready.length} ready to review` : null,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-            action={
-              <button
-                type="button"
-                className="mp-btn is-ghost"
-                onClick={() => onOpen(myNeeds || !canReview ? "modactions" : "modreview")}
-              >
-                Start <ArrowRight size={14} />
-              </button>
-            }
-          />
-        ))}
-      {canReview && (
-        <>
-          <Panel title="This week" sub="Everything Mantra Moderation did in the last 7 days.">
-            <StatRow
-              items={[
-                {
-                  key: "all",
-                  icon: FileStack,
-                  tone: "green",
-                  value: all.data ? thisWeek.length : null,
-                  label: "Cases",
-                  sub: `${cases.length} in total`,
-                },
-                {
-                  key: "hold",
-                  icon: MessageSquareWarning,
-                  tone: "amber",
-                  value: queue.data ? onHold.length : null,
-                  label: "On hold",
-                  sub: "Sent back for changes",
-                },
-                {
-                  key: "bans",
-                  icon: Ban,
-                  tone: "red",
-                  value: all.data ? thisWeek.filter((c) => c.action === "ban").length : null,
-                  label: "Bans",
-                  sub: "Removed from a server",
-                },
-                {
-                  key: "auto",
-                  icon: Siren,
-                  tone: "blue",
-                  value: all.data ? thisWeek.filter((c) => c.source === "automation").length : null,
-                  label: "Automatic",
-                  sub: "Made by the bot itself",
-                },
-              ]}
-            />
-          </Panel>
-          <Panel
-            title="Latest cases"
-            sub="The newest cases across the servers you look after."
-            tools={
-              <button type="button" className="mp-viewall" onClick={() => onOpen("modcases")}>
-                All cases <ArrowRight size={14} />
-              </button>
-            }
-          >
-            {all.error ? (
-              <div className="mp-pad">
-                <ErrorNote error={all.error} />
-              </div>
-            ) : !all.data ? (
-              <ListSkeleton />
-            ) : !cases.length ? (
-              <Nothing
-                icon={Inbox}
-                title="No cases yet"
-                text="Warnings, timeouts, kicks and bans from Mantra Moderation show up here."
-              />
-            ) : (
-              <ul className="mp-rows">
-                {cases.slice(0, 6).map((c) => (
-                  <li key={c.id} className="mp-row">
-                    <Face
-                      src={discordAvatar(c.user_id, c.user_avatar)}
-                      name={c.user_name ?? c.user_id}
-                    />
-                    <div className="mp-row-main">
-                      <div className="mp-row-title">
-                        <strong>{c.user_name ?? c.user_id}</strong>
-                        <ActionTag action={c.action} />
-                        {c.review_status && <StatusTag status={c.review_status} />}
-                      </div>
-                      {c.reason && <p className="mp-row-text">{c.reason}</p>}
-                      <small className="mp-meta">
-                        <span>Case {c.number}</span>
-                        <span>by {c.moderator_name ?? "a moderator"}</span>
-                        <span>{c.server}</span>
-                        {(c.evidence ?? []).length > 0 && (
-                          <span>
-                            <Paperclip size={12} /> Evidence attached
-                          </span>
-                        )}
-                      </small>
-                    </div>
-                    <small className="mp-row-time">{timeAgo(c.created_at)}</small>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </>
-      )}
+          <ul className="mp-rows">
+            {cases.slice(0, 5).map((c) => (
+              <li key={c.id} className="mp-row">
+                <Face
+                  src={discordAvatar(c.user_id, c.user_avatar)}
+                  name={c.user_name ?? c.user_id}
+                />
+                <div className="mp-row-main">
+                  <div className="mp-row-title">
+                    <strong>{c.user_name ?? c.user_id}</strong>
+                    <ActionTag action={c.action} />
+                    {c.review_status && <StatusTag status={c.review_status} />}
+                  </div>
+                  {c.reason && <p className="mp-row-text">{c.reason}</p>}
+                  <small className="mp-meta">
+                    <span>Case {c.number}</span>
+                    <span>by {c.moderator_name ?? "a moderator"}</span>
+                    <span>{c.server}</span>
+                    {(c.evidence ?? []).length > 0 && (
+                      <span>
+                        <Paperclip size={12} /> Evidence attached
+                      </span>
+                    )}
+                  </small>
+                </div>
+                <small className="mp-row-time">{timeAgo(c.created_at)}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
     </>
   );
 }
@@ -417,7 +338,7 @@ export function MyActionsTab({ focus }: { focus?: string | undefined }) {
           },
           {
             key: "pending",
-            icon: Hourglass,
+            icon: ListChecks,
             tone: "blue",
             value: count("pending"),
             label: "Waiting for review",
@@ -578,7 +499,7 @@ export function ReviewQueueTab({
             items={[
               {
                 key: "ready",
-                icon: Hourglass,
+                icon: ListChecks,
                 tone: "amber",
                 value: q.data ? mineReady.length : null,
                 label: "Ready to review",
@@ -602,7 +523,7 @@ export function ReviewQueueTab({
               },
               {
                 key: "oldest",
-                icon: CalendarClock,
+                icon: FileStack,
                 tone: "green",
                 value: oldest ? timeAgo(oldest.created_at) : q.data ? "None" : null,
                 label: "Oldest waiting",
@@ -1169,8 +1090,6 @@ function CaseCard({ c, focused }: { c: ModBotCase; focused: boolean }) {
 function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
   const review = useServerFn(reviewModCase);
   const client = useQueryClient();
-  const [asking, setAsking] = useState<"changes" | "decline" | null>(null);
-  const [note, setNote] = useState("");
   const act = useMutation({
     mutationFn: (v: { decision: "approve" | "changes" | "decline"; note?: string }) =>
       review({ data: { id: c.id, ...v } }),
@@ -1187,6 +1106,40 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
     },
     onError: (e) => toast.error(e.message),
   });
+  const who = c.user_name ?? c.user_id;
+  const about = {
+    label: `Case ${c.number}, ${c.server}`,
+    text: `${who}: ${c.reason ?? "no reason given"}`,
+  };
+  const decide = async (decision: "approve" | "changes" | "decline") => {
+    const note =
+      decision === "approve"
+        ? (await confirmed("Approve this case?", {
+            body: "The punishment stays in place.",
+            kind: "approve",
+            about,
+            confirmLabel: "Approve",
+          }))
+          ? ""
+          : null
+        : decision === "changes"
+          ? await asked("What should they change?", {
+              body: "The moderator gets your note and can update the case.",
+              kind: "return",
+              about,
+              confirmLabel: "Send back",
+              input: { placeholder: "Your note", required: true, multiline: true, maxLength: 500 },
+            })
+          : await asked("Decline this case?", {
+              body: "The bot undoes it in Discord. The moderator sees your reason.",
+              kind: "decline",
+              danger: true,
+              about,
+              confirmLabel: "Decline and undo",
+              input: { placeholder: "Why? (optional)", multiline: true, maxLength: 500 },
+            });
+    if (note !== null) act.mutate(note ? { decision, note } : { decision });
+  };
   const evidence = c.evidence ?? [];
   const pending = c.review_status === "pending";
 
@@ -1220,19 +1173,6 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
             </span>
           </div>
         )}
-        {asking && (
-          <textarea
-            className="mp-note"
-            rows={2}
-            maxLength={500}
-            autoFocus
-            value={note}
-            placeholder={
-              asking === "changes" ? "What should they change?" : "Why? The moderator sees this."
-            }
-            onChange={(e) => setNote(e.target.value)}
-          />
-        )}
       </div>
 
       {c.review_status === "changes_requested" && (
@@ -1243,68 +1183,35 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
       {pending && (
         <div className="mp-card-foot">
           <span className="mp-foot-hint">
-            {asking === "changes"
-              ? "The moderator gets your note and can update the case."
-              : asking === "decline"
-                ? "Declining undoes it in Discord."
-                : c.mine
-                  ? "This is your own case. Approve keeps it. Decline undoes it in Discord."
-                  : "Approve keeps it. Decline undoes it in Discord."}
+            {c.mine
+              ? "This is your own case. Approve keeps it. Decline undoes it in Discord."
+              : "Approve keeps it. Decline undoes it in Discord."}
           </span>
           <div className="mp-card-actions">
-            {asking ? (
-              <>
-                <button
-                  type="button"
-                  className="mp-btn is-outline"
-                  onClick={() => {
-                    setAsking(null);
-                    setNote("");
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className={`mp-btn ${asking === "decline" ? "is-outline is-danger" : "is-primary"}`}
-                  disabled={act.isPending || (asking === "changes" && !note.trim())}
-                  onClick={() =>
-                    act.mutate(
-                      note.trim() ? { decision: asking, note: note.trim() } : { decision: asking },
-                    )
-                  }
-                >
-                  {asking === "changes" ? "Send back" : "Decline and undo"}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="mp-btn is-outline is-danger"
-                  disabled={act.isPending}
-                  onClick={() => setAsking("decline")}
-                >
-                  <X size={14} /> Decline
-                </button>
-                <button
-                  type="button"
-                  className="mp-btn is-outline"
-                  disabled={act.isPending}
-                  onClick={() => setAsking("changes")}
-                >
-                  <MessageSquareWarning size={14} /> Changes
-                </button>
-                <button
-                  type="button"
-                  className="mp-btn is-primary"
-                  disabled={act.isPending}
-                  onClick={() => act.mutate({ decision: "approve" })}
-                >
-                  <BadgeCheck size={14} /> Approve
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              className="mp-btn is-outline is-danger"
+              disabled={act.isPending}
+              onClick={() => decide("decline")}
+            >
+              <X size={14} /> Decline
+            </button>
+            <button
+              type="button"
+              className="mp-btn is-outline"
+              disabled={act.isPending}
+              onClick={() => decide("changes")}
+            >
+              <MessageSquareWarning size={14} /> Changes
+            </button>
+            <button
+              type="button"
+              className="mp-btn is-primary"
+              disabled={act.isPending}
+              onClick={() => decide("approve")}
+            >
+              <BadgeCheck size={14} /> Approve
+            </button>
           </div>
         </div>
       )}

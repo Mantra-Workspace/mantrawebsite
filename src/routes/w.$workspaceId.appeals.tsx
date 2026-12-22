@@ -6,7 +6,7 @@ import {
   BadgeCheck,
   Check,
   Copy,
-  Hourglass,
+  Inbox,
   Lock,
   RefreshCw,
   Scale,
@@ -142,7 +142,6 @@ function AppealsPage() {
           {oldest && (
             <Notice
               tone="amber"
-              icon={Hourglass}
               title={`${waiting.length} ${waiting.length === 1 ? "appeal is" : "appeals are"} waiting for you`}
               text={`The oldest came in ${timeAgo(oldest.created_at)}.`}
               action={
@@ -164,7 +163,7 @@ function AppealsPage() {
             items={[
               {
                 key: "pending",
-                icon: Hourglass,
+                icon: Inbox,
                 tone: "amber",
                 value: count("pending"),
                 label: "Waiting",
@@ -381,6 +380,8 @@ function AppealCard({
               onClick={() =>
                 void asked("Decline this appeal?", {
                   body: "The punishment stays. They'll see your note.",
+                  kind: "decline",
+                  danger: true,
                   confirmLabel: "Decline appeal",
                   input: {
                     placeholder: "Note for them (optional)",
@@ -399,6 +400,7 @@ function AppealCard({
               onClick={() =>
                 void asked("Accept this appeal?", {
                   body: "The punishment is undone (unbanned, unmuted or timeout lifted). They'll see your note.",
+                  kind: "approve",
                   confirmLabel: "Accept and undo",
                   input: {
                     placeholder: "Note for them (optional)",

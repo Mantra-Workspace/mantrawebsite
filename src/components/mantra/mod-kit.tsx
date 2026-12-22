@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Check,
   ChevronRight,
+  CircleCheck,
   Search,
   type LucideIcon,
 } from "lucide-react";
@@ -187,21 +188,63 @@ export function Notice({
   action,
 }: {
   tone: Tone;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: ReactNode;
   text?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <div className={`mp-notice tone-${tone}`} role={tone === "red" ? "alert" : undefined}>
-      <span className={`mp-icon tone-${tone}`}>
-        <Icon size={16} />
-      </span>
+      {Icon && (
+        <span className={`mp-icon tone-${tone}`}>
+          <Icon size={16} />
+        </span>
+      )}
       <div className="mp-notice-text">
         <strong>{title}</strong>
         {text && <span>{text}</span>}
       </div>
       {action}
+    </div>
+  );
+}
+
+export interface TodoItem {
+  key: string;
+  icon: LucideIcon;
+  label: string;
+  text: string;
+  /** Undefined while it loads. */
+  value: number | undefined;
+  onPick: () => void;
+}
+/** A portal's front page in one list: what waits on you, and nothing else. */
+export function Todo({ items, clear }: { items: TodoItem[]; clear: string }) {
+  if (items.some((i) => i.value === undefined)) return <ListSkeleton rows={2} />;
+  const open = items.filter((i) => i.value);
+  if (!open.length)
+    return (
+      <div className="todo-clear">
+        <CircleCheck size={22} />
+        <div>
+          <strong>You're all caught up</strong>
+          <span>{clear}</span>
+        </div>
+      </div>
+    );
+  return (
+    <div className="todo">
+      {open.map((i) => (
+        <button key={i.key} type="button" className="todo-row" onClick={i.onPick}>
+          <i.icon size={20} strokeWidth={1.9} />
+          <span>
+            <strong>{i.label}</strong>
+            <small>{i.text}</small>
+          </span>
+          <b>{i.value}</b>
+          <ChevronRight size={17} />
+        </button>
+      ))}
     </div>
   );
 }

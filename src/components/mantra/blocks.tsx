@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, CircleHelp, PenLine, TriangleAlert } from "lucide-react";
+import { Check, CircleHelp, PenLine, TriangleAlert, Undo2, X } from "lucide-react";
 
 // Mantra's own versions of the browser's built-in bits: the "are you sure" dialog,
 // checkboxes and the "save changes" bar. Big rounded blocks, black buttons, one easing curve.
@@ -12,6 +12,10 @@ type DialogOptions = {
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
+  /** A decision on something: names the pill at the top. */
+  kind?: "approve" | "decline" | "return" | "handled" | "dismiss";
+  /** What the decision is about, shown in a grey box under the title. */
+  about?: { label: string; text: string };
   /** Ask for text: shows an input and resolves with what they typed. */
   input?: {
     placeholder?: string;
@@ -24,6 +28,13 @@ type DialogOptions = {
   };
 };
 type Pending = DialogOptions & { resolve: (value: string | null) => void };
+const KINDS = {
+  approve: { label: "Approve", icon: Check },
+  decline: { label: "Decline", icon: X },
+  return: { label: "Send back", icon: Undo2 },
+  handled: { label: "Handled", icon: Check },
+  dismiss: { label: "Dismiss", icon: X },
+} as const;
 let push: ((p: Pending) => void) | null = null;
 
 /** Ask before doing something. Resolves true when they confirm. */
@@ -87,6 +98,7 @@ export function ConfirmHost() {
   });
   if (!pending) return null;
   const match = input?.match;
+  const kind = pending.kind ? KINDS[pending.kind] : null;
   const matched = match !== undefined && text.trim() === match;
   return createPortal(
     <div className={`blk-backdrop ${leaving ? "is-leaving" : ""}`} onMouseDown={() => done(false)}>
@@ -98,17 +110,25 @@ export function ConfirmHost() {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <span className={`terms-pill ask-pill ${pending.danger ? "is-danger" : ""}`}>
-          {pending.danger ? (
+          {kind ? (
+            <kind.icon size={16} strokeWidth={2.4} />
+          ) : pending.danger ? (
             <TriangleAlert size={16} />
           ) : input ? (
             <PenLine size={16} />
           ) : (
             <CircleHelp size={16} />
           )}
-          {pending.danger ? "Careful" : input ? "Your answer" : "Just checking"}
+          {kind ? kind.label : pending.danger ? "Careful" : input ? "Your answer" : "Just checking"}
         </span>
         <h2>{pending.title}</h2>
         {pending.body && <p className="ask-text">{pending.body}</p>}
+        {pending.about && (
+          <p className="ask-quote">
+            <small>{pending.about.label}</small>
+            {pending.about.text}
+          </p>
+        )}
         {input &&
           (match !== undefined ? (
             <label className={`ask-match ${matched ? "is-matched" : ""}`}>

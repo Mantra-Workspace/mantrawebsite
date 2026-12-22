@@ -285,6 +285,11 @@ export function PunishmentCard({
                   body: undo
                     ? `It gets undone in the game (:${undo} ${log.target_username ?? ""}). Tell the moderator why.`
                     : "It's marked as declined. Tell the moderator why.",
+                  kind: "decline",
+                  about: {
+                    label: `:${log.command} by ${log.roblox_username}`,
+                    text: log.target_username ?? "Unknown player",
+                  },
                   confirmLabel: "Decline and undo",
                   danger: true,
                   input: { placeholder: "Why? (optional)", multiline: true, maxLength: 500 },
@@ -301,6 +306,11 @@ export function PunishmentCard({
               onClick={() =>
                 void asked("Approve this punishment?", {
                   body: "It stays in place. Add a note if you like.",
+                  kind: "approve",
+                  about: {
+                    label: `:${log.command} by ${log.roblox_username}`,
+                    text: log.target_username ?? "Unknown player",
+                  },
                   confirmLabel: "Approve",
                   input: { placeholder: "Note (optional)", maxLength: 500 },
                 }).then((note) => note !== null && decision.mutate({ decision: "approve", note }))

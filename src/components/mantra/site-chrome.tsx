@@ -9,16 +9,21 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, LifeBuoy, ShieldCheck, Flag } from "lucide-react";
 import { getMe, type SiteRole } from "@/lib/mantra/admin.functions";
 
-type Portal = { label: string; text: string; tab?: "moderation" | "site"; icon: typeof LifeBuoy };
+type Portal = {
+  label: string;
+  text: string;
+  tab?: "staffhome" | "modhome" | "site";
+  icon: typeof LifeBuoy;
+};
 /** The Mantra team portals this person can open: staff, then moderation, then admin. */
 function portalsFor(role: SiteRole): Portal[] {
   if (!role) return [];
   const all: (Portal & { min: number })[] = [
-    { label: "Staff portal", text: "Support tickets", icon: LifeBuoy, min: 1 },
+    { label: "Staff portal", text: "Support tickets", tab: "staffhome", icon: LifeBuoy, min: 1 },
     {
       label: "Moderation portal",
       text: "Flags, accounts and workspaces",
-      tab: "moderation",
+      tab: "modhome",
       icon: Flag,
       min: 2,
     },
@@ -230,11 +235,7 @@ export function SiteNav() {
             </Link>
           ))}
           {!user && (
-            <Link
-              to="/auth"
-              className="mk-nav__sheet-cta"
-              onClick={() => setOpen(false)}
-            >
+            <Link to="/auth" className="mk-nav__sheet-cta" onClick={() => setOpen(false)}>
               Get Started
             </Link>
           )}

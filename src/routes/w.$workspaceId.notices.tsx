@@ -52,7 +52,7 @@ function NoticesPage() {
         text="Staff ask for time off here or with /loa in Discord. A manager approves or denies it, and the person finds the answer in their inbox."
         actions={
           <button className="btn btn-light" onClick={() => setOpen(true)}>
-            <Plus size={16} /> Request notice
+            <Plus size={16} /> Request time off
           </button>
         }
       />
@@ -101,7 +101,7 @@ function NoticesPage() {
               </button>
             ) : (
               <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
-                <Plus size={14} /> Request notice
+                <Plus size={14} /> Request time off
               </button>
             )
           }
@@ -124,17 +124,35 @@ function NoticesPage() {
                   <button
                     className="icon-btn ok"
                     aria-label="Approve"
-                    onClick={() => save.mutate({ recordId: n.id, values: { status: "approved" } })}
+                    onClick={() =>
+                      void confirmed(`Approve ${n.member_name}'s time off?`, {
+                        body: "They won't count as inactive while they're away. They get a message in their inbox.",
+                        kind: "approve",
+                        about: {
+                          label: `${fmt(n.starts_on)} to ${fmt(n.ends_on)}`,
+                          text: n.reason,
+                        },
+                        confirmLabel: "Approve",
+                      }).then(
+                        (ok) =>
+                          ok && save.mutate({ recordId: n.id, values: { status: "approved" } }),
+                      )
+                    }
                   >
                     <Check size={16} />
                   </button>
                   <button
                     className="icon-btn bad"
-                    aria-label="Deny"
+                    aria-label="Decline"
                     onClick={() =>
-                      void confirmed(`Deny ${n.member_name}'s leave request?`, {
-                        body: "They will see the denial in their inbox.",
-                        confirmLabel: "Deny",
+                      void confirmed(`Decline ${n.member_name}'s time off?`, {
+                        body: "They get a message in their inbox.",
+                        kind: "decline",
+                        about: {
+                          label: `${fmt(n.starts_on)} to ${fmt(n.ends_on)}`,
+                          text: n.reason,
+                        },
+                        confirmLabel: "Decline",
                         danger: true,
                       }).then(
                         (ok) => ok && save.mutate({ recordId: n.id, values: { status: "denied" } }),
@@ -167,7 +185,12 @@ function NoticesPage() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Request a notice"
+        pill={
+          <>
+            <Plane size={16} /> Request
+          </>
+        }
+        title="Request time off"
         description="Let your team know you'll be away."
       >
         <form
@@ -192,7 +215,7 @@ function NoticesPage() {
               {
                 onSuccess: () => {
                   setOpen(false);
-                  toast.success("Notice submitted for review.");
+                  toast.success("Sent. A manager will look at it.");
                 },
               },
             );
@@ -226,7 +249,7 @@ function NoticesPage() {
           </Field>
           <div className="form-actions">
             <button className="btn btn-light" disabled={save.isPending}>
-              Submit
+              Send request
             </button>
           </div>
         </form>
