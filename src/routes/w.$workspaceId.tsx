@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -238,7 +238,14 @@ function WorkspaceLayout() {
                   current={current.id}
                   onPick={openPortal}
                 />
-                {current.pages.map((item) => pageLink(item, current.id))}
+                {current.pages.map((item, i) => (
+                  <Fragment key={pinKey(item)}>
+                    {item.group && item.group !== current.pages[i - 1]?.group && (
+                      <span className="side-sub">{item.group}</span>
+                    )}
+                    {pageLink(item, current.id)}
+                  </Fragment>
+                ))}
               </div>
             )}
           </nav>

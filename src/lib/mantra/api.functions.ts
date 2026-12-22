@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { hasSiteRole, memberPerms, requirePerm, requireRole } from "./access.server";
+import { hasSiteRole, memberPerms, requirePerm, requireRole, rolePerms } from "./access.server";
+import { withRolePerms } from "./roles";
 import { permsFor, type Perm, type RankAccess } from "./perms";
 import { serviceClient } from "./service.server";
 import { limit } from "./rate-limit.server";
@@ -143,11 +144,17 @@ export const getWorkspace = createServerFn({ method: "GET" })
     const role: MemberRole | null =
       workspace.owner_id === context.userId ? "owner" : m ? m.role : null;
     if (!role) throw new Error("Workspace not found, or you are not a member.");
-    const perms = permsFor(
+    const rankPerms = permsFor(
       role,
       m?.roblox_rank ?? null,
       (workspace.rank_access ?? {}) as RankAccess,
     );
+    const perms = rankPerms.admin
+      ? rankPerms
+      : withRolePerms(
+          rankPerms,
+          await rolePerms(context.supabase, data.id, context.userId, m?.roblox_rank ?? null),
+        );
     return {
       ...forBrowser(workspace, perms.admin),
       discord_roles: workspace.discord_roles ?? [],

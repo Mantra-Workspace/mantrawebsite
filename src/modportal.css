@@ -4,9 +4,9 @@
 .mp-page {
   --mp-green: #2f9a4a;
   --mp-green-deep: #24803c;
-  --mp-amber: #c27a12;
+  --mp-amber: #6b6b6b;
   --mp-red: #d93b3b;
-  --mp-blue: #2f7fe0;
+  --mp-blue: #3f3f3f;
   --mp-grey: var(--m-muted);
   --mp-radius: 22px;
   display: grid;
@@ -19,13 +19,13 @@
   --tone: var(--mp-green, #2f9a4a);
 }
 .tone-amber {
-  --tone: var(--mp-amber, #c27a12);
+  --tone: var(--mp-amber, #6b6b6b);
 }
 .tone-red {
   --tone: var(--mp-red, #d93b3b);
 }
 .tone-blue {
-  --tone: var(--mp-blue, #2f7fe0);
+  --tone: var(--mp-blue, #3f3f3f);
 }
 .tone-grey {
   --tone: var(--m-muted);
@@ -124,7 +124,7 @@
   height: 22px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--mp-amber, #c27a12);
+  background: var(--mp-amber, #6b6b6b);
   color: #fff;
   font: 700 11.5px var(--m-font);
 }
@@ -618,10 +618,10 @@ button.mp-stat.is-active {
   box-shadow: inset 3px 0 0 var(--tone-edge, transparent);
 }
 .mp-card.is-needs_evidence {
-  --tone-edge: var(--mp-amber, #c27a12);
+  --tone-edge: var(--mp-amber, #6b6b6b);
 }
 .mp-card.is-pending {
-  --tone-edge: var(--mp-blue, #2f7fe0);
+  --tone-edge: var(--mp-blue, #3f3f3f);
 }
 .mp-card-body {
   display: grid;
@@ -728,8 +728,8 @@ button.mp-stat.is-active {
   background: var(--m-panel-2);
 }
 .mp-quote.is-theirs {
-  background: color-mix(in srgb, var(--mp-amber, #c27a12) 7%, var(--m-panel));
-  border: 1px solid color-mix(in srgb, var(--mp-amber, #c27a12) 22%, transparent);
+  background: color-mix(in srgb, var(--mp-amber, #6b6b6b) 7%, var(--m-panel));
+  border: 1px solid color-mix(in srgb, var(--mp-amber, #6b6b6b) 22%, transparent);
 }
 .mp-quote-label {
   display: flex;
@@ -1115,7 +1115,7 @@ button.mp-stat.is-active {
 }
 .mp-quote.is-theirs {
   border: 0;
-  background: color-mix(in srgb, var(--mp-amber, #c27a12) 10%, var(--m-panel));
+  background: color-mix(in srgb, var(--mp-amber, #6b6b6b) 10%, var(--m-panel));
 }
 .mp-stat,
 .mp-row,
@@ -1627,7 +1627,7 @@ button.mp-stat.is-active {
   box-shadow: inset 0 0 0 2px var(--mp-ink);
 }
 .mp-card.is-changes_requested {
-  --tone-edge: var(--mp-amber, #c27a12);
+  --tone-edge: var(--mp-amber, #6b6b6b);
 }
 
 @media (max-width: 860px) {

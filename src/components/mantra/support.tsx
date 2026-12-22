@@ -1,38 +1,28 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowLeft,
-  Check,
-  LifeBuoy,
-  Lightbulb,
-  MessageSquareText,
-  Send,
-  UserRound,
-} from "lucide-react";
+import { ArrowLeft, Check, MessageSquareText, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { Avatar, ErrorNote, Field, Modal, Spinner, timeAgo } from "./ui";
-import { Select } from "./controls";
+import { Avatar, ErrorNote, Spinner, timeAgo } from "./ui";
 import {
   getSupportTicket,
-  openSupportTicket,
   replySupportTicket,
   setSupportTicketStatus,
   type SupportTicket,
 } from "@/lib/mantra/support.functions";
 import { AccountSheet } from "./account-sheet";
-import {
-  SUPPORT_TOPICS,
-  topicInfo,
-  topicTips,
-  type SupportTopic,
-} from "@/lib/mantra/support-topics";
+import { topicInfo } from "@/lib/mantra/support-topics";
 
-export const statusLabel: Record<SupportTicket["status"], string> = {
-  open: "Waiting on staff",
-  answered: "Staff replied",
-  closed: "Finished",
+/** The same three states, in the words that fit who is reading. */
+const statusLabel: Record<SupportTicket["status"], string> = {
+  open: "We'll reply soon",
+  answered: "We replied",
+  closed: "Solved",
+};
+const staffStatusLabel: Record<SupportTicket["status"], string> = {
+  open: "Needs a reply",
+  answered: "Replied",
+  closed: "Solved",
 };
 const statusTone: Record<SupportTicket["status"], string> = {
   open: "pending",
@@ -61,7 +51,9 @@ export function TicketList({
               {showOpener ? `, ${t.opener_name}` : ""}
             </small>
           </div>
-          <span className={`chip chip-${statusTone[t.status]}`}>{statusLabel[t.status]}</span>
+          <span className={`chip chip-${statusTone[t.status]}`}>
+            {(showOpener ? staffStatusLabel : statusLabel)[t.status]}
+          </span>
           <small className="muted hide-sm">{timeAgo(t.updated_at)}</small>
         </button>
       ))}
@@ -81,7 +73,7 @@ const QUICK_REPLIES: [string, string][] = [
   ],
   [
     "Reconnect the bot",
-    "Please open Integrations in your workspace, make a new link code and run /setup with it in your server. Let us know if that doesn't fix it.",
+    "Please open the Admin portal in your workspace, then Discord bot, and run the /setup command shown there in your server. Let us know if that doesn't fix it.",
   ],
   ["PIN reset", "Your PIN is removed. You can sign in again now and set a new one in Settings."],
   [
@@ -98,12 +90,12 @@ function dayLabel(iso: string) {
   return d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
 }
 
-/** Where a ticket is: sent, answered, finished. */
+/** Where a ticket is: sent, answered, solved. */
 function TicketSteps({ status }: { status: SupportTicket["status"] }) {
   const at = status === "closed" ? 2 : status === "answered" ? 1 : 0;
   return (
     <ol className="ticket-steps" aria-label={statusLabel[status]}>
-      {["Sent", "Staff replied", "Finished"].map((label, i) => (
+      {["Sent", "We replied", "Solved"].map((label, i) => (
         <li
           key={label}
           className={i < at || at === 2 ? "is-done" : i === at ? "is-now" : ""}
@@ -154,14 +146,14 @@ export function TicketThread({
     },
     onSuccess: (close) => {
       setText("");
-      if (close) toast.success("Replied and closed.");
+      if (close) toast.success("Replied and marked as solved.");
       refresh();
     },
   });
   const status = useMutation({
     mutationFn: (s: "open" | "closed") => setStatus({ data: { id, status: s } }),
     onSuccess: (_r, s) => {
-      toast.success(s === "closed" ? "Ticket closed." : "Ticket reopened.");
+      toast.success(s === "closed" ? "Marked as solved." : "Ticket reopened.");
       refresh();
     },
     onError: (e) => toast.error(e.message),
@@ -204,7 +196,7 @@ export function TicketThread({
             disabled={status.isPending}
             onClick={() => status.mutate(closed ? "open" : "closed")}
           >
-            {closed ? "Reopen" : asStaff ? "Close ticket" : "Mark as solved"}
+            {closed ? "Reopen" : "Mark as solved"}
           </button>
         </div>
       </div>
@@ -242,7 +234,7 @@ export function TicketThread({
       </div>
 
       {closed && !asStaff ? (
-        <p className="muted">This ticket is finished. Reopen it if you still need help.</p>
+        <p className="muted">This ticket is solved. Reopen it if you still need help.</p>
       ) : (
         <form
           className="card composer"
@@ -284,7 +276,7 @@ export function TicketThread({
                 disabled={!text.trim() || send.isPending}
                 onClick={() => send.mutate(true)}
               >
-                <Check size={14} /> Send and close
+                <Check size={14} /> Send and mark solved
               </button>
             )}
             <button className="btn btn-light btn-sm" disabled={!text.trim() || send.isPending}>
@@ -296,94 +288,5 @@ export function TicketThread({
       {send.error ? <ErrorNote error={send.error} /> : null}
       {accounts && <AccountSheet userId={account} {...accounts} onClose={() => setAccount(null)} />}
     </div>
-  );
-}
-
-export function NewTicketModal({
-  open,
-  onClose,
-  topic,
-  onCreated,
-}: {
-  open: boolean;
-  onClose: () => void;
-  topic: SupportTopic;
-  onCreated: (id: string) => void;
-}) {
-  const create = useServerFn(openSupportTicket);
-  const client = useQueryClient();
-  const [picked, setPicked] = useState<SupportTopic>(topic);
-  useEffect(() => setPicked(topic), [topic, open]);
-  const run = useMutation({
-    mutationFn: (v: { subject: string; message: string }) =>
-      create({ data: { topic: picked, ...v } }),
-    onSuccess: ({ id }) => {
-      client.invalidateQueries({ queryKey: ["support-tickets"] });
-      toast.success("Sent. We'll reply here.");
-      onClose();
-      onCreated(id);
-    },
-  });
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      pill={
-        <>
-          <LifeBuoy size={16} /> Request
-        </>
-      }
-      title="New ticket"
-      description="Tell us what's going on."
-    >
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          run.mutate({ subject: String(f.get("subject")), message: String(f.get("message")) });
-        }}
-      >
-        <Field label="Topic">
-          <Select
-            label="Topic"
-            value={picked}
-            onChange={setPicked}
-            options={SUPPORT_TOPICS.map((t) => ({
-              value: t,
-              label: topicInfo[t].label,
-              hint: topicInfo[t].text,
-            }))}
-          />
-        </Field>
-        <p className="topic-tip" key={picked}>
-          <Lightbulb size={16} aria-hidden="true" />
-          <span>
-            {topicTips[picked]}{" "}
-            <Link to="/help" className="link">
-              Open the Docs
-            </Link>
-          </span>
-        </p>
-        <Field label="Subject">
-          <input
-            name="subject"
-            required
-            minLength={2}
-            maxLength={120}
-            placeholder="Short summary"
-          />
-        </Field>
-        <Field label="Message" hint="Include your workspace name or group ID if it's about one.">
-          <textarea name="message" rows={5} required minLength={5} maxLength={4000} />
-        </Field>
-        {run.error && <ErrorNote error={run.error} />}
-        <div className="form-actions">
-          <button className="btn btn-light" disabled={run.isPending}>
-            {run.isPending ? "Sending…" : "Send ticket"}
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }

@@ -139,7 +139,7 @@
 }
 
 .hf-discord svg {
-  color: var(--m-blurple, #5865f2);
+  color: var(--m-blurple);
 }
 
 /* Merge overlay: full-box SVG scene, above the lines and nodes. */

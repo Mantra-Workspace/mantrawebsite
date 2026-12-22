@@ -1,5 +1,6 @@
 import type { MemberRole } from "./types";
 import { permsFor, type Perm, type PermSet, type RankAccess } from "./perms";
+import { withRolePerms } from "./roles";
 
 // Workspace permission checks for first-party sessions. Those sessions use the Supabase
 // service-role client (row level security is bypassed), so every server function that
@@ -103,7 +104,33 @@ export async function memberPerms(
     .maybeSingle();
   const m = member as { role: MemberRole; roblox_rank?: number | null } | null;
   if (!m) return { role: null, perms: permsFor(null, null, null) };
-  return { role: m.role, perms: permsFor(m.role, m.roblox_rank ?? null, w.rank_access ?? {}) };
+  const perms = permsFor(m.role, m.roblox_rank ?? null, w.rank_access ?? {});
+  if (perms.admin) return { role: m.role, perms };
+  const extra = await rolePerms(supabase, workspaceId, userId, m.roblox_rank ?? null);
+  return { role: m.role, perms: withRolePerms(perms, extra) };
+}
+
+/** What someone's workspace roles (Trainer, Host...) let them do on top of their rank. */
+export async function rolePerms(
+  supabase: Db,
+  workspaceId: string,
+  userId: string,
+  rank: number | null,
+): Promise<string[]> {
+  const [roles, given] = await Promise.all([
+    supabase.from("workspace_roles").select("id, ranks, perms").eq("workspace_id", workspaceId),
+    supabase
+      .from("workspace_role_members")
+      .select("role_id")
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", userId),
+  ]);
+  // Not set up yet, or not readable: no extras. This can only ever give less.
+  if (roles.error || given.error) return [];
+  const mine = new Set(((given.data ?? []) as { role_id: string }[]).map((g) => g.role_id));
+  return ((roles.data ?? []) as { id: string; ranks: number[]; perms: string[] }[])
+    .filter((r) => mine.has(r.id) || (!!rank && r.ranks.includes(rank)))
+    .flatMap((r) => r.perms);
 }
 
 export async function requirePerm(supabase: Db, workspaceId: string, userId: string, perm: Perm) {

@@ -450,6 +450,13 @@ function seed(): Db {
     { workspace_id: W, roblox_rank: 50, roblox_role_name: "Staff", name: "Staff", color: 0x2f9a4a, hoist: false, enabled: true, discord_role_id: "123456789012345681", created_by_mantra: false, updated_at: iso(-60 * 24 * 10) },
   ];
 
+  const workspace_roles = [
+    { id: "31313131-3131-4131-8131-313131313111", workspace_id: W, name: "Trainer", color: 0x2ecc71, hoist: true, ranks: [150], perms: ["sessions", "attend"], in_discord: true, discord_role_id: "123456789012345681", created_by_mantra: false, sync_note: null, created_at: iso(-60 * 24 * 5), updated_at: iso(-60 * 24) },
+    { id: "31313131-3131-4131-8131-313131313112", workspace_id: W, name: "Event Host", color: 0xe91e63, hoist: false, ranks: [], perms: ["sessions"], in_discord: true, discord_role_id: null, created_by_mantra: false, sync_note: "The bot needs the Manage Roles permission.", created_at: iso(-60 * 24 * 4), updated_at: iso(-60 * 24) },
+  ];
+  const workspace_role_members = [
+    { role_id: "31313131-3131-4131-8131-313131313112", workspace_id: W, user_id: M3, added_by: U, created_at: iso(-60 * 24) },
+  ];
   const bot_jobs = [
     { id: "21212121-2121-4121-8121-212121212111", workspace_id: W, kind: "sync_all", payload: {}, status: "done", result: "Synced 6 staff members", created_by: U, created_at: iso(-60 * 24), finished_at: iso(-60 * 24 + 1) },
     { id: "21212121-2121-4121-8121-212121212112", workspace_id: W, kind: "refresh_guild", payload: {}, status: "done", result: "Refreshed roles and channels", created_by: U, created_at: iso(-60 * 10), finished_at: iso(-60 * 10 + 1) },
@@ -592,6 +599,8 @@ function seed(): Db {
     notifications,
     workspace_servers,
     rank_roles,
+    workspace_roles,
+    workspace_role_members,
     bot_jobs,
     command_logs,
     custom_commands,

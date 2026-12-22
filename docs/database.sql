@@ -2512,7 +2512,7 @@ create policy workspace_reports_read on public.workspace_reports for select to a
 -- The website now does all its work on the server, so browsers need no rights here at all.
 --
 -- Run this only after the website version that goes with it is live. Older versions used these
--- rights for email sign-ins. This block must stay last: it takes back rights given further up.
+-- rights for email sign-ins. New tables after this block must take browser rights back themselves.
 -- =====================================================================
 begin;
 
@@ -2542,5 +2542,54 @@ grant execute on function public.mantra_log_adonis(text, bigint, text, int, int,
 grant execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint, bigint, text) to anon, authenticated;
 grant execute on function public.mantra_pull_game_actions(text) to anon, authenticated;
 grant execute on function public.mantra_finish_game_action(text, bigint, boolean, text) to anon, authenticated;
+
+commit;
+
+-- =====================================================================
+-- v12: Workspace roles. Roles a workspace makes itself (Trainer, Host, Event Team), given by
+-- Roblox rank or by hand, with extra permissions on the website and a matching Discord role.
+-- Only the website's server and the bots use these tables, so browsers get no rights (see v11).
+-- =====================================================================
+begin;
+
+create table if not exists public.workspace_roles (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  color int not null default 0 check (color between 0 and 16777215),
+  hoist boolean not null default false,
+  ranks int[] not null default '{}',
+  perms text[] not null default '{}',
+  in_discord boolean not null default true,
+  discord_role_id text,
+  created_by_mantra boolean not null default false,
+  sync_note text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists workspace_roles_name_idx on public.workspace_roles(workspace_id, lower(name));
+
+create table if not exists public.workspace_role_members (
+  role_id uuid not null references public.workspace_roles(id) on delete cascade,
+  workspace_id uuid not null,
+  user_id uuid not null,
+  added_by uuid,
+  created_at timestamptz not null default now(),
+  primary key (role_id, user_id),
+  -- Leaving the workspace takes the role away too.
+  foreign key (workspace_id, user_id)
+    references public.workspace_members(workspace_id, user_id) on delete cascade
+);
+create index if not exists workspace_role_members_person_idx on public.workspace_role_members(workspace_id, user_id);
+
+alter table public.workspace_roles enable row level security;
+alter table public.workspace_role_members enable row level security;
+revoke all on public.workspace_roles, public.workspace_role_members from anon, authenticated;
+grant all on public.workspace_roles, public.workspace_role_members to service_role;
+
+alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
+alter table public.bot_jobs add constraint bot_jobs_kind_check
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
 
 commit;

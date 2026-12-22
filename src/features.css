@@ -1545,7 +1545,7 @@ label.swatch-custom input {
   object-fit: cover;
 }
 .identity-pic.is-discord {
-  color: #5865f2;
+  color: var(--m-blurple);
 }
 .identity-kind {
   display: inline-flex;

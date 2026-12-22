@@ -269,7 +269,7 @@ function ActionsPage() {
           {ranked && (
             <p className="field-hint">
               Mantra logs the change. If your group is verified and has a Roblox API key in
-              Integrations, Mantra also changes the rank in Roblox. Otherwise change it there too.
+              Roblox &amp; servers, Mantra also changes the rank in Roblox. Otherwise change it there too.
             </p>
           )}
           <div className="form-actions">

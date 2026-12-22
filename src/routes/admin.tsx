@@ -130,6 +130,7 @@ export const Route = createFileRoute("/admin")({
 
 type Tab =
   | "overview"
+  | "adminhome"
   | "staffhome"
   | "support"
   | "modhome"
@@ -158,6 +159,12 @@ type Tab =
 /** Every page: its name, a short hint for the menu, and one sentence under the title. */
 const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof LayoutGrid }> = {
   overview: { label: "Overview", hint: "What's happening", text: "", icon: Gauge },
+  adminhome: {
+    label: "Home",
+    hint: "Every page, explained",
+    text: "What needs you, and where to change what.",
+    icon: LayoutDashboard,
+  },
   staffhome: {
     label: "Home",
     hint: "What needs you",
@@ -214,7 +221,7 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
   },
   updates: {
     label: "Mantra updates",
-    hint: "Post what's new",
+    hint: "Post what's new to Discord",
     text: "Write what changed on Mantra and post it to the updates channel in Discord.",
     icon: Rocket,
   },
@@ -237,38 +244,38 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
     icon: LayoutGrid,
   },
   site: {
-    label: "Site controls",
-    hint: "Maintenance and sign-ups",
+    label: "Open or close the site",
+    hint: "Maintenance mode, sign-ups, new workspaces",
     text: "Turn maintenance mode on, and switch sign-ups and new workspaces on or off.",
     icon: SlidersHorizontal,
   },
   modbot: {
     label: "Mantra Moderation",
-    hint: "Bot, servers, automations",
+    hint: "The bot: servers, reviewers, automations",
     text: "The Mantra Moderation bot: the servers it's in, where it posts, who reviews, and the automations it runs by itself.",
     icon: ShieldCheck,
   },
   mantra: {
-    label: "Server & group",
-    hint: "The official workspace",
+    label: "Mantra server & group",
+    hint: "The official Discord server and Roblox group",
     text: "The workspace for the Mantra Discord server, and the Mantra Roblox group once it's ready.",
     icon: Server,
   },
   messages: {
-    label: "Messages",
-    hint: "Send to inboxes",
+    label: "Inbox messages",
+    hint: "Send a message to people's Mantra inbox",
     text: "Send a message to people's Mantra inbox, and to their phone or computer if they turned notifications on.",
     icon: Send,
   },
   announcements: {
-    label: "Announcements",
-    hint: "Dashboard banners",
+    label: "Banners",
+    hint: "Shown at the top of everyone's dashboard",
     text: "Banners at the top of everyone's dashboard, for maintenance, new features or anything else.",
     icon: Megaphone,
   },
   team: {
-    label: "Team page",
-    hint: "Who's behind Mantra",
+    label: "Team section",
+    hint: "The people shown on the Mantra page",
     text: "The people shown on the Mantra page under the team section. Founders come first.",
     icon: UsersRound,
   },
@@ -280,25 +287,25 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
   },
   plans: {
     label: "Plans",
-    hint: "Prices and limits",
+    hint: "Prices, limits and features",
     text: "Each plan's name, price, limits and features. The pricing page and every workspace read these.",
     icon: Tag,
   },
   requests: {
-    label: "Requests",
-    hint: "Feature requests",
+    label: "Feature requests",
+    hint: "Ideas from Ultra workspaces",
     text: "Features Ultra workspaces asked for. Approve, build and ship them from here.",
     icon: Lightbulb,
   },
   inquiries: {
     label: "Plan inquiries",
-    hint: "Ask about Pro or Ultra",
+    hint: "People asking about Pro or Ultra",
     text: "People who pressed Ask about Pro or Ask about Ultra on the pricing page.",
     icon: InboxIcon,
   },
   configure: {
-    label: "Configure",
-    hint: "Discord app and setup",
+    label: "Setup",
+    hint: "What Mantra needs to run, and what's missing",
     text: "The things Mantra needs to run, and what's still left to set up.",
     icon: Settings2,
   },
@@ -310,6 +317,7 @@ const tabLabel = Object.fromEntries(Object.entries(TAB).map(([k, v]) => [k, v.la
 // Which site role can open each page. Every action is checked again by the database.
 const minRole: Record<Tab, Exclude<SiteRole, null>> = {
   overview: "staff",
+  adminhome: "admin",
   staffhome: "staff",
   support: "staff",
   modhome: "moderator",
@@ -350,33 +358,44 @@ const MOD_PAGES: Tab[] = [
  * Admin pages that belong together share one sidebar entry, with a switch between them under
  * the title, so the sidebar stays short. Each page keeps its own link (?tab=...).
  */
-const GROUPS: { label: string; icon: typeof LayoutGrid; text: string; tabs: Tab[] }[] = [
+const GROUPS: {
+  label: string;
+  hint: string;
+  icon: typeof LayoutGrid;
+  text: string;
+  tabs: Tab[];
+}[] = [
   {
     label: "Site settings",
+    hint: "Maintenance, sign-ups, setup",
     icon: SlidersHorizontal,
     text: "Maintenance, sign-ups, and what Mantra needs to run.",
     tabs: ["site", "configure"],
   },
   {
     label: "Bots & server",
+    hint: "Moderation bot, Mantra server",
     icon: ShieldCheck,
     text: "The Mantra Moderation bot and the official Mantra server and group.",
     tabs: ["modbot", "mantra"],
   },
   {
     label: "Posts & messages",
+    hint: "Updates, banners, inboxes",
     icon: Megaphone,
     text: "Mantra updates in Discord, dashboard banners, and messages to people's inboxes.",
     tabs: ["updates", "announcements", "messages"],
   },
   {
     label: "Plans & requests",
+    hint: "Prices, inquiries, ideas",
     icon: Tag,
     text: "Plans and prices, people asking about Pro or Ultra, and feature requests.",
     tabs: ["plans", "inquiries", "requests"],
   },
   {
     label: "Website pages",
+    hint: "Team section, terms, privacy",
     icon: Scale,
     text: "The team section and the legal pages.",
     tabs: ["team", "legal"],
@@ -423,10 +442,11 @@ const PORTALS: {
     text: "The site, bots and plans",
     icon: Settings2,
     tabs: [
-      "updates",
+      "adminhome",
       "site",
       "modbot",
       "mantra",
+      "updates",
       "messages",
       "announcements",
       "team",
@@ -524,7 +544,10 @@ function PortalPage() {
                       onClick={() => setTab(members.includes(current) ? current : t)}
                     >
                       <Icon size={16} strokeWidth={1.8} />
-                      {g && members.length > 1 ? g.label : T.label}
+                      <span className="side-item-text">
+                        <span>{g && members.length > 1 ? g.label : T.label}</span>
+                        <small>{g && members.length > 1 ? g.hint : T.hint}</small>
+                      </span>
                     </button>
                   );
                 })}
@@ -581,6 +604,7 @@ function PortalPage() {
               <PageHeader eyebrow={portal?.label ?? "Mantra"} title={info.label} text={info.text} />
             )}
             {current === "overview" && isMod && <Overview />}
+            {current === "adminhome" && <AdminHomeTab onOpen={setTab} />}
             {current === "support" && <SupportTab accounts={accounts} />}
             {current === "modbot" && <ModBotTab />}
             {current === "updates" && <UpdatesTab />}
@@ -815,6 +839,73 @@ function StaffHomeTab({
   );
 }
 
+/** The Admin portal's front page: what's waiting, then every page with what it's for. */
+function AdminHomeTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
+  const loadOverview = useServerFn(adminOverview);
+  const loadInquiries = useServerFn(adminListPlanInquiries);
+  const loadSetup = useServerFn(adminSetupStatus);
+  const stats = useQuery({ queryKey: ["admin", "overview"], queryFn: () => loadOverview() });
+  const asks = useQuery({
+    queryKey: ["admin", "plan-inquiries"],
+    queryFn: () => loadInquiries(),
+  });
+  const setup = useQuery({ queryKey: ["admin", "setup"], queryFn: () => loadSetup() });
+  const failed = stats.error ?? asks.error ?? setup.error;
+  return (
+    <>
+      {failed ? (
+        <ErrorNote error={failed} />
+      ) : (
+        <Todo
+          clear="Nothing on the site needs you right now."
+          items={[
+            {
+              key: "setup",
+              icon: Settings2,
+              label: "Setup steps left",
+              text: "Things Mantra needs to run",
+              value: setup.data?.checks.filter((c) => !c.done).length,
+              onPick: () => onOpen("configure"),
+            },
+            {
+              key: "inquiries",
+              icon: InboxIcon,
+              label: "People asking about a plan",
+              text: "Reply to them by email",
+              value: asks.data?.filter((r) => r.status === "new").length,
+              onPick: () => onOpen("inquiries"),
+            },
+            {
+              key: "requests",
+              icon: Lightbulb,
+              label: "Feature requests",
+              text: "Approve or decline them",
+              value: stats.data?.pending_requests,
+              onPick: () => onOpen("requests"),
+            },
+          ]}
+        />
+      )}
+      <div className="admin-tasks">
+        {GROUPS.map((g) => (
+          <section key={g.label} className="card">
+            <h2>{g.label}</h2>
+            {g.tabs.map((t) => (
+              <button key={t} type="button" onClick={() => onOpen(t)}>
+                <span>
+                  <strong>{TAB[t].label}</strong>
+                  <small>{TAB[t].hint}</small>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            ))}
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Overview() {
   const load = useServerFn(adminOverview);
   const q = useQuery({ queryKey: ["admin", "overview"], queryFn: () => load() });
@@ -863,14 +954,15 @@ function SearchBox({
 }
 
 // ------------------------------------------------------------------------------ support
+type SupportView = "open" | "email" | "answered" | "closed";
+
 function SupportTab({ accounts }: { accounts: AccountAccess }) {
-  const [view, setView] = useState<"tickets" | "guests">("tickets");
   const load = useServerFn(listSupportTickets);
   const loadGuests = useServerFn(listGuestSupport);
-  const setGuest = useServerFn(updateGuestSupport);
-  const client = useQueryClient();
-  const [filter, setFilter] = useState<"open" | "answered" | "closed" | "all">("open");
+  const [view, setView] = useState<SupportView>("open");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [topic, setTopic] = useState<SupportTopic | "all">("all");
   const q = useQuery({
     queryKey: ["support-tickets", "all"],
     queryFn: () => load({ data: { scope: "all" } }),
@@ -881,34 +973,23 @@ function SupportTab({ accounts }: { accounts: AccountAccess }) {
     queryFn: () => loadGuests(),
     refetchInterval: 30000,
   });
-  const guestStatus = useMutation({
-    mutationFn: (v: { id: string; status: GuestSupportRequest["status"] }) => setGuest({ data: v }),
-    onSuccess: () => {
-      toast.success("Updated.");
-      void client.invalidateQueries({ queryKey: ["support-guests"] });
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const [search, setSearch] = useState("");
-  const [topic, setTopic] = useState<SupportTopic | "all">("all");
   if (openId)
     return <TicketThread id={openId} onBack={() => setOpenId(null)} asStaff accounts={accounts} />;
   const all = q.data ?? [];
-  const count = (s: "open" | "answered" | "closed") => all.filter((t) => t.status === s).length;
+  const count = (s: SupportView) => all.filter((t) => t.status === s).length;
   const needle = search.trim().toLowerCase();
+  const wanted = (t: { topic: SupportTopic }, words: string) =>
+    (topic === "all" || t.topic === topic) && (!needle || words.toLowerCase().includes(needle));
   const shown = all
-    .filter(
-      (t) =>
-        (filter === "all" || t.status === filter) &&
-        (topic === "all" || t.topic === topic) &&
-        (!needle || `#${t.number} ${t.subject} ${t.opener_name}`.toLowerCase().includes(needle)),
-    )
+    .filter((t) => t.status === view && wanted(t, `#${t.number} ${t.subject} ${t.opener_name}`))
     // Whoever has waited longest comes first; everything else is newest first.
     .sort((a, b) =>
-      filter === "open"
+      view === "open"
         ? a.updated_at.localeCompare(b.updated_at)
         : b.updated_at.localeCompare(a.updated_at),
     );
+  const mails = (guests.data ?? []).filter((g) => wanted(g, `${g.subject} ${g.name} ${g.email}`));
+  const source = view === "email" ? guests : q;
   return (
     <div className="page-wide">
       <div className="mp-page admin-switch">
@@ -916,119 +997,115 @@ function SupportTab({ accounts }: { accounts: AccountAccess }) {
           value={view}
           onChange={setView}
           options={[
-            { key: "tickets", label: "Tickets" },
+            { key: "open", label: "Needs a reply", count: q.data ? count("open") : null },
             {
-              key: "guests",
-              label: "Guest messages",
+              key: "email",
+              label: "Reply by email",
               count: guests.data ? guests.data.filter((g) => g.status === "new").length : null,
             },
+            { key: "answered", label: "Replied", count: q.data ? count("answered") : null },
+            { key: "closed", label: "Solved", count: q.data ? count("closed") : null },
           ]}
         />
       </div>
-      {view === "tickets" ? (
-        <>
-          <div className="toolbar">
-            <SearchBox
-              value={search}
-              onChange={setSearch}
-              placeholder="Search subject, name or #number…"
-            />
-            <div className="toolbar-select">
-              <Select
-                size="sm"
-                label="Topic"
-                value={topic}
-                onChange={setTopic}
-                options={[
-                  { value: "all" as const, label: "All topics" },
-                  ...SUPPORT_TOPICS.map((t) => ({ value: t, label: topicInfo[t].label })),
-                ]}
-              />
-            </div>
-          </div>
-          <div className="segmented wrap" role="tablist">
-            {(
-              [
-                ["open", `Waiting on staff (${count("open")})`],
-                ["answered", `Replied (${count("answered")})`],
-                ["closed", `Finished (${count("closed")})`],
-                ["all", "All"],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                role="tab"
-                aria-selected={filter === k}
-                className={filter === k ? "is-active" : ""}
-                onClick={() => setFilter(k)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {q.error ? (
-            <ErrorNote error={q.error} />
-          ) : !q.data ? (
-            <Spinner />
-          ) : !shown.length ? (
-            <Empty
-              icon={<LifeBuoy size={22} />}
-              title="Nothing here"
-              text={
-                needle || topic !== "all" ? "No tickets match that." : "No tickets in this list."
-              }
-            />
-          ) : (
-            <TicketList tickets={shown} onOpen={setOpenId} showOpener />
-          )}
-        </>
-      ) : guests.error ? (
-        <ErrorNote error={guests.error} />
-      ) : !guests.data ? (
+      <div className="toolbar">
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder={
+            view === "email" ? "Search subject, name or email…" : "Search subject, name or #number…"
+          }
+        />
+        <div className="toolbar-select">
+          <Select
+            size="sm"
+            label="Topic"
+            value={topic}
+            onChange={setTopic}
+            options={[
+              { value: "all" as const, label: "All topics" },
+              ...SUPPORT_TOPICS.map((t) => ({ value: t, label: topicInfo[t].label })),
+            ]}
+          />
+        </div>
+      </div>
+      {source.error ? (
+        <ErrorNote error={source.error} />
+      ) : !source.data ? (
         <Spinner />
-      ) : !guests.data.length ? (
+      ) : !(view === "email" ? mails : shown).length ? (
         <Empty
           icon={<LifeBuoy size={22} />}
-          title="No guest messages"
-          text="Messages sent from the Support page without logging in show up here."
+          title={
+            needle || topic !== "all"
+              ? "Nothing matches that"
+              : view === "open"
+                ? "Everyone has an answer"
+                : "Nothing here"
+          }
+          text={
+            view === "email"
+              ? "Messages from people who aren't logged in show up here. You answer them by email."
+              : view === "open"
+                ? "New tickets show up here, longest waiting first."
+                : "Tickets move here by themselves."
+          }
         />
+      ) : view === "email" ? (
+        <GuestMessages list={mails} />
       ) : (
-        <div className="card list">
-          {guests.data.map((g) => (
-            <div key={g.id} className="list-row guest-row">
-              <div className="post-head">
-                <div className="list-grow">
-                  <strong>{g.subject}</strong>
-                  <small className="muted">
-                    {g.name},{" "}
-                    <a
-                      className="link"
-                      href={`mailto:${g.email}?subject=${encodeURIComponent(`Re: ${g.subject}`)}`}
-                    >
-                      {g.email}
-                    </a>
-                    , {topicInfo[g.topic]?.label ?? g.topic}, {timeAgo(g.created_at)}
-                  </small>
-                </div>
-                <Select
-                  size="sm"
-                  label={`Status for ${g.subject}`}
-                  value={g.status}
-                  options={[
-                    { value: "new", label: "New" },
-                    { value: "replied", label: "Replied" },
-                    { value: "closed", label: "Closed" },
-                  ]}
-                  onChange={(v) =>
-                    guestStatus.mutate({ id: g.id, status: v as GuestSupportRequest["status"] })
-                  }
-                />
-              </div>
-              <p>{g.message}</p>
-            </div>
-          ))}
-        </div>
+        <TicketList tickets={shown} onOpen={setOpenId} showOpener />
       )}
+    </div>
+  );
+}
+
+/** Messages from people without an account. New ones first, answered in your own email app. */
+function GuestMessages({ list }: { list: GuestSupportRequest[] }) {
+  const save = useServerFn(updateGuestSupport);
+  const client = useQueryClient();
+  const mark = useMutation({
+    mutationFn: (v: { id: string; status: GuestSupportRequest["status"] }) => save({ data: v }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["support-guests"] }),
+    onError: (e) => toast.error(e.message),
+  });
+  const sorted = [...list].sort((a, b) => Number(b.status === "new") - Number(a.status === "new"));
+  return (
+    <div className="card list">
+      {sorted.map((g) => (
+        <div key={g.id} className="list-row guest-row">
+          <div className="post-head">
+            <div className="list-grow">
+              <strong>{g.subject}</strong>
+              <small className="muted">
+                {g.name}, {g.email}, {topicInfo[g.topic]?.label ?? g.topic}, {timeAgo(g.created_at)}
+              </small>
+            </div>
+            {g.status !== "new" && (
+              <span className="chip">{g.status === "replied" ? "Replied" : "Solved"}</span>
+            )}
+          </div>
+          <p>{g.message}</p>
+          <div className="guest-actions">
+            <a
+              className="btn btn-outline btn-sm"
+              href={`mailto:${encodeURIComponent(g.email)}?subject=${encodeURIComponent(`Re: ${g.subject}`)}`}
+            >
+              Reply by email
+            </a>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={mark.isPending}
+              onClick={() =>
+                mark.mutate({ id: g.id, status: g.status === "new" ? "replied" : "new" })
+              }
+            >
+              {g.status === "new" ? "Mark as replied" : "Move back to new"}
+            </button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -1040,8 +1117,8 @@ function ModerationTab() {
   return (
     <>
       <p className="muted">
-        Reports from Support Central and from people who flag a workspace or user. Open the ticket
-        to reply, then mark the flag as handled.
+        Reports from Support and from people who flag a workspace or user. Open the ticket to reply,
+        then mark the flag as handled.
       </p>
       <FlagQueue
         scope="site"

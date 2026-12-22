@@ -119,7 +119,7 @@ function Setup({ ws }: { ws: WorkspaceSummary }) {
             <p>
               {done
                 ? "You already have one. Use the same key as your activity script."
-                : "Make one in Settings → Connections. It's shown once, so keep it somewhere safe."}
+                : "Make one in Admin portal → Game, Trello & API. It's shown once, so keep it somewhere safe."}
             </p>
           </div>
           {!done && (

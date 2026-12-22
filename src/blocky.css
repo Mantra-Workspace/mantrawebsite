@@ -466,8 +466,8 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: rgb(var(--tc-fff4d6));
-  color: #8a5a00;
+  background: rgb(var(--tc-f2f2f2));
+  color: var(--m-amber);
 }
 .chip-bad {
   display: inline-flex;
@@ -599,7 +599,7 @@ textarea:focus {
   color: rgb(var(--tc-000000));
 }
 .verify-account-icon.is-discord {
-  color: #5865f2;
+  color: var(--m-blurple);
 }
 .step-dot {
   width: auto;
@@ -641,7 +641,7 @@ textarea:focus {
   place-items: center;
   width: 44px;
   height: 44px;
-  color: #5865f2;
+  color: var(--m-blurple);
 }
 .dept-code {
   display: flex;
@@ -806,10 +806,10 @@ textarea:focus {
   background: #8a8a8a;
 }
 .style-update .style-dot {
-  background: #5865f2;
+  background: var(--m-blurple);
 }
 .style-warning .style-dot {
-  background: #f59e0b;
+  background: var(--m-amber);
 }
 .style-success .style-dot {
   background: #22c55e;

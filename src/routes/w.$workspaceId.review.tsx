@@ -134,7 +134,7 @@ function ReviewPage() {
           tone="blue"
           icon={Lock}
           title="Only reviewers can open this"
-          text='An admin can give your rank "Review punishments" in Settings, Who can do what.'
+          text='An admin can give your rank "Review punishments" in the Admin portal, under Invites & access.'
         />
       ) : (
         <>

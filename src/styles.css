@@ -23,7 +23,7 @@
 @import "./motion.css";
 @import "./workspace.css";
 @import "./refresh.css";
-@import "./showcase.css";
+@import "./roles.css";
 
 @custom-variant dark (&:is(.dark *));
 

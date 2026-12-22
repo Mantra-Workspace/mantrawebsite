@@ -811,13 +811,13 @@
 :root {
   --q-green: #15803d;
   --q-green-fill: #16a34a;
-  --q-amber-fill: #c27a12;
+  --q-amber-fill: #8a8a8a;
   --card-radius: 14px;
 }
 :root[data-theme="dark"] {
   --q-green: #4ade80;
   --q-green-fill: #3fbf6b;
-  --q-amber-fill: #e0a43b;
+  --q-amber-fill: #8a8a8a;
 }
 
 /* ------------------------------------------------------------------ quota */

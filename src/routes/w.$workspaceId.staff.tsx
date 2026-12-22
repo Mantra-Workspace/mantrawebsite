@@ -39,6 +39,9 @@ import type {
 import { formatPoints, QUOTA_MODES } from "@/lib/mantra/points";
 import { QuotaBar, quotaState } from "@/components/mantra/mod-kit";
 import { Checkbox } from "@/components/mantra/blocks";
+import { toHex } from "@/components/mantra/rank-roles";
+import { listRoles } from "@/lib/mantra/roles.functions";
+import { hasRole } from "@/lib/mantra/roles";
 
 export const Route = createFileRoute("/w/$workspaceId/staff")({
   head: () => ({ meta: [{ title: "Mantra Staff" }, { name: "robots", content: "noindex" }] }),
@@ -57,6 +60,11 @@ function StaffPage() {
     queryKey: ["members", workspaceId],
     queryFn: () => loadMembers({ data: { id: workspaceId } }),
     refetchInterval: 30000,
+  });
+  const loadRoles = useServerFn(listRoles);
+  const roles = useQuery({
+    queryKey: ["roles", workspaceId],
+    queryFn: () => loadRoles({ data: { id: workspaceId } }),
   });
   const team = useMemo(
     () => withMembers(staff.data ?? [], members.data ?? []),
@@ -319,6 +327,9 @@ function StaffPage() {
               {rows.map((s) => {
                 const m = points.get(Number(s.roblox_user_id)) ?? 0;
                 const st = quotaState(m, quota);
+                const mine = (roles.data?.roles ?? []).filter((r) =>
+                  hasRole(r, { userId: s.user_id, rank: s.rank_number }),
+                );
                 return (
                   <tr
                     key={s.id}
@@ -355,6 +366,19 @@ function StaffPage() {
                         <span className={`chip cap role-${s.role}`}>{s.role}</span>
                       ) : (
                         <span className="muted">Hasn't joined</span>
+                      )}
+                      {mine.length > 0 && (
+                        <span className="team-roles">
+                          {mine.map((r) => (
+                            <span key={r.id}>
+                              <i
+                                className={`role-dot ${r.color ? "" : "is-none"}`}
+                                style={r.color ? { background: toHex(r.color) } : undefined}
+                              />
+                              {r.name}
+                            </span>
+                          ))}
+                        </span>
                       )}
                     </td>
                     <td data-label="This week">
@@ -544,6 +568,7 @@ function StaffPage() {
 }
 
 type TeamRow = StaffMember & {
+  user_id?: string;
   /** Their role in the workspace. Empty when they are staff but never joined it. */
   role?: MemberRole;
   avatar?: string | null;
@@ -562,13 +587,14 @@ function withMembers(staff: StaffMember[], members: WorkspaceMember[]): TeamRow[
     const m = s.roblox_user_id ? byRoblox.get(Number(s.roblox_user_id)) : undefined;
     if (!m) return s;
     seen.add(m.user_id);
-    return { ...s, role: m.role, avatar: m.avatar_url };
+    return { ...s, user_id: m.user_id, role: m.role, avatar: m.avatar_url };
   });
   for (const m of members) {
     if (seen.has(m.user_id)) continue;
     const rank = m.roblox_rank ?? 0;
     rows.push({
       id: m.user_id,
+      user_id: m.user_id,
       workspace_id: m.workspace_id,
       roblox_user_id: m.roblox_user_id ?? null,
       roblox_username: m.roblox_username ?? m.display_name ?? "Unnamed member",

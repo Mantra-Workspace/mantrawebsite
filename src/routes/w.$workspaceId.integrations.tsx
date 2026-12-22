@@ -47,7 +47,7 @@ import { useWorkspace } from "@/lib/mantra/hooks";
 export const Route = createFileRoute("/w/$workspaceId/integrations")({
   head: () => ({
     meta: [
-      { title: "Mantra Integrations" },
+      { title: "Mantra Roblox & servers" },
       { name: "description", content: "Connect your Roblox group and Discord server." },
       { name: "robots", content: "noindex" },
     ],
@@ -115,12 +115,12 @@ function Integrations() {
     return (
       <div className="page">
         <PageHeader
-          eyebrow={ws.name}
-          title="Integrations"
+          eyebrow="Admin portal"
+          title="Roblox & servers"
           text="Connect your Roblox group and Discord server."
         />
         <div className="card">
-          <p className="muted">Only workspace admins can see and change integrations.</p>
+          <p className="muted">Only workspace admins can see and change this.</p>
         </div>
       </div>
     );
@@ -129,8 +129,8 @@ function Integrations() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow={ws.name}
-        title="Integrations"
+        eyebrow="Admin portal"
+        title="Roblox & servers"
         text="Connect your Roblox group and Discord server."
       />
       <RobloxGroupSection ws={ws} d={d} refresh={refresh} />

@@ -417,7 +417,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--m-accent, #0099ff);
+  background: var(--m-accent);
   color: rgb(var(--tc-ffffff));
   font-size: 11px;
   font-weight: 600;
@@ -484,16 +484,16 @@
   background: rgb(var(--tc-000000) / 0.05);
 }
 .inbox-announcement {
-  background: rgb(var(--tc-e6f5ff));
-  color: #0077cc;
+  background: rgb(var(--tc-f2f2f2));
+  color: var(--m-blue);
 }
 .inbox-support {
-  background: rgb(var(--tc-eef0ff));
-  color: #4f46e5;
+  background: rgb(var(--tc-f2f2f2));
+  color: var(--m-blue);
 }
 .inbox-notice {
-  background: rgb(var(--tc-fff4e5));
-  color: #b45309;
+  background: rgb(var(--tc-f2f2f2));
+  color: var(--m-amber);
 }
 .inbox-action {
   background: rgb(var(--tc-e8f7ee));
@@ -507,7 +507,7 @@
   height: 8px;
   flex: none;
   border-radius: 50%;
-  background: var(--m-accent, #0099ff);
+  background: var(--m-accent);
 }
 .verify-panel {
   display: grid;
@@ -561,7 +561,7 @@
   color: rgb(var(--tc-ffffff));
 }
 .verify-account-icon.is-discord {
-  background: #5865f2;
+  background: var(--m-blurple);
 }
 @media (max-width: 720px) {
   .verify-hero {

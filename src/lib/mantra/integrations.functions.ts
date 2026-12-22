@@ -415,10 +415,10 @@ export const applyRobloxRank = createServerFn({ method: "POST" })
         throw new Error("You can't change your own rank.");
     }
     const row = await groupRow(db, data.id);
-    if (!row.roblox_group_id) throw new Error("No Roblox group is linked. Link one in Integrations.");
-    if (!row.roblox_verified_at) throw new Error("Verify your Roblox group in Integrations first.");
+    if (!row.roblox_group_id) throw new Error("No Roblox group is linked. Link one in Roblox & servers.");
+    if (!row.roblox_verified_at) throw new Error("Verify your Roblox group in Roblox & servers first.");
     if (!row.roblox_api_key_cipher) {
-      throw new Error("No Roblox API key is saved. Add one in Integrations.");
+      throw new Error("No Roblox API key is saved. Add one in Roblox & servers.");
     }
     const apiKey = await decryptSecret(row.roblox_api_key_cipher);
     const gid = row.roblox_group_id;

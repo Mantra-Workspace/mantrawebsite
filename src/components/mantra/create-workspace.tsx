@@ -40,14 +40,6 @@ const KINDS: { value: Kind; title: string; text: string; tag?: string }[] = [
   },
 ];
 
-/** What a new workspace comes with, shown before it's created. */
-const INCLUDED = [
-  ["Staff portal", "Sessions with co-host and helper slots, activity, leave and the wall"],
-  ["Moderation portal", "Evidence, reviews, appeals and in-game command logs"],
-  ["Management portal", "Promotions, warnings, leave approvals and an audit log"],
-  ["Admin portal", "Roles by rank, invites, the Discord bot and your plan"],
-] as const;
-
 function Steps({ at, kind }: { at: number; kind: Kind | null }) {
   const steps = kind === "discord" ? ["Type", "Name"] : ["Type", "Group", "Name"];
   const index = kind === "discord" && at === 2 ? 1 : at;
@@ -101,7 +93,11 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
       client.invalidateQueries({ queryKey: ["workspaces"] });
       toast.success(`${ws.name} is ready.`);
       close();
-      navigate({ to: "/w/$workspaceId", params: { workspaceId: ws.id } });
+      navigate({
+        to: "/w/$workspaceId/settings",
+        params: { workspaceId: ws.id },
+        search: { tab: "start" },
+      });
     },
   });
 
@@ -132,10 +128,10 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
       title={!kind ? "New workspace" : needsGroup ? "Pick your group" : "Name your workspace"}
       description={
         !kind
-          ? "A workspace is your group's home on Mantra. What should it be for? You can add the other one later."
+          ? "What is it for? You can add the other one later."
           : needsGroup
             ? "Pick the Roblox group this workspace is for. A workspace has one group."
-            : "Almost done. You can change all of this later in Settings."
+            : "Almost done. You can change this later."
       }
     >
       <Steps at={!kind ? 0 : needsGroup ? 1 : 2} kind={kind} />
@@ -306,22 +302,10 @@ export function CreateWorkspaceModal({ open, onClose }: { open: boolean; onClose
               maxLength={200}
             />
           </Field>
-          <div className="create-included">
-            <span className="side-label">What you get</span>
-            {INCLUDED.map(([title, text]) => (
-              <div key={title} className="create-included-item">
-                <Check size={14} />
-                <span>
-                  <strong>{title}</strong>
-                  <small>{text}</small>
-                </span>
-              </div>
-            ))}
-          </div>
           <p className="field-hint">
             {kind === "roblox"
-              ? "Next: the overview shows a short checklist. You can add a Discord server any time."
-              : "Next: invite the bot to your server and run /setup. The overview walks you through it."}
+              ? "Next you'll see a short checklist. You can add a Discord server any time."
+              : "Next you'll see a short checklist, starting with adding the bot to your server."}
           </p>
           <div className="form-actions">
             <button

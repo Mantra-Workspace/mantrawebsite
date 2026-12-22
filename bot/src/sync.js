@@ -2,6 +2,7 @@ import { ChannelType } from 'discord.js';
 import { card, Color, msg } from './ui.js';
 import { db, forgetGuild, roleBinds, verifiedAccount } from './db.js';
 import { groupRank, userById } from './roblox.js';
+import { isPowerful, wantsRole, workspaceRoles } from './workspaceroles.js';
 
 /** Stores the guild's roles and channels so the dashboard can show dropdowns. */
 export async function refreshGuildCache(guild, workspaceId) {
@@ -77,20 +78,36 @@ export async function syncMember(member, ws) {
   if (ws.verified_role_id) add.add(ws.verified_role_id);
 
   let rank = { rank: 0, name: 'Guest' };
-  if (ws.roblox_group_id) rank = await groupRank(account.roblox_user_id, ws.roblox_group_id).catch(() => rank);
+  // When Roblox doesn't answer we don't know the rank, so nobody loses a role over it.
+  let rankKnown = true;
+  if (ws.roblox_group_id) {
+    rank = await groupRank(account.roblox_user_id, ws.roblox_group_id).catch(() => {
+      rankKnown = false;
+      return rank;
+    });
+  }
 
-  if (ws.role_sync_enabled) {
+  if (ws.role_sync_enabled && rankKnown) {
     for (const bind of await roleBinds(ws.id)) {
       if (rank.rank >= bind.min_rank && rank.rank <= bind.max_rank) add.add(bind.discord_role_id);
       else remove.add(bind.discord_role_id);
     }
-    for (const id of add) remove.delete(id);
   }
+  // Roles made on the website's Roles page.
+  for (const role of await workspaceRoles(ws.id)) {
+    if (!role.in_discord || !role.discord_role_id) continue;
+    const real = member.guild.roles.cache.get(role.discord_role_id);
+    if (!real || (!role.created_by_mantra && isPowerful(real))) continue;
+    const wanted = wantsRole(role, account, rankKnown ? rank.rank : null);
+    if (wanted) add.add(role.discord_role_id);
+    else if (wanted === false) remove.add(role.discord_role_id);
+  }
+  for (const id of add) remove.delete(id);
 
   const result = await apply(member, add, remove, canManage);
 
   let nick = null;
-  if (ws.nickname_template && member.manageable && member.id !== member.guild.ownerId) {
+  if (rankKnown && ws.nickname_template && member.manageable && member.id !== member.guild.ownerId) {
     const roblox = await userById(account.roblox_user_id).catch(() => ({ name: account.roblox_username }));
     nick = nickname(ws.nickname_template, { roblox, rank, member });
     if (member.nickname !== nick) await member.setNickname(nick, 'Mantra nickname template').catch(() => (nick = null));

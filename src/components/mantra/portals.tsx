@@ -25,6 +25,7 @@ import {
   UserCog,
   UserSearch,
   UsersRound,
+  UserPlus,
   type LucideIcon,
 } from "lucide-react";
 import type { Perm, PermSet } from "@/lib/mantra/perms";
@@ -44,6 +45,8 @@ export interface PortalPage {
   /** A sentence for the portal's home page. */
   about: string;
   icon: LucideIcon;
+  /** Pages in a row with the same group get one small heading in the menu. */
+  group?: string;
   /** One word for the phone tab bar, when the label is too long. */
   tab?: string;
   perm?: Perm;
@@ -254,6 +257,7 @@ export const PORTALS: Portal[] = [
         hint: "What to set up next",
         about: "A checklist of what's set up and what isn't, with a button to each page.",
         icon: ListChecks,
+        group: "Workspace",
         search: { tab: "start" },
       },
       {
@@ -263,15 +267,7 @@ export const PORTALS: Portal[] = [
         hint: "Name, group, weekly goal",
         about: "Your workspace name and picture, Roblox group, weekly goal and Music Corner.",
         icon: Settings,
-      },
-      {
-        to: "settings",
-        label: "Who can do what",
-        tab: "Access",
-        hint: "Invites, ranks, permissions",
-        about: "Invite people, and decide what each Roblox rank can see and do.",
-        icon: KeyRound,
-        search: { tab: "access" },
+        group: "Workspace",
       },
       {
         to: "settings",
@@ -280,31 +276,8 @@ export const PORTALS: Portal[] = [
         hint: "Trainings, shifts, slots",
         about: "The kinds of sessions you run and their co-host and helper slots.",
         icon: CalendarDays,
+        group: "Workspace",
         search: { tab: "sessions" },
-      },
-      {
-        to: "integrations",
-        label: "Integrations",
-        hint: "Roblox, Discord, reports",
-        about:
-          "Link your Roblox group and API key, connect Discord servers, and set weekly activity reports.",
-        icon: Cable,
-      },
-      {
-        to: "bot",
-        label: "Discord bot",
-        tab: "Bot",
-        hint: "Server, roles, commands",
-        about: "Connect your server, give ranks their roles and decide who can use each command.",
-        icon: Bot,
-      },
-      {
-        to: "settings",
-        label: "Connections",
-        hint: "Game tracking, Trello, API",
-        about: "Track time in your Roblox game, send cards to Trello, or use the API.",
-        icon: Plug,
-        search: { tab: "connections" },
       },
       {
         to: "settings",
@@ -312,7 +285,55 @@ export const PORTALS: Portal[] = [
         hint: "What's included",
         about: "Your plan, what it includes and how to get more.",
         icon: LayoutGrid,
+        group: "Workspace",
         search: { tab: "plan" },
+      },
+      {
+        to: "settings",
+        label: "Invites & access",
+        tab: "Access",
+        hint: "Who can join and what they see",
+        about: "Invite people, and decide what each Roblox rank can see and do.",
+        icon: UserPlus,
+        group: "People",
+        search: { tab: "access" },
+      },
+      {
+        to: "roles",
+        label: "Roles",
+        hint: "Make roles, sync to Discord",
+        about: "Make roles like Trainer or Event Host. The bot gives them out in Discord.",
+        icon: KeyRound,
+        group: "People",
+      },
+      {
+        to: "bot",
+        label: "Discord bot",
+        tab: "Bot",
+        hint: "Server, channels, commands",
+        about: "Connect your server, pick channels and decide who can use each command.",
+        icon: Bot,
+        group: "Connected to Mantra",
+      },
+      {
+        to: "integrations",
+        label: "Roblox & servers",
+        tab: "Roblox",
+        hint: "Group, servers, reports",
+        about:
+          "Link your Roblox group and API key, connect Discord servers, and set weekly activity reports.",
+        icon: Cable,
+        group: "Connected to Mantra",
+      },
+      {
+        to: "settings",
+        label: "Game, Trello & API",
+        tab: "Game",
+        hint: "Track game time, send cards",
+        about: "Track time in your Roblox game, send cards to Trello, or use the API.",
+        icon: Plug,
+        group: "Connected to Mantra",
+        search: { tab: "connections" },
       },
     ],
   },

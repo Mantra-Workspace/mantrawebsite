@@ -175,7 +175,7 @@ export const replySupportTicket = createServerFn({ method: "POST" })
     const staff = !mine && (await hasSiteRole(context.supabase, context.userId, "staff"));
     if (!mine && !staff) throw new Error("You don't have permission to do that.");
     if (ticket.status === "closed" && !staff)
-      throw new Error("This ticket is closed. Open a new one.");
+      throw new Error("This ticket is solved. Reopen it to reply.");
     const me = whoAmI(context.user);
     const ins = await context.supabase.from("support_messages").insert({
       ticket_id: data.id,

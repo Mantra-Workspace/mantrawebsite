@@ -1,0 +1,459 @@
+/* Roles page, grouped portal menus, setup checklist and the support page. */
+.role-dot.is-none {
+  background: var(--m-line-3);
+}
+.sel-trigger > .role-dot {
+  flex: 0 0 10px;
+  width: 10px;
+}
+.roles-status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.roles-status .list-grow,
+.roles-item > span:last-child,
+.role-hoist > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.roles-status small,
+.roles-item small,
+.role-hoist small,
+.role-discord small,
+.roles-ideas small {
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.roles-grid {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.roles-list {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+}
+.roles-list > .btn {
+  margin-bottom: 6px;
+}
+.roles-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.roles-item strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+.roles-item.is-active {
+  background: var(--m-panel-2);
+}
+.roles-pick {
+  display: grid;
+  place-content: center;
+  min-height: 220px;
+  padding: 24px;
+  text-align: center;
+}
+.roles-first {
+  padding: 28px;
+}
+.roles-ideas,
+.role-discord {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.roles-ideas {
+  margin-top: 18px;
+}
+.roles-ideas button,
+.role-discord button {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 14px 16px;
+  border: 1px solid var(--m-line-2);
+  border-radius: 10px;
+  background: var(--m-panel);
+  color: var(--m-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.role-discord button.is-on {
+  border-color: var(--m-text);
+  box-shadow: inset 0 0 0 1px var(--m-text);
+}
+.role-discord button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.role-edit {
+  scroll-margin-top: 90px;
+  display: grid;
+  gap: 0;
+  padding: 24px;
+}
+.role-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.role-edit-head h2 {
+  font-size: 22px;
+}
+.role-edit > section {
+  display: grid;
+  gap: 12px;
+  padding: 22px 0;
+  border-top: 1px solid var(--m-line);
+}
+.role-edit h3 {
+  font-size: 16px;
+}
+.role-edit .muted {
+  margin: -6px 0 0;
+  font-size: 14px;
+}
+.role-colors {
+  flex-wrap: wrap;
+}
+.role-ranks,
+.role-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.role-ranks button,
+.role-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--m-line-2);
+  border-radius: 999px;
+  background: var(--m-panel);
+  color: var(--m-text);
+  font: 500 13.5px var(--m-font);
+}
+.role-ranks button {
+  cursor: pointer;
+}
+.role-ranks button.is-on {
+  border-color: var(--m-text);
+  background: var(--m-text);
+  color: var(--m-panel);
+}
+.role-person {
+  padding: 0 6px;
+}
+.role-person button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: none;
+  color: var(--m-muted);
+  cursor: pointer;
+}
+.role-add {
+  width: 180px;
+}
+.role-perms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+}
+.role-hoist {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+}
+.role-edit .role-hoist + .muted,
+.role-edit .field + .muted {
+  margin-top: 0;
+}
+.role-edit-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--m-line);
+}
+.role-edit-foot .grow {
+  flex: 1;
+}
+.team-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 5px;
+  color: var(--m-muted);
+  font-size: 12px;
+}
+.team-roles span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.team-roles .role-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.app .roles-grid > .card,
+.app .roles-status,
+.site .help-page .card,
+.site .ticket-view > .card {
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: var(--m-panel);
+}
+
+.app .page .roles-grid > .roles-list {
+  padding: 12px;
+}
+.app .page .roles-grid > .role-edit {
+  padding: 24px;
+}
+@media (max-width: 640px) {
+  .app .page .roles-grid > .role-edit {
+    padding: 18px;
+  }
+}
+
+/* menus split into small labelled groups */
+.side-sub,
+.portal-side .side-sub {
+  display: block;
+  padding: 12px 10px 4px;
+  color: var(--m-dim);
+  font: 600 12px/1.2 var(--m-font);
+}
+
+/* what to do next */
+.next-step {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px;
+}
+.next-step > div {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.next-step small {
+  color: var(--m-muted);
+  font-size: 13px;
+}
+.next-step h2 {
+  font-size: 22px;
+}
+.next-step p {
+  color: var(--m-muted);
+  font-size: 15px;
+}
+.guide-steps .guide-change {
+  color: var(--m-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* admin home */
+.admin-tasks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.admin-tasks section {
+  display: grid;
+  align-content: start;
+  padding: 20px 20px 8px;
+}
+.admin-tasks h2 {
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+.admin-tasks button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--m-line);
+  background: none;
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-tasks button > span:first-child {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.admin-tasks strong {
+  font-size: 14.5px;
+}
+.admin-tasks small {
+  color: var(--m-muted);
+  font-size: 13px;
+}
+.admin-tasks button > svg {
+  flex: none;
+  color: var(--m-dim);
+}
+
+/* support */
+.help-page {
+  display: grid;
+  gap: 28px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.help-page h1 {
+  font-size: clamp(32px, 5vw, 44px);
+}
+.help-page h2 {
+  font-size: 19px;
+}
+.help-page > header {
+  display: grid;
+  gap: 8px;
+}
+.help-page > header p {
+  color: var(--m-muted);
+}
+.help-page section {
+  display: grid;
+  gap: 12px;
+}
+.help-topics {
+  overflow: hidden;
+}
+.help-topics button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 17px 20px;
+  border: 0;
+  background: none;
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.help-topics button + button,
+.help-answers details + details {
+  border-top: 1px solid var(--m-line);
+}
+.help-topics button > span {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+}
+.help-topics small {
+  color: var(--m-muted);
+  font-size: 13.5px;
+}
+.help-topics svg {
+  flex: none;
+}
+.help-topics svg:last-child {
+  color: var(--m-dim);
+}
+.help-answers summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.help-answers summary::-webkit-details-marker {
+  display: none;
+}
+.help-answers summary svg {
+  flex: none;
+  color: var(--m-dim);
+  transition: transform 0.2s var(--m-ease);
+}
+.help-answers details[open] summary svg {
+  transform: rotate(180deg);
+}
+.help-answers p {
+  padding: 0 20px 18px;
+  color: var(--m-muted);
+  font-size: 15px;
+}
+.help-form {
+  padding: 22px;
+}
+.help-done > summary {
+  width: fit-content;
+  color: var(--m-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.help-done[open] > summary {
+  margin-bottom: 12px;
+}
+
+.guest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 860px) {
+  .roles-grid,
+  .admin-tasks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .role-perms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .role-edit {
+    padding: 18px;
+  }
+  .roles-status,
+  .next-step {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+}

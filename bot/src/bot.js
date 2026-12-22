@@ -3,6 +3,7 @@ import { checkDatabase, db, forgetGuild, missingTables, ownsServer, workspaceFor
 import { definitions, handleInteraction, syncGuildCommands } from './commands.js';
 import { logTo, refreshGuildCache, syncMany, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
+import { buildWorkspaceRoles } from './workspaceroles.js';
 import { applyCase, checkAltLock, notifyMember, reverseCase } from './moderation.js';
 import { decryptToken } from './crypto.js';
 import { countMessage, startMessageFlush } from './messages.js';
@@ -240,6 +241,11 @@ async function runJob(job, ws, guild, client) {
       forgetGuild(guild.id);
       await syncGuildCommands(guild, ws);
       return 'Updated the commands in your server. Discord can take a minute to show them.';
+    case 'workspace_roles': {
+      const summary = await buildWorkspaceRoles(guild, ws, { remove: job.payload?.remove ?? [] });
+      await refreshGuildCache(guild, ws.id);
+      return `${summary} Checked ${await syncAll(guild, ws)} members.`;
+    }
     case 'rank_roles': {
       const summary = await buildRankRoles(guild, ws, { reuse: job.payload?.reuse !== false });
       // Re-read the workspace (role sync may have just been switched on), then give everyone their roles.

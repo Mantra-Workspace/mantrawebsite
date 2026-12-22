@@ -45,6 +45,7 @@ import { Route as WWorkspaceIdMyActionsRouteImport } from './routes/w.$workspace
 import { Route as WWorkspaceIdNoticesRouteImport } from './routes/w.$workspaceId.notices'
 import { Route as WWorkspaceIdPlayersRouteImport } from './routes/w.$workspaceId.players'
 import { Route as WWorkspaceIdReviewRouteImport } from './routes/w.$workspaceId.review'
+import { Route as WWorkspaceIdRolesRouteImport } from './routes/w.$workspaceId.roles'
 import { Route as WWorkspaceIdSessionsRouteImport } from './routes/w.$workspaceId.sessions'
 import { Route as WWorkspaceIdSettingsRouteImport } from './routes/w.$workspaceId.settings'
 import { Route as WWorkspaceIdStaffRouteImport } from './routes/w.$workspaceId.staff'
@@ -233,6 +234,11 @@ const WWorkspaceIdReviewRoute = WWorkspaceIdReviewRouteImport.update({
   path: '/review',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdRolesRoute = WWorkspaceIdRolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdSessionsRoute = WWorkspaceIdSessionsRouteImport.update({
   id: '/sessions',
   path: '/sessions',
@@ -296,6 +302,7 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/players': typeof WWorkspaceIdPlayersRoute
   '/w/$workspaceId/review': typeof WWorkspaceIdReviewRoute
+  '/w/$workspaceId/roles': typeof WWorkspaceIdRolesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
@@ -338,6 +345,7 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/players': typeof WWorkspaceIdPlayersRoute
   '/w/$workspaceId/review': typeof WWorkspaceIdReviewRoute
+  '/w/$workspaceId/roles': typeof WWorkspaceIdRolesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
@@ -382,6 +390,7 @@ export interface FileRoutesById {
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/players': typeof WWorkspaceIdPlayersRoute
   '/w/$workspaceId/review': typeof WWorkspaceIdReviewRoute
+  '/w/$workspaceId/roles': typeof WWorkspaceIdRolesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
@@ -427,6 +436,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/players'
     | '/w/$workspaceId/review'
+    | '/w/$workspaceId/roles'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
@@ -469,6 +479,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/players'
     | '/w/$workspaceId/review'
+    | '/w/$workspaceId/roles'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
@@ -512,6 +523,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/players'
     | '/w/$workspaceId/review'
+    | '/w/$workspaceId/roles'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
@@ -796,6 +808,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdReviewRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/roles': {
+      id: '/w/$workspaceId/roles'
+      path: '/roles'
+      fullPath: '/w/$workspaceId/roles'
+      preLoaderRoute: typeof WWorkspaceIdRolesRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/sessions': {
       id: '/w/$workspaceId/sessions'
       path: '/sessions'
@@ -851,6 +870,7 @@ interface WWorkspaceIdRouteChildren {
   WWorkspaceIdNoticesRoute: typeof WWorkspaceIdNoticesRoute
   WWorkspaceIdPlayersRoute: typeof WWorkspaceIdPlayersRoute
   WWorkspaceIdReviewRoute: typeof WWorkspaceIdReviewRoute
+  WWorkspaceIdRolesRoute: typeof WWorkspaceIdRolesRoute
   WWorkspaceIdSessionsRoute: typeof WWorkspaceIdSessionsRoute
   WWorkspaceIdSettingsRoute: typeof WWorkspaceIdSettingsRoute
   WWorkspaceIdStaffRoute: typeof WWorkspaceIdStaffRoute
@@ -876,6 +896,7 @@ const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdNoticesRoute: WWorkspaceIdNoticesRoute,
   WWorkspaceIdPlayersRoute: WWorkspaceIdPlayersRoute,
   WWorkspaceIdReviewRoute: WWorkspaceIdReviewRoute,
+  WWorkspaceIdRolesRoute: WWorkspaceIdRolesRoute,
   WWorkspaceIdSessionsRoute: WWorkspaceIdSessionsRoute,
   WWorkspaceIdSettingsRoute: WWorkspaceIdSettingsRoute,
   WWorkspaceIdStaffRoute: WWorkspaceIdStaffRoute,

@@ -8,13 +8,13 @@ import { getRankRoles, saveRankRoles, type RankRoleRow } from "@/lib/mantra/work
 import type { WorkspaceSummary } from "@/lib/mantra/types";
 import { SaveBar } from "./blocks";
 
-const SWATCHES = [
+export const SWATCHES = [
   0x000000, 0xe74c3c, 0xe67e22, 0xf1c40f, 0x2ecc71, 0x1abc9c, 0x3498db, 0x5865f2, 0x9b59b6,
   0xe91e63, 0x95a5a6, 0x607d8b,
 ];
 
-const toHex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
-const fromHex = (h: string) => parseInt(h.replace("#", ""), 16) || 0;
+export const toHex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+export const fromHex = (h: string) => parseInt(h.replace("#", ""), 16) || 0;
 
 /**
  * One Discord role per Roblox rank. Names and colours are edited here; the bot creates the roles,

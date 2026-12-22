@@ -21,12 +21,13 @@ import {
   FeatureRequestsSection,
   PlanSection,
 } from "@/components/mantra/workspace-plan";
-import { ErrorNote, Field, formatMinutes, PageHeader } from "@/components/mantra/ui";
+import { ErrorNote, Field, formatMinutes, PageHeader, Spinner } from "@/components/mantra/ui";
 import { InviteCard, MembersList, RanksAccess } from "@/components/mantra/access-settings";
 import { SessionTypesEditor } from "@/components/mantra/session-types";
 import { MusicCornerSettings } from "@/components/mantra/music-corner";
 import { deleteWorkspace, rotateCode } from "@/lib/mantra/api.functions";
 import { leaveWorkspace } from "@/lib/mantra/workspace.functions";
+import { listRoles } from "@/lib/mantra/roles.functions";
 import { useUpdateWorkspace, useWorkspace } from "@/lib/mantra/hooks";
 import type { QuotaMode, WorkspaceSummary } from "@/lib/mantra/types";
 import {
@@ -47,7 +48,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
   {
     id: "start",
     label: "Start here",
-    text: "The few things to set up so your workspace works. Tick them off in any order: each step opens the right page.",
+    text: "Everything your workspace needs, in order. Each step opens the right page.",
   },
   {
     id: "general",
@@ -56,8 +57,8 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
   },
   {
     id: "access",
-    label: "Who can do what",
-    text: "Who can join and what they can do. Share an invite, then decide per Roblox rank whether it gets in and which permissions it has.",
+    label: "Invites & access",
+    text: "Share an invite, then decide for each Roblox rank whether it gets in and what it can do.",
   },
   {
     id: "sessions",
@@ -66,7 +67,7 @@ const SETTINGS_TABS: { id: SettingsTab; label: string; text: string }[] = [
   },
   {
     id: "connections",
-    label: "Connections",
+    label: "Game, Trello & API",
     text: "Hook up other things: track time in your Roblox game, send cards to Trello, or use the API from your own tools.",
   },
   {
@@ -237,8 +238,8 @@ function General({ ws }: { ws: WorkspaceSummary }) {
               <div>
                 <strong>Weekly quota</strong>
                 <p>
-                  How many points each staff member should earn each week. Set it to 0 to turn
-                  the goal off.
+                  How many points each staff member should earn each week. Set it to 0 to turn the
+                  goal off.
                 </p>
               </div>
             </div>
@@ -247,7 +248,11 @@ function General({ ws }: { ws: WorkspaceSummary }) {
             </span>
           </div>
 
-          <div className="quota-mode-grid" role="radiogroup" aria-label="What counts towards the quota">
+          <div
+            className="quota-mode-grid"
+            role="radiogroup"
+            aria-label="What counts towards the quota"
+          >
             {QUOTA_MODES.map((m) => {
               const Icon = QUOTA_MODE_ICONS[m.value];
               const on = quotaMode === m.value;
@@ -331,9 +336,9 @@ function General({ ws }: { ws: WorkspaceSummary }) {
                 )}
               </div>
               <p>
-                A minute in game and a counted Discord message are worth {POINTS_PER_MINUTE}{" "}
-                points each. Messages count once a minute per person. So {formatPoints(goal)}{" "}
-                points is about {formatMinutes(goalMinutes)} in game, or {formatPoints(goalMessages)}{" "}
+                A minute in game and a counted Discord message are worth {POINTS_PER_MINUTE} points
+                each. Messages count once a minute per person. So {formatPoints(goal)} points is
+                about {formatMinutes(goalMinutes)} in game, or {formatPoints(goalMessages)}{" "}
                 messages.
               </p>
             </div>
@@ -347,9 +352,7 @@ function General({ ws }: { ws: WorkspaceSummary }) {
       </form>
       <SaveBar
         dirty={
-          dirty ||
-          quotaMode !== (ws.quota_mode ?? "game") ||
-          quotaPoints !== (ws.quota_points ?? 0)
+          dirty || quotaMode !== (ws.quota_mode ?? "game") || quotaPoints !== (ws.quota_points ?? 0)
         }
         saving={update.isPending}
         form="ws-general"
@@ -550,91 +553,118 @@ function Danger({ ws }: { ws: WorkspaceSummary }) {
   );
 }
 
-/** Admin portal front page: what's set up, what isn't, and a button to the page for each. */
+/** Admin portal front page: the next thing to do, then every step with a way back to it. */
 function StartHere({ ws, open }: { ws: WorkspaceSummary; open: (t: SettingsTab) => void }) {
   const navigate = useNavigate();
-  const toBot = () => void navigate({ to: "/w/$workspaceId/bot", params: { workspaceId: ws.id } });
+  const loadRoles = useServerFn(listRoles);
+  const roles = useQuery({
+    queryKey: ["roles", ws.id],
+    queryFn: () => loadRoles({ data: { id: ws.id } }),
+  });
+  const params = { workspaceId: ws.id };
   const steps: {
     done: boolean;
     title: string;
     text: string;
+    cta: string;
     go: () => void;
     optional?: boolean;
   }[] = [
     {
       done: !!ws.roblox_group_id,
       title: "Link your Roblox group",
-      text: "Mantra reads ranks and members from it. Set it in Workspace basics.",
+      text: "Mantra reads your ranks and staff from it.",
+      cta: "Link group",
       go: () => open("general"),
-    },
-    {
-      done: Object.keys(ws.rank_access ?? {}).length > 0,
-      title: "Decide what each rank can do",
-      text: "Pick which Roblox ranks can join, and what each one can see and change.",
-      go: () => open("access"),
-    },
-    {
-      done: (ws.activity_quota_minutes ?? 0) > 0 || (ws.quota_points ?? 0) > 0,
-      title: "Set a weekly activity goal",
-      text: "How much staff should be active each week. Mantra counts it for you.",
-      go: () => open("general"),
-    },
-    {
-      done: (ws.session_types?.length ?? 0) > 0,
-      title: "Add your session types",
-      text: "Trainings, shifts and the like, with their co-host and helper slots.",
-      go: () => open("sessions"),
+      // A workspace made for just a Discord server works without a group.
+      optional: ws.staff_source === "discord",
     },
     {
       done: !!ws.bot_connected_at,
       title: "Connect the Discord bot",
-      text: "Verification, rank roles and moderation in your Discord server.",
-      go: toBot,
+      text: "Invite the bot, then run one command in your server.",
+      cta: "Connect bot",
+      go: () => void navigate({ to: "/w/$workspaceId/bot", params }),
+    },
+    {
+      done: Object.keys(ws.rank_access ?? {}).length > 0 || (ws.join_min_rank ?? 0) > 0,
+      title: "Choose who gets in and invite them",
+      text: "Pick what each Roblox rank can do, then share the invite link.",
+      cta: "Set up access",
+      go: () => open("access"),
+    },
+    {
+      done: !!roles.data?.roles.length,
+      title: "Make your roles",
+      text: "Like Trainer or Event Host. The bot gives them out in Discord.",
+      cta: "Make a role",
+      go: () => void navigate({ to: "/w/$workspaceId/roles", params }),
+    },
+    {
+      done: (ws.quota_points ?? 0) > 0,
+      title: "Set a weekly goal",
+      text: "How active staff should be each week. Mantra counts it for you.",
+      cta: "Set goal",
+      go: () => open("general"),
     },
     {
       done: !!ws.game_key_hash,
       title: "Track time in your game",
-      text: "Add the Mantra script to your Roblox game so activity counts itself.",
+      text: "Add the Mantra script to your Roblox game so playing counts by itself.",
+      cta: "Add script",
       go: () => open("connections"),
       optional: true,
     },
   ];
+  steps.sort((a, b) => Number(!!a.optional) - Number(!!b.optional));
   const required = steps.filter((s) => !s.optional);
   const done = required.filter((s) => s.done).length;
-  const all = done === required.length;
+  const next = required.find((s) => !s.done);
+  if (roles.isPending) return <Spinner />;
   return (
-    <section className="card setup-guide">
-      <div className="card-head">
+    <>
+      <section className="card next-step">
         <div>
-          <h2>{all ? "Your workspace is set up" : "Set up your workspace"}</h2>
-          <p>
+          <small>
             {done} of {required.length} done
-            {all ? ". Change anything from the menu whenever you like." : ""}
+          </small>
+          <h2>
+            {next ? `Next: ${next.title.replace(/^./, (c) => c.toLowerCase())}` : "You're all set"}
+          </h2>
+          <p>
+            {next ? next.text : "Your workspace is ready. Change anything below whenever you like."}
           </p>
         </div>
-        <div className="progress">
-          <i style={{ width: `${(done / required.length) * 100}%` }} />
+        {next && (
+          <button type="button" className="btn btn-light" onClick={next.go}>
+            {next.cta}
+          </button>
+        )}
+      </section>
+      <section className="card setup-guide">
+        <div className="card-head">
+          <h2>All steps</h2>
         </div>
-      </div>
-      <ol className="guide-steps">
-        {steps.map((s, i) => (
-          <li key={s.title} className={s.done ? "is-done" : ""}>
-            <button type="button" onClick={s.go}>
-              <span className="guide-num">
-                {s.done ? <Check size={14} strokeWidth={3} /> : i + 1}
-              </span>
-              <span className="list-grow">
-                <strong>
-                  {s.title}
-                  {s.optional && <em> optional</em>}
-                </strong>
-                <small>{s.text}</small>
-              </span>
-              <span className="guide-go">{s.done ? "Change" : "Open"}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </section>
+        <ol className="guide-steps">
+          {steps.map((s, i) => (
+            <li key={s.title} className={s.done ? "is-done" : ""}>
+              <button type="button" onClick={s.go}>
+                <span className="guide-num">
+                  {s.done ? <Check size={14} strokeWidth={3} /> : i + 1}
+                </span>
+                <span className="list-grow">
+                  <strong>
+                    {s.title}
+                    {s.optional && <em> optional</em>}
+                  </strong>
+                  <small>{s.text}</small>
+                </span>
+                <span className="guide-change">{s.done ? "Change" : "Open"}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
   );
 }

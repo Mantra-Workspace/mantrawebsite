@@ -35,7 +35,7 @@ function PortalHome() {
         <h3>{known ? `${known.label} isn't open to your rank` : "That portal doesn't exist"}</h3>
         <p>
           {known
-            ? "Ask an admin if you need it. They can change what your rank can do in Roles & access."
+            ? "Ask an admin if you need it. They can change what your rank can do in Invites & access."
             : "Pick a portal from the menu."}
         </p>
         <Link to="/w/$workspaceId" params={{ workspaceId }} className="btn btn-light btn-sm">

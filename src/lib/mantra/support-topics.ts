@@ -11,33 +11,88 @@ export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
 
 export const topicInfo: Record<SupportTopic, { label: string; text: string }> = {
   account: {
-    label: "Account & sign-in",
-    text: "Can't log in, linking Roblox or Discord, or profile problems",
+    label: "Logging in and my account",
+    text: "Can't log in, linking Roblox or Discord, PIN, suspension",
   },
   workspace: {
-    label: "Workspace help",
-    text: "Setting up staff, sessions, activity or permissions",
+    label: "My workspace",
+    text: "Staff, roles, invites, sessions or activity",
   },
   bot: {
-    label: "Bot problems",
-    text: "Verification, role binds, alt lock or moderation not working",
+    label: "The Discord bot",
+    text: "It doesn't answer, or roles and nicknames are wrong",
   },
   report: {
-    label: "Report a group or user",
-    text: "Someone is using Mantra to scam or harass people",
+    label: "Report a group or person",
+    text: "Someone uses Mantra to scam or harass people",
   },
-  billing: { label: "Plans & upgrades", text: "Get Pro or Ultra, or ask for a custom plan" },
-  general: { label: "General question", text: "Anything else about Mantra" },
+  billing: { label: "Plans and upgrades", text: "Get Pro or Ultra, or ask for higher limits" },
+  general: { label: "General question", text: "Any other question about Mantra" },
 };
 
-/** The usual fix, shown before someone sends a ticket. */
-export const topicTips: Record<SupportTopic, string> = {
-  account:
-    "You need both Roblox and Discord linked to sign in with them. Forgot your PIN? Tell us here and an admin can reset it.",
-  workspace:
-    "Staff missing or on the wrong rank? Open Team in your workspace and press Sync first.",
-  bot: "Open Integrations and check the bot is connected. If it isn't, run /setup again with a new link code.",
-  report: "Include the group ID or username, what happened, and links if you have them.",
-  billing: "Tell us which workspace it's for and which plan you want.",
-  general: "Most setup questions are answered in the Docs.",
+type HelpAnswer = { q: string; a: string; link?: { to: "/verify" | "/pricing"; label: string } };
+
+/** The usual fixes, shown before someone writes to us. */
+export const topicAnswers: Record<SupportTopic, HelpAnswer[]> = {
+  account: [
+    {
+      q: "I can't log in",
+      a: "Log in the same way you signed up. The Roblox and Discord buttons work once both are linked to your account. If your email or password isn't accepted, write to us below.",
+    },
+    {
+      q: "I forgot my PIN",
+      a: "Only the Mantra team can remove a PIN. Write to us below and tell us your Roblox username.",
+    },
+    {
+      q: "How do I link Roblox and Discord?",
+      a: "Open the Verification page while you're logged in and link them there, one after the other.",
+      link: { to: "/verify", label: "Open Verification" },
+    },
+  ],
+  workspace: [
+    {
+      q: "Someone can't join my workspace",
+      a: "Open the Admin portal in your workspace, then Invites & access. Check that their Roblox rank is allowed in, and send them the invite link from that page again.",
+    },
+    {
+      q: "Staff are missing or have the wrong rank",
+      a: "Open Staff in your workspace and press the sync button. It reads the ranks from your Roblox group again.",
+    },
+    {
+      q: "Someone can't see a page",
+      a: "In the Admin portal, open Invites & access to change what their rank can do, or open Roles and give them a role that allows it.",
+    },
+  ],
+  bot: [
+    {
+      q: "The bot doesn't answer",
+      a: "Open the Admin portal in your workspace, then Discord bot. It shows if the bot is connected. If it isn't, invite it again and run the /setup command shown there in your server.",
+    },
+    {
+      q: "People don't get their roles",
+      a: "They need to link their Roblox account with /verify first. Then check your Discord server settings under Roles: the bot's own role has to be above the roles it gives out. After that, press Update Discord now on the Roles page.",
+    },
+    {
+      q: "A nickname or rank is out of date",
+      a: "Run /update in your server and pick the person. The bot checks their Roblox rank again.",
+    },
+  ],
+  report: [
+    {
+      q: "What should I send?",
+      a: "The group ID or username, what happened and when, and links to any proof you have. Our moderators look at every report.",
+    },
+  ],
+  billing: [
+    {
+      q: "What do Pro and Ultra include?",
+      a: "The Pricing page lists the limits and features of every plan.",
+      link: { to: "/pricing", label: "Open Pricing" },
+    },
+    {
+      q: "I reached a limit",
+      a: "Write to us below with your workspace name and what you need more of. We can raise some limits for you.",
+    },
+  ],
+  general: [],
 };

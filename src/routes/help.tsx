@@ -26,6 +26,7 @@ const toc = [
   { id: "start", label: "Getting started" },
   { id: "signin", label: "Sign in & accounts" },
   { id: "workspaces", label: "Workspaces & invites" },
+  { id: "roles", label: "Roles" },
   { id: "bot", label: "The Discord bot" },
   { id: "binds", label: "Rank roles & nicknames" },
   { id: "activity", label: "Activity tracking" },
@@ -75,11 +76,11 @@ function Help() {
               everyone at or above your lowest staff rank.
             </li>
             <li>
-              Invite your team from <strong>Settings → Team access</strong> with the invite link or
-              code.
+              Invite your team from <strong>Admin portal → Invites &amp; access</strong> with the
+              invite link or code.
             </li>
             <li>
-              Add the Discord bot from <strong>Bot</strong>, then run <code>/setup code:YOURCODE</code>{" "}
+              Add the Discord bot from <strong>Admin portal → Discord bot</strong>, then run <code>/setup code:YOURCODE</code>{" "}
               in your server.
             </li>
           </ol>
@@ -107,7 +108,7 @@ function Help() {
           </p>
           <ul>
             <li>
-              <strong>Invite link or code:</strong> share it from the Team access settings. Both
+              <strong>Invite link or code:</strong> share it from Invites &amp; access. Both
               work the same way.
             </li>
             <li>
@@ -115,18 +116,34 @@ function Help() {
               checks the joiner's rank against your rules before letting them in.
             </li>
             <li>
-              <strong>Re-check everyone:</strong> in Settings → Roles &amp; access, this applies your
+              <strong>Re-check everyone:</strong> in Invites &amp; access, this applies your
               current rank rules to people already in the workspace.
             </li>
             <li>
-              <strong>Team roles:</strong> Owner, Admin, Manager and Staff. Each role has its own
+              <strong>Access levels:</strong> Owner, Admin, Manager and Staff. Each level has its own
               permissions, and each rank can switch single permissions on or off.
             </li>
           </ul>
 
+          <h2 id="roles">Roles</h2>
+          <p>
+            Make your own roles, like Trainer or Event Host, in{" "}
+            <strong>Admin portal → Roles</strong>. Pick the Roblox ranks or people that get one, and
+            what it lets them do on Mantra. If the bot is connected, it makes the matching Discord
+            role and gives it to the same people.
+          </p>
+          <ul>
+            <li>People get the role in Discord after they link Roblox with /verify.</li>
+            <li>
+              The bot can only give out roles below its own. Drag the bot's role up in your Discord
+              server settings if one is stuck.
+            </li>
+            <li>A role only adds permissions. It never takes any away.</li>
+          </ul>
+
           <h2 id="bot">The Discord bot</h2>
           <p>
-            Open <strong>Bot</strong> in your workspace, press <strong>Invite bot</strong>, then run{" "}
+            Open <strong>Discord bot</strong> in the Admin portal, press <strong>Invite bot</strong>, then run{" "}
             <code>/setup code:YOURCODE</code> in your server. Only members with Manage Server can
             run it.
           </p>
@@ -193,7 +210,7 @@ function Help() {
 
           <h2 id="activity">Activity tracking</h2>
           <p>
-            Generate a game key in <strong>Settings → Activity tracking</strong>, put{" "}
+            Generate a game key in <strong>Admin portal → Game, Trello &amp; API</strong>, put{" "}
             <code>MantraActivity.server.lua</code> in ServerScriptService, paste the CONFIG block and
             turn on HTTP requests in Roblox Studio. Time is sent when a staff member leaves the
             game, and for everyone still in the server when it shuts down.
@@ -225,7 +242,7 @@ function Help() {
 
           <h2 id="api">API</h2>
           <p>
-            Create a key in <strong>Workspace → Settings → API</strong>. Send it with every request
+            Create a key in <strong>Admin portal → Game, Trello &amp; API</strong>. Send it with every request
             from a server or a Roblox game, never from a browser:
           </p>
           <pre className="code-sample">{`curl https://YOUR-SITE/api/v1/staff \\

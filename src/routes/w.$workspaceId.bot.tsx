@@ -5,7 +5,6 @@ import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Select } from "@/components/mantra/controls";
-import { RankRoles } from "@/components/mantra/rank-roles";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { ErrorNote, Field, PageHeader, Toggle, timeAgo } from "@/components/mantra/ui";
 import { lookupRobloxGroup } from "@/lib/mantra/api.functions";
@@ -60,8 +59,8 @@ const BOT_TABS: { id: BotTab; label: string; text: string }[] = [
   { id: "setup", label: "Setup", text: "Connect your Discord server and check what's left to do." },
   {
     id: "members",
-    label: "Members & roles",
-    text: "How people verify, and which Discord roles each Roblox rank gets.",
+    label: "Verification",
+    text: "How people verify, what their nickname looks like, and re-checking everyone.",
   },
   {
     id: "channels",
@@ -147,10 +146,19 @@ function BotPage() {
               <>
                 <Verification ws={ws} />
                 <Section
-                  title="Rank roles"
-                  text="One Discord role for each rank in your Roblox group. Pick names and colours, and the bot creates the roles and gives everyone the right one."
+                  title="Roles"
+                  text="Make roles, choose who gets them and copy your Roblox ranks into Discord on the Roles page."
+                  aside={
+                    <Link
+                      to="/w/$workspaceId/roles"
+                      params={{ workspaceId }}
+                      className="btn btn-outline btn-sm"
+                    >
+                      Open Roles
+                    </Link>
+                  }
                 >
-                  <RankRoles ws={ws} />
+                  {null}
                 </Section>
                 <RoleBinds ws={ws} />
                 <MemberSync ws={ws} />
@@ -643,7 +651,7 @@ function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
   return (
     <Section
       title="Role binds"
-      text="Roblox group ranks that give a Discord role. Like Bloxlink binds."
+      text="For a range of ranks, like everyone from Moderator up to Admin. For anything else, use the Roles page."
     >
       {binds.error ? (
         <ErrorNote error={binds.error} />
