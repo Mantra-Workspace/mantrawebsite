@@ -13,7 +13,7 @@ import {
   ImageIcon,
   X,
 } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { Avatar, Empty, ErrorNote, Field, Modal, Spinner, Toggle, timeAgo } from "./ui";
 import { Select } from "./controls";
 import { adminUsers, adminWorkspaces } from "@/lib/mantra/admin.functions";
@@ -34,7 +34,6 @@ import {
 } from "@/lib/mantra/platform.functions";
 import { Checkbox, SaveBar, confirmed } from "./blocks";
 import { LEGAL_DEFAULTS } from "@/lib/mantra/legal-defaults";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 // Admin portal sections for running the site itself: switches, the team page and legal pages.
 
@@ -85,7 +84,7 @@ export function SiteTab() {
 
   return (
     <div className="portal-stack">
-      <GlassCard className={`card section-card ${c.maintenance_mode ? "is-warn" : ""} rounded-[20px]`}>
+      <section className={`card section-card ${c.maintenance_mode ? "is-warn" : ""}`}>
         <div className="card-head">
           <div>
             <h2>Maintenance mode</h2>
@@ -108,9 +107,9 @@ export function SiteTab() {
             onChange={(e) => set({ maintenance_message: e.target.value })}
           />
         </Field>
-      </GlassCard>
+      </section>
 
-      <GlassCard className="card section-card rounded-[20px]">
+      <section className="card section-card">
         <div className="card-head">
           <div>
             <h2>Global switches</h2>
@@ -141,7 +140,7 @@ export function SiteTab() {
             />
           </div>
         </div>
-      </GlassCard>
+      </section>
 
       <div className="note note-info">
         <strong>Looking for prices?</strong>
@@ -189,7 +188,7 @@ export function MantraWorkspaceTab() {
   const c = q.data;
   return (
     <div className="portal-stack">
-      <GlassCard className="card section-card rounded-[20px]">
+      <section className="card section-card">
         <div className="card-head">
           <div>
             <h2>Mantra server and group</h2>
@@ -233,20 +232,20 @@ export function MantraWorkspaceTab() {
                   .join(", ")}
               </small>
             </div>
-            <GlassButton asChild material="clear" className="btn btn-outline btn-sm"><Link
+            <Link
               to="/w/$workspaceId/bot"
               params={{ workspaceId: c.official.id }}
               className="btn btn-outline btn-sm"
             >
               Server config
-            </Link></GlassButton>
-            <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link
+            </Link>
+            <Link
               to="/w/$workspaceId/settings"
               params={{ workspaceId: c.official.id }}
               className="btn btn-light btn-sm"
             >
               Roblox group
-            </Link></GlassButton>
+            </Link>
           </div>
         ) : (
           <p className="muted">
@@ -254,7 +253,7 @@ export function MantraWorkspaceTab() {
             it here.
           </p>
         )}
-      </GlassCard>
+      </section>
     </div>
   );
 }
@@ -318,12 +317,12 @@ export function TeamTab() {
           Shown on the Mantra page under "Meet the team behind Mantra". Founders come first.
         </p>
         <div className="page-actions">
-          <GlassButton asChild material="clear" className="btn btn-ghost btn-sm"><Link to="/mantra" hash="team" className="btn btn-ghost btn-sm" target="_blank">
+          <Link to="/mantra" hash="team" className="btn btn-ghost btn-sm" target="_blank">
             <ExternalLink size={14} /> View page
-          </Link></GlassButton>
-          <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" onClick={() => setPicking(true)}>
+          </Link>
+          <button className="btn btn-light btn-sm" onClick={() => setPicking(true)}>
             <Plus size={14} /> Add to team
-          </GlassButton>
+          </button>
         </div>
       </div>
       {q.error ? (
@@ -355,7 +354,7 @@ export function TeamTab() {
                   {!p.user_id && ", not linked to an account, edit to pick one"}
                 </small>
               </div>
-              <GlassButton material="clear" type="submit"
+              <button
                 className="btn btn-ghost btn-sm"
                 aria-label="Edit"
                 onClick={() =>
@@ -375,8 +374,8 @@ export function TeamTab() {
                 }
               >
                 <Pencil size={14} />
-              </GlassButton>
-              <GlassButton material="clear" type="submit"
+              </button>
+              <button
                 className="btn btn-ghost btn-sm"
                 aria-label="Remove"
                 onClick={() =>
@@ -388,7 +387,7 @@ export function TeamTab() {
                 }
               >
                 <Trash2 size={14} />
-              </GlassButton>
+              </button>
             </div>
           ))}
         </div>
@@ -478,12 +477,12 @@ export function TeamTab() {
               hint="Shown first, with a founder badge."
             />
             <div className="form-actions">
-              <GlassButton material="clear" type="button" className="btn btn-outline" onClick={() => setEditing(null)}>
+              <button type="button" className="btn btn-outline" onClick={() => setEditing(null)}>
                 Cancel
-              </GlassButton>
-              <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={saveM.isPending || !editing.role.trim()}>
+              </button>
+              <button className="btn btn-light" disabled={saveM.isPending || !editing.role.trim()}>
                 {editing.id ? "Save" : "Add to team"}
-              </GlassButton>
+              </button>
             </div>
           </form>
         )}
@@ -605,20 +604,20 @@ export function LegalTab() {
             </button>
           ))}
         </div>
-        <GlassButton asChild material="clear" className="btn btn-ghost btn-sm"><Link
+        <Link
           to={slug === "privacy" ? "/privacy" : "/terms"}
           target="_blank"
           className="btn btn-ghost btn-sm"
         >
           <ExternalLink size={14} /> View page
-        </Link></GlassButton>
+        </Link>
       </div>
       {q.error ? (
         <ErrorNote error={q.error} />
       ) : q.isPending ? (
         <Spinner />
       ) : (
-        <GlassCard className="card section-card rounded-[20px]">
+        <section className="card section-card">
           <Field label="Title">
             <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
           </Field>
@@ -639,15 +638,15 @@ export function LegalTab() {
                 ? `Last published ${timeAgo(q.data.updated_at)}`
                 : "Using the built-in text"}
             </span>
-            <GlassButton material="tinted" type="submit"
+            <button
               className="btn btn-light"
               disabled={m.isPending || title.trim().length < 2}
               onClick={() => m.mutate()}
             >
               Publish
-            </GlassButton>
+            </button>
           </div>
-        </GlassCard>
+        </section>
       )}
     </div>
   );
@@ -794,7 +793,7 @@ export function MessagesTab() {
   }[audience];
   return (
     <div className="portal-stack msg-compose">
-      <GlassCard className="card section-card rounded-[20px]">
+      <section className="card section-card">
         <div className="card-head">
           <div>
             <h2>New message</h2>
@@ -885,12 +884,12 @@ export function MessagesTab() {
             </div>
           </div>
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={m.isPending || title.trim().length < 2}>
+            <button className="btn btn-light" disabled={m.isPending || title.trim().length < 2}>
               {m.isPending ? "Sending…" : "Send message"}
-            </GlassButton>
+            </button>
           </div>
         </form>
-      </GlassCard>
+      </section>
     </div>
   );
 }

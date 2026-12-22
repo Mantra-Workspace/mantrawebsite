@@ -19,15 +19,16 @@ import {
   TrendingUp,
   UsersRound,
 } from "lucide-react";
+import { WordRise } from "./motion";
 import { DiscordIcon, MantraMark, RobloxIcon } from "./brand";
 import { getSiteConfig } from "@/lib/mantra/platform.functions";
 import {
   getPlanLimits,
   PLAN_FEATURES,
+  TIER_EXTRAS,
   planLabel,
   type PlanLimits,
 } from "@/lib/mantra/site.functions";
-import { GlassButton } from "@/components/liquid-glass";
 
 // Marketing sections shared by the home page and the Features, Pricing and Mantra pages.
 
@@ -137,7 +138,7 @@ export const botFeatures = [
   {
     icon: TrendingUp,
     title: "Pro and Ultra extras",
-    text: "Pro adds session reminders, claim-a-slot buttons and /leaderboard. Ultra adds your own custom commands and a weekly quota report.",
+    text: "Pro adds session reminders, team insights, /quota team, /profile, /inactive and /leaderboard. Ultra adds /recap, your own custom commands and a weekly quota report.",
   },
 ];
 
@@ -156,7 +157,9 @@ export function PageIntro({
   return (
     <section className="page-intro">
       <span className="eyebrow intro-1">{eyebrow}</span>
-      <h1 className="hero-title intro-1">{title}</h1>
+      <h1 className="hero-title">
+        {typeof title === "string" ? <WordRise text={title} /> : title}
+      </h1>
       <p className="hero-sub intro-2">{text}</p>
       {children && <div className="hero-actions intro-3">{children}</div>}
     </section>
@@ -221,9 +224,9 @@ export function BotSection() {
               </li>
             ))}
           </ul>
-          <GlassButton asChild material="tinted" className="btn btn-light"><Link to="/auth" className="btn btn-light">
+          <Link to="/auth" className="btn btn-light">
             Add the bot <ArrowRight size={15} />
-          </Link></GlassButton>
+          </Link>
         </div>
         <div className="bot-explain reveal">
           {botFeatures.map((f) => (
@@ -343,6 +346,7 @@ export function planBullets(p: PlanLimits, prev: PlanLimits | null): string[] {
       );
     }
   }
+  if (p.base_tier !== prev?.base_tier) out.push(...TIER_EXTRAS[p.base_tier].map((x) => x.label));
   out.push(`${count(p.api_requests_per_day)} API requests a day`);
   return [...out, ...p.highlights];
 }
@@ -388,7 +392,7 @@ export function PricingSection({ head = true }: { head?: boolean }) {
               </ul>
               {paid ? (
                 // Opens the pricing page's "Ask about" form, which needs no account.
-                <GlassButton material="clear"
+                <button
                   type="button"
                   className="btn btn-outline btn-block"
                   onClick={() =>
@@ -398,11 +402,11 @@ export function PricingSection({ head = true }: { head?: boolean }) {
                   }
                 >
                   Ask about {planLabel(p)}
-                </GlassButton>
+                </button>
               ) : (
-                <GlassButton asChild material="tinted" className="btn btn-light btn-block"><Link to="/auth" className="btn btn-light btn-block">
+                <Link to="/auth" className="btn btn-light btn-block">
                   Start for free
-                </Link></GlassButton>
+                </Link>
               )}
             </article>
           );
@@ -428,9 +432,9 @@ export function PricingSection({ head = true }: { head?: boolean }) {
                 <Check size={15} /> One price for several groups
               </li>
             </ul>
-            <GlassButton asChild material="clear" className="btn btn-outline btn-block"><Link to="/support" search={{ topic: "billing" }} className="btn btn-outline btn-block">
+            <Link to="/support" search={{ topic: "billing" }} className="btn btn-outline btn-block">
               Build a custom plan
-            </Link></GlassButton>
+            </Link>
           </article>
         )}
       </div>
@@ -492,12 +496,12 @@ export function CtaSection() {
       <h2>Give it a go</h2>
       <p>Free to start. Upgrade when your team grows.</p>
       <div className="hero-actions">
-        <GlassButton asChild material="tinted" className="btn btn-light btn-lg"><Link to="/auth" className="btn btn-light btn-lg">
+        <Link to="/auth" className="btn btn-light btn-lg">
           Sign Up <ArrowRight size={16} />
-        </Link></GlassButton>
-        <GlassButton asChild material="clear" className="btn btn-ghost btn-lg"><Link to="/features" className="btn btn-ghost btn-lg">
+        </Link>
+        <Link to="/features" className="btn btn-ghost btn-lg">
           See features
-        </Link></GlassButton>
+        </Link>
       </div>
     </section>
   );

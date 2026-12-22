@@ -7,6 +7,7 @@ import { db, forgetGuild, roleBinds, verifiedAccount, workspaceForGuild } from '
 import { groupRank, headshot, userById } from './roblox.js';
 import { logTo, refreshGuildCache, syncMany, syncMember } from './sync.js';
 import { applyCase, logCase, notifyMember } from './moderation.js';
+import { teamDefinitions, teamHandlers } from './teamtools.js';
 import { card, Color, msg, problem, problemCard } from './ui.js';
 
 const SITE = (process.env.MANTRA_URL ?? '').replace(/\/$/, '');
@@ -78,7 +79,7 @@ export const definitions = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption((o) => o.setName('title').setDescription('Title').setRequired(true).setMaxLength(120))
     .addStringOption((o) => o.setName('message').setDescription('What you want to say').setRequired(true).setMaxLength(2000)),
-].map((c) => c.setDMPermission(false).toJSON());
+].map((c) => c.setDMPermission(false).toJSON()).concat(teamDefinitions);
 
 /**
  * Moderation commands are opt-in: workspace managers switch them on from the dashboard Bot page,
@@ -649,6 +650,10 @@ export async function handleInteraction(i) {
         if (!check.ok) return i.reply(problem(check.reason));
       }
       if (handlers[i.commandName]) return await handlers[i.commandName](i);
+      if (teamHandlers[i.commandName]) {
+        const linked = ws ?? (await requireWorkspace(i));
+        return linked ? await teamHandlers[i.commandName](i, linked) : undefined;
+      }
       if (ws) return await runCustomCommand(i, ws);
       return;
     }

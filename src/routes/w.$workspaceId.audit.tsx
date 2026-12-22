@@ -17,7 +17,6 @@ import { Empty, ErrorNote, PageHeader, Spinner, timeAgo } from "@/components/man
 import { Select } from "@/components/mantra/controls";
 import { useRecords, useWorkspace } from "@/lib/mantra/hooks";
 import { listAnnouncements } from "@/lib/mantra/workspace.functions";
-import { GlassButton } from "@/components/liquid-glass";
 import type {
   MantraDocument,
   ModCase,
@@ -195,9 +194,9 @@ function AuditPage() {
         title="Activity & audit"
         text="Every change in one timeline: staff records, sessions, leave decisions, moderation cases, announcements and documents."
         actions={
-          <GlassButton asChild material="clear" className="btn btn-outline"><Link to="/w/$workspaceId/actions" params={{ workspaceId }} className="btn btn-outline">
+          <Link to="/w/$workspaceId/actions" params={{ workspaceId }} className="btn btn-outline">
             Open staff record
-          </Link></GlassButton>
+          </Link>
         }
       />
       <div className="toolbar">
@@ -236,7 +235,7 @@ function AuditPage() {
           }
           action={
             events.length ? (
-              <GlassButton material="clear"
+              <button
                 type="button"
                 className="btn btn-outline btn-sm"
                 onClick={() => {
@@ -245,15 +244,15 @@ function AuditPage() {
                 }}
               >
                 Clear filters
-              </GlassButton>
+              </button>
             ) : (
-              <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link
+              <Link
                 to="/w/$workspaceId/staff"
                 params={{ workspaceId }}
                 className="btn btn-light btn-sm"
               >
                 Go to staff
-              </Link></GlassButton>
+              </Link>
             )
           }
         />

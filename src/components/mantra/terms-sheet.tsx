@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMantraAuth } from "./auth-context";
 import { LinkedAvatar, useDisplayName } from "./user-menu";
 import { acceptTerms } from "@/lib/mantra/platform.functions";
-import { GlassCard } from "@/components/liquid-glass";
 
 /** The short version people agree to when they join. The full text is on /terms and /privacy. */
 const POINTS: [string, string][] = [
@@ -73,6 +72,14 @@ export function TermsSheet({
     };
   }, []);
 
+  // Escape closes it when it's only being read again, never the first time.
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const finish = (stamp: string) => {
     setAt(stamp);
     window.setTimeout(() => {
@@ -86,11 +93,8 @@ export function TermsSheet({
       className={`blk-backdrop ${leaving ? "is-leaving" : ""}`}
       onMouseDown={() => at && onClose?.()}
     >
-      <GlassCard
-        material="clear"
-        tint={0.86}
-        blur={14}
-        className="blk-sheet terms-sheet rounded-[28px]"
+      <div
+        className="blk-sheet terms-sheet"
         role="dialog"
         aria-modal="true"
         aria-label="Before you join Mantra"
@@ -133,7 +137,7 @@ export function TermsSheet({
         >
           {at ? `Agreed ${fmt(at)}` : busy ? "One moment…" : "I agree"}
         </button>
-      </GlassCard>
+      </div>
     </div>
   );
 }

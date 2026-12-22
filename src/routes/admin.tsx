@@ -42,7 +42,7 @@ import {
   SiteTab,
   TeamTab,
 } from "@/components/mantra/admin-site";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useDisplayName } from "@/components/mantra/user-menu";
@@ -1167,17 +1167,23 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
                       <input
                         className="cell-input"
                         type="number"
-                        min={0}
+                        min={1}
                         max={100000}
-                        placeholder={
-                          w.member_limit_override
-                            ? `Limit ${w.member_limit_override}`
-                            : "Plan limit"
-                        }
+                        key={w.member_limit_override ?? "plan"}
+                        defaultValue={w.member_limit_override ?? ""}
+                        placeholder="Plan limit"
+                        title="Leave empty to use the plan's own limit"
                         aria-label="People limit"
                         onBlur={(e) => {
-                          if (e.target.value === "") return;
-                          ml.mutate({ workspaceId: w.id, limit: Number(e.target.value) });
+                          const raw = e.target.value.trim();
+                          const limit = raw === "" ? null : Number(raw);
+                          if (limit === w.member_limit_override) return;
+                          if (limit !== null && (!Number.isInteger(limit) || limit < 1)) {
+                            toast.error("Use 1 or more, or leave it empty for the plan limit.");
+                            e.target.value = String(w.member_limit_override ?? "");
+                            return;
+                          }
+                          ml.mutate({ workspaceId: w.id, limit });
                         }}
                       />
                     )}

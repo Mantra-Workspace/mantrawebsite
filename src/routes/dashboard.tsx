@@ -104,16 +104,6 @@ function Dashboard() {
             <p>Pick a workspace or make a new one.</p>
           </div>
           <div className="page-actions">
-            {siteRole && (
-              <Link to="/admin" className="btn btn-light">
-                <ShieldCheck size={15} />
-                {siteRole === "admin"
-                  ? "Admin portal"
-                  : siteRole === "moderator"
-                    ? "Moderation portal"
-                    : "Staff portal"}
-              </Link>
-            )}
             <button className="btn btn-outline" onClick={() => setJoin(true)} disabled={!user}>
               <KeyRound size={15} /> Join with code
             </button>
@@ -129,7 +119,7 @@ function Dashboard() {
           <section className="dash-admin" aria-label="Mantra site portal">
             <div className="dash-admin-head">
               <span className="dash-admin-icon">
-                <ShieldCheck size={18} />
+                <ShieldCheck size={24} strokeWidth={1.75} />
               </span>
               <div className="list-grow">
                 <strong>

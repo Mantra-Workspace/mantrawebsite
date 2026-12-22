@@ -20,6 +20,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Terminal,
+  TrendingUp,
   Upload,
   UserCog,
   UserSearch,
@@ -219,6 +220,14 @@ export const PORTALS: Portal[] = [
         about: "Approve or decline the time off your staff asked for.",
         icon: Plane,
         perm: "leave_review",
+      },
+      {
+        to: "insights",
+        label: "Insights",
+        hint: "Trends and streaks (Pro)",
+        about: "Four weeks of activity side by side: who's improving and who needs a nudge.",
+        icon: TrendingUp,
+        perm: "records",
       },
       {
         to: "audit",

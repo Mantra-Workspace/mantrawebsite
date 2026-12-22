@@ -14,7 +14,7 @@ import {
   TriangleAlert,
   UserX,
 } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import {
   Empty,
   ErrorNote,
@@ -27,7 +27,6 @@ import {
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { ActionKind, StaffAction, StaffMember } from "@/lib/mantra/types";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/actions")({
@@ -73,9 +72,9 @@ function ActionsPage() {
         text="Log every promotion, demotion, warning and strike, with who did it and why. If the person linked their Roblox account, they see it in their inbox."
         actions={
           manager && (
-            <GlassButton material="tinted" type="submit" className="btn btn-light" onClick={() => setOpen(true)}>
+            <button className="btn btn-light" onClick={() => setOpen(true)}>
               <Plus size={16} /> Log action
-            </GlassButton>
+            </button>
           )
         }
       />
@@ -110,13 +109,13 @@ function ActionsPage() {
           }
           action={
             actions.data?.length ? (
-              <GlassButton material="clear" type="submit" className="btn btn-outline btn-sm" onClick={() => setFilter("all")}>
+              <button className="btn btn-outline btn-sm" onClick={() => setFilter("all")}>
                 Show all
-              </GlassButton>
+              </button>
             ) : manager ? (
-              <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
                 <Plus size={14} /> Log a staff action
-              </GlassButton>
+              </button>
             ) : undefined
           }
         />
@@ -129,7 +128,7 @@ function ActionsPage() {
                 <span className={`action-dot action-${a.kind}`}>
                   <M.icon size={14} />
                 </span>
-                <GlassCard className="card timeline-card rounded-[20px]">
+                <div className="card timeline-card">
                   <div className="timeline-head">
                     <strong>{a.target_name}</strong>
                     <span className={`chip chip-${a.kind}`}>{M.label}</span>
@@ -159,7 +158,7 @@ function ActionsPage() {
                     )}
                   </div>
                   <p>{a.reason}</p>
-                </GlassCard>
+                </div>
               </div>
             );
           })}
@@ -274,9 +273,9 @@ function ActionsPage() {
             </p>
           )}
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={save.isPending}>
+            <button className="btn btn-light" disabled={save.isPending}>
               Log {kindMeta[kind].label.toLowerCase()}
-            </GlassButton>
+            </button>
           </div>
         </form>
       </Modal>

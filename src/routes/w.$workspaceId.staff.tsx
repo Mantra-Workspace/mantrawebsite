@@ -6,7 +6,7 @@ import { Download, RefreshCw, Search, Trash2, UserPlus, UsersRound } from "lucid
 import { confirmed } from "@/components/mantra/blocks";
 import { Select } from "@/components/mantra/controls";
 import { addStaffByUsername } from "@/lib/mantra/workspace.functions";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import {
   Avatar,
   Empty,
@@ -29,7 +29,6 @@ import type { StaffMember, WorkspaceSummary } from "@/lib/mantra/types";
 import { formatPoints, QUOTA_MODES } from "@/lib/mantra/points";
 import { QuotaBar, quotaState } from "@/components/mantra/mod-kit";
 import { Checkbox } from "@/components/mantra/blocks";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 export const Route = createFileRoute("/w/$workspaceId/staff")({
   head: () => ({ meta: [{ title: "Mantra Staff" }, { name: "robots", content: "noindex" }] }),
@@ -205,16 +204,16 @@ function StaffPage() {
         actions={
           <>
             {rows.length > 0 && (
-              <GlassButton material="clear" type="submit" className="btn btn-ghost" onClick={exportCsv}>
+              <button className="btn btn-ghost" onClick={exportCsv}>
                 <Download size={15} /> Export CSV
-              </GlassButton>
+              </button>
             )}
             {manager && (
               <>
-                <GlassButton material="clear" type="submit" className="btn btn-outline" onClick={() => setAdding(true)}>
+                <button className="btn btn-outline" onClick={() => setAdding(true)}>
                   <UserPlus size={15} /> Add staff
-                </GlassButton>
-                <GlassButton material="tinted" type="submit"
+                </button>
+                <button
                   className="btn btn-light"
                   onClick={() => runSync.mutate()}
                   disabled={runSync.isPending}
@@ -227,7 +226,7 @@ function StaffPage() {
                       : source === "both"
                         ? "Sync staff"
                         : "Sync from Roblox"}
-                </GlassButton>
+                </button>
               </>
             )}
           </>
@@ -276,14 +275,14 @@ function StaffPage() {
           }
           action={
             manager && (
-              <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" onClick={() => runSync.mutate()}>
+              <button className="btn btn-light btn-sm" onClick={() => runSync.mutate()}>
                 Sync now
-              </GlassButton>
+              </button>
             )
           }
         />
       ) : (
-        <GlassCard className="table-wrap card staff-wrap rounded-[20px]">
+        <div className="table-wrap card staff-wrap">
           <table className="table staff-table">
             <thead>
               <tr>
@@ -379,7 +378,7 @@ function StaffPage() {
               </button>
             </p>
           )}
-        </GlassCard>
+        </div>
       )}
 
       <Modal
@@ -420,7 +419,7 @@ function StaffPage() {
               <textarea name="notes" defaultValue={editing.notes ?? ""} rows={4} maxLength={1000} />
             </Field>
             <div className="form-actions">
-              <GlassButton material="clear"
+              <button
                 type="button"
                 className="btn btn-ghost"
                 disabled={remove.isPending || save.isPending}
@@ -445,21 +444,21 @@ function StaffPage() {
                 }
               >
                 <Trash2 size={14} /> Remove from staff
-              </GlassButton>
+              </button>
               <span className="grow" />
               {editing.roblox_user_id && (
-                <GlassButton asChild material="clear" className="btn btn-ghost"><a
+                <a
                   className="btn btn-ghost"
                   href={`https://www.roblox.com/users/${editing.roblox_user_id}/profile`}
                   target="_blank"
                   rel="noreferrer"
                 >
                   Roblox profile
-                </a></GlassButton>
+                </a>
               )}
-              <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={save.isPending || remove.isPending}>
+              <button className="btn btn-light" disabled={save.isPending || remove.isPending}>
                 Save
-              </GlassButton>
+              </button>
             </div>
           </form>
         )}
@@ -504,9 +503,9 @@ function StaffPage() {
             <input name="rank" maxLength={40} placeholder="Trainee" />
           </Field>
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={add.isPending}>
+            <button className="btn btn-light" disabled={add.isPending}>
               {add.isPending ? "Looking them up…" : "Add to staff"}
-            </GlassButton>
+            </button>
           </div>
         </form>
       </Modal>
@@ -569,7 +568,7 @@ function StaffSource({ ws }: { ws: WorkspaceSummary }) {
     .filter((r) => r.name !== "@everyone" && !roles.includes(r.id))
     .map((r) => ({ value: r.id, label: `@${r.name}` }));
   return (
-    <GlassCard className="card section-card staff-source rounded-[20px]">
+    <section className="card section-card staff-source">
       <div className="card-head">
         <div>
           <h2>Where your staff come from</h2>
@@ -626,7 +625,7 @@ function StaffSource({ ws }: { ws: WorkspaceSummary }) {
       )}
       {dirty && (
         <div className="form-actions">
-          <GlassButton material="clear" type="submit"
+          <button
             className="btn btn-ghost btn-sm"
             onClick={() => {
               setSource(ws.staff_source);
@@ -634,16 +633,16 @@ function StaffSource({ ws }: { ws: WorkspaceSummary }) {
             }}
           >
             Reset
-          </GlassButton>
-          <GlassButton material="tinted" type="submit"
+          </button>
+          <button
             className="btn btn-light btn-sm"
             disabled={update.isPending}
             onClick={() => update.mutate({ staff_source: source, staff_role_ids: roles } as never)}
           >
             Save
-          </GlassButton>
+          </button>
         </div>
       )}
-    </GlassCard>
+    </section>
   );
 }

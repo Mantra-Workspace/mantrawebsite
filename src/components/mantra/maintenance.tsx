@@ -5,7 +5,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMantraAuth } from "./auth-context";
 import { MantraMark } from "./brand";
 import { getMaintenanceAccess, getSiteConfig } from "@/lib/mantra/platform.functions";
-import { GlassButton } from "@/components/liquid-glass";
 
 /** Pages that stay open during maintenance, so admins can sign in and turn it off. */
 const OPEN = ["/auth", "/admin", "/privacy", "/terms"];
@@ -38,13 +37,13 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
         <h1>We'll be right back</h1>
         <p>{cfg.data?.maintenance_message}</p>
         <div className="hero-actions">
-          <GlassButton asChild material="clear" className="btn btn-outline"><Link to="/support" className="btn btn-outline">
+          <Link to="/support" className="btn btn-outline">
             Support
-          </Link></GlassButton>
+          </Link>
           {!user && (
-            <GlassButton asChild material="clear" className="btn btn-ghost"><Link to="/auth" className="btn btn-ghost">
+            <Link to="/auth" className="btn btn-ghost">
               Team sign in
-            </Link></GlassButton>
+            </Link>
           )}
         </div>
       </div>

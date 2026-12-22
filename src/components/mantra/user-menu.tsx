@@ -19,7 +19,6 @@ import { signOut } from "@/lib/mantra/oauth";
 import { getMe } from "@/lib/mantra/admin.functions";
 import { getSetupStatus } from "@/lib/mantra/setup.functions";
 import { robloxHeadshots } from "@/lib/mantra/api.functions";
-import { GlassCard, GlassLayer } from "@/components/liquid-glass";
 
 export function useDisplayName() {
   const { user } = useMantraAuth();
@@ -129,14 +128,12 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
   return (
     <div className="user-menu" ref={ref}>
       <button
-        data-glass-host=""
-        className={`am-trigger glass-trigger ${compact ? "is-compact" : ""} ${open ? "is-open" : ""}`}
+        className={`am-trigger ${compact ? "is-compact" : ""} ${open ? "is-open" : ""}`}
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Account menu"
       >
-        <GlassLayer material="clear" tint={0.72} blur={6} swell={false} pull={false} />
         <LinkedAvatar name={name} size={34} />
         {!compact && (
           <>
@@ -146,13 +143,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         )}
       </button>
       {open && (
-        <GlassCard
-          material="clear"
-          tint={0.82}
-          blur={12}
-          className="am rounded-[20px]"
-          role="menu"
-        >
+        <div className="am" role="menu">
           <div className="am-head am-head-row">
             <LinkedAvatar name={name} size={42} />
             <span>
@@ -201,7 +192,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
             <LogOut size={17} strokeWidth={1.75} />
             Sign out
           </button>
-        </GlassCard>
+        </div>
       )}
     </div>
   );

@@ -18,7 +18,7 @@ import {
   UserX,
   Undo2,
 } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import {
   Empty,
   ErrorNote,
@@ -31,7 +31,6 @@ import {
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { can, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { ModCase, ModKind } from "@/lib/mantra/types";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 export const Route = createFileRoute("/w/$workspaceId/moderation")({
   head: () => ({ meta: [{ title: "Mantra Moderation" }, { name: "robots", content: "noindex" }] }),
@@ -90,9 +89,9 @@ function ModerationPage() {
         text="Warns, timeouts, kicks and bans from Discord or from here. Every case gets a number, so you can pull up anyone's history in seconds."
         actions={
           manager && (
-            <GlassButton material="tinted" type="submit" className="btn btn-light" onClick={() => setOpen(true)}>
+            <button className="btn btn-light" onClick={() => setOpen(true)}>
               <Plus size={16} /> New case
-            </GlassButton>
+            </button>
           )
         }
       />
@@ -188,7 +187,7 @@ function ModerationPage() {
               }
               action={
                 cases.data.length ? (
-                  <GlassButton material="clear" type="submit"
+                  <button
                     className="btn btn-outline btn-sm"
                     onClick={() => {
                       setFilter("all");
@@ -196,16 +195,16 @@ function ModerationPage() {
                     }}
                   >
                     Clear filters
-                  </GlassButton>
+                  </button>
                 ) : manager ? (
-                  <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+                  <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
                     <Plus size={14} /> Log first case
-                  </GlassButton>
+                  </button>
                 ) : undefined
               }
             />
           ) : (
-            <GlassCard className="card list rounded-[20px]">
+            <div className="card list">
               {list.map((c) => {
                 const K = kinds[c.kind];
                 return (
@@ -233,7 +232,7 @@ function ModerationPage() {
                   </div>
                 );
               })}
-            </GlassCard>
+            </div>
           )}
         </>
       )}
@@ -321,9 +320,9 @@ function ModerationPage() {
             <textarea name="reason" rows={3} required minLength={2} maxLength={1000} />
           </Field>
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={save.isPending}>
+            <button className="btn btn-light" disabled={save.isPending}>
               Log {kinds[kind].label.toLowerCase()}
-            </GlassButton>
+            </button>
           </div>
         </form>
       </Modal>

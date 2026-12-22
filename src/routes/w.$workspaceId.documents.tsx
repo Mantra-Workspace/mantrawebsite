@@ -4,11 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { getWorkspacePlan } from "@/lib/mantra/workspace.functions";
 import { useEffect, useState } from "react";
 import { FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { Empty, ErrorNote, Field, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { MantraDocument, Session, StaffMember } from "@/lib/mantra/types";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import { confirmed } from "@/components/mantra/blocks";
 
 export const Route = createFileRoute("/w/$workspaceId/documents")({
@@ -81,12 +80,12 @@ function DocumentsPage() {
         text="Your handbook, training guides and rules, in one place staff can always find."
         actions={
           manager && (
-            <GlassButton material="tinted" type="submit"
+            <button
               className="btn btn-light"
               onClick={() => setEditing({ title: "", category: "General", content: "" })}
             >
               <Plus size={16} /> New document
-            </GlassButton>
+            </button>
           )
         }
       />
@@ -154,12 +153,12 @@ function DocumentsPage() {
             />
           </Field>
           <div className="form-actions">
-            <GlassButton material="clear" type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>
+            <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>
               Cancel
-            </GlassButton>
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={save.isPending}>
+            </button>
+            <button className="btn btn-light" disabled={save.isPending}>
               Save document
-            </GlassButton>
+            </button>
           </div>
         </form>
       ) : !docs.data.length ? (
@@ -173,12 +172,12 @@ function DocumentsPage() {
           }
           action={
             manager ? (
-              <GlassButton material="tinted" type="submit"
+              <button
                 className="btn btn-light btn-sm"
                 onClick={() => setEditing({ title: "", category: "General", content: "" })}
               >
                 <Plus size={14} /> Write first document
-              </GlassButton>
+              </button>
             ) : undefined
           }
         />
@@ -211,7 +210,7 @@ function DocumentsPage() {
             ))}
           </nav>
           {current && (
-            <GlassCard className="card doc rounded-[20px]">
+            <article className="card doc">
               <div className="doc-head">
                 <div>
                   <span className="chip">{current.category}</span>
@@ -220,9 +219,9 @@ function DocumentsPage() {
                 </div>
                 {manager && (
                   <div className="page-actions">
-                    <GlassButton material="clear" type="submit" className="btn btn-outline btn-sm" onClick={() => setEditing(current)}>
+                    <button className="btn btn-outline btn-sm" onClick={() => setEditing(current)}>
                       <Pencil size={14} /> Edit
-                    </GlassButton>
+                    </button>
                     <button
                       className="icon-btn"
                       aria-label="Delete"
@@ -278,7 +277,7 @@ function DocumentsPage() {
                   return out;
                 })()}
               </div>
-            </GlassCard>
+            </article>
           )}
         </div>
       )}

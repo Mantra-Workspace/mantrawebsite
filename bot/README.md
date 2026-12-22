@@ -41,6 +41,10 @@ Slash commands are registered globally when the bot starts. Discord can take a f
 | `/activity [member]` | Everyone | In-game time this week and quota |
 | `/announce title message` | Manage Server | Post an announcement in Discord and on the dashboard |
 | `/sessions` | Everyone | Upcoming sessions |
+| `/quota me/set/team/remind` | Everyone (`set` and `remind`: Manage Server) | Weekly quota progress, goal and reminders (`team` and `remind` are Pro) |
+| `/profile [member]` | Everyone | Staff profile with rank and points (Pro) |
+| `/inactive [days]` | Manage Roles | Staff with no activity (Pro) |
+| `/recap` | Manage Roles | This week against last week (Ultra) |
 | `/loa from until reason` | Verified members | Submit a leave request |
 
 The bot only removes roles that appear in a bind, so roles given by hand are never touched. Its own role must sit above every role it manages.

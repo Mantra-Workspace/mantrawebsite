@@ -21,21 +21,32 @@ export async function scores(ws, days = 7) {
     mode === 'game'
       ? { data: [] }
       : db.from('message_activity').select('discord_id, roblox_user_id, roblox_username, messages').eq('workspace_id', ws.id).gte('day', since.toISOString().slice(0, 10)),
-    db.from('staff_members').select('roblox_user_id, roblox_username, status').eq('workspace_id', ws.id),
+    db.from('staff_members').select('*').eq('workspace_id', ws.id),
   ]);
   const people = new Map(); // key -> { name, minutes, messages }
   const get = (key, name) => {
     if (!people.has(key)) people.set(key, { name, minutes: 0, messages: 0, loa: false });
     return people.get(key);
   };
-  for (const s of staff.data ?? []) get(`r${s.roblox_user_id}`, s.roblox_username).loa = s.status === 'loa';
+  for (const s of staff.data ?? []) {
+    // Staff who never linked Roblox are matched by Discord; inactive staff have left the team.
+    if (s.status === 'inactive') continue;
+    const key = s.roblox_user_id ? `r${s.roblox_user_id}` : s.discord_id ? `d${s.discord_id}` : null;
+    if (key) get(key, s.roblox_username).loa = s.status === 'loa';
+  }
   for (const l of logs.data ?? []) get(`r${l.roblox_user_id}`, l.roblox_username).minutes += l.minutes;
   for (const m of msgs.data ?? []) {
     const key = m.roblox_user_id ? `r${m.roblox_user_id}` : `d${m.discord_id}`;
     get(key, m.roblox_username ?? 'Unlinked member').messages += m.messages;
   }
-  return [...people.values()]
-    .map((p) => ({ ...p, points: p.minutes * POINTS_PER_MINUTE + p.messages * POINTS_PER_MESSAGE }))
+  return [...people.entries()]
+    .map(([key, p]) => ({
+      ...p,
+      key,
+      robloxId: key[0] === 'r' ? Number(key.slice(1)) : null,
+      discordId: key[0] === 'd' ? key.slice(1) : null,
+      points: p.minutes * POINTS_PER_MINUTE + p.messages * POINTS_PER_MESSAGE,
+    }))
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }
 

@@ -1,7 +1,6 @@
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { portalsFor, PORTALS, type PortalId } from "@/components/mantra/portals";
-import { GlassButton } from "@/components/liquid-glass";
 import { useWorkspace } from "@/lib/mantra/hooks";
 
 // Opening a portal goes straight to its first page: no landing page, no extra click.
@@ -39,9 +38,9 @@ function PortalHome() {
             ? "Ask an admin if you need it. They can change what your rank can do in Roles & access."
             : "Pick a portal from the menu."}
         </p>
-        <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/w/$workspaceId" params={{ workspaceId }} className="btn btn-light btn-sm">
+        <Link to="/w/$workspaceId" params={{ workspaceId }} className="btn btn-light btn-sm">
           Back to the overview
-        </Link></GlassButton>
+        </Link>
       </div>
     </div>
   );

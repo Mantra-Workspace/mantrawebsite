@@ -8,7 +8,6 @@ import {
   Clock,
   Search,
 } from "lucide-react";
-import { GlassCard, GlassLayer } from "@/components/liquid-glass";
 
 /** Closes a popover when clicking outside it or pressing Escape. */
 function useDismiss(open: boolean, close: () => void) {
@@ -96,8 +95,7 @@ export function Select<V extends string>({
       {name && <input type="hidden" name={name} value={value ?? ""} />}
       <button
         type="button"
-        data-glass-host=""
-        className="sel-trigger glass-trigger"
+        className="sel-trigger"
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -111,17 +109,13 @@ export function Select<V extends string>({
           }
         }}
       >
-        <GlassLayer material="clear" tint={0.7} blur={4} swell={false} pull={false} />
         {current?.icon}
         <span className={current ? "" : "sel-placeholder"}>{current?.label ?? placeholder}</span>
         <ChevronDown size={15} className="sel-chevron" />
       </button>
       {open && (
-        <GlassCard
-          material="clear"
-          tint={0.8}
-          blur={10}
-          className="sel-pop sel-pop-glass rounded-[16px]"
+        <div
+          className="sel-pop"
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
@@ -179,7 +173,7 @@ export function Select<V extends string>({
             ))}
             {!shown.length && <li className="sel-empty">Nothing matches</li>}
           </ul>
-        </GlassCard>
+        </div>
       )}
     </div>
   );
@@ -295,23 +289,16 @@ export function DatePicker({
       {name && <input type="hidden" name={name} value={value} />}
       <button
         type="button"
-        data-glass-host=""
-        className="sel-trigger glass-trigger"
+        className="sel-trigger"
         aria-label={label}
         onClick={() => setOpen(!open)}
       >
-        <GlassLayer material="clear" tint={0.7} blur={4} swell={false} pull={false} />
         <CalendarDays size={15} />
         <span>{shown}</span>
         <ChevronDown size={15} className="sel-chevron" />
       </button>
       {open && (
-        <GlassCard
-          material="clear"
-          tint={0.8}
-          blur={10}
-          className="sel-pop sel-pop-glass sel-pop-cal rounded-[16px]"
-        >
+        <div className="sel-pop sel-pop-cal">
           <Calendar
             value={value}
             {...(min ? { min } : {})}
@@ -320,7 +307,7 @@ export function DatePicker({
               setOpen(false);
             }}
           />
-        </GlassCard>
+        </div>
       )}
     </div>
   );

@@ -8,7 +8,6 @@ import { Empty, ErrorNote, PageHeader, Spinner, timeAgo } from "@/components/man
 import { PunishmentCard } from "@/components/mantra/punishment-card";
 import { playerHistory } from "@/lib/mantra/moderation.functions";
 import { usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 // Pro: everything that ever happened to one person, in the game and in Discord, whether or
 // not they're in the workspace.
@@ -56,9 +55,9 @@ function PlayersPage() {
             <Lock size={14} /> Player history is part of Pro.
           </strong>
           <span>Look up anyone who ever played your game or joined your server.</span>
-          <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/pricing" className="btn btn-light btn-sm">
+          <Link to="/pricing" className="btn btn-light btn-sm">
             See Pro
-          </Link></GlassButton>
+          </Link>
         </div>
       ) : (
         <>
@@ -79,9 +78,9 @@ function PlayersPage() {
                 onChange={(e) => setInput(e.target.value)}
               />
             </label>
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={input.trim().length < 2}>
+            <button className="btn btn-light" disabled={input.trim().length < 2}>
               Search
-            </GlassButton>
+            </button>
           </form>
           {!query ? (
             <Empty
@@ -95,7 +94,7 @@ function PlayersPage() {
             <Spinner />
           ) : (
             <>
-              <GlassCard className="card player-head rounded-[20px]">
+              <section className="card player-head">
                 <div className="identity-cards">
                   {(d.player.robloxId || !d.player.discordId) && (
                     <div className="identity">
@@ -161,16 +160,16 @@ function PlayersPage() {
                   </span>
                 </div>
                 {d.player.robloxId && (
-                  <GlassButton asChild material="clear" className="btn btn-outline btn-sm"><a
+                  <a
                     className="btn btn-outline btn-sm"
                     href={`https://www.roblox.com/users/${d.player.robloxId}/profile`}
                     target="_blank"
                     rel="noreferrer"
                   >
                     Roblox profile <ExternalLink size={13} />
-                  </a></GlassButton>
+                  </a>
                 )}
-              </GlassCard>
+              </section>
               {total === 0 && <p className="muted">Nothing on record for them. A clean history.</p>}
               {d.game.length > 0 && (
                 <>
@@ -192,7 +191,7 @@ function PlayersPage() {
               {d.discord.length > 0 && (
                 <>
                   <h3 className="section-title">In Discord</h3>
-                  <GlassCard className="card list rounded-[20px]">
+                  <div className="card list">
                     {d.discord.map((c) => (
                       <div key={c.id} className="list-row list-top">
                         <span className="chip chip-cmd">#{c.number}</span>
@@ -206,13 +205,13 @@ function PlayersPage() {
                         <small className="muted">{timeAgo(c.created_at)}</small>
                       </div>
                     ))}
-                  </GlassCard>
+                  </div>
                 </>
               )}
               {d.used.length > 0 && (
                 <>
                   <h3 className="section-title">Commands they used as staff</h3>
-                  <GlassCard className="card list rounded-[20px]">
+                  <div className="card list">
                     {d.used.slice(0, 20).map((l) => (
                       <div key={l.id} className="list-row">
                         <code className="adonis-cmd">:{l.command}</code>
@@ -222,7 +221,7 @@ function PlayersPage() {
                         <small className="muted">{timeAgo(l.created_at)}</small>
                       </div>
                     ))}
-                  </GlassCard>
+                  </div>
                 </>
               )}
             </>

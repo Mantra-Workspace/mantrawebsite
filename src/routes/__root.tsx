@@ -17,11 +17,10 @@ import { MaintenanceGate } from "@/components/mantra/maintenance";
 import { ConfirmHost } from "@/components/mantra/blocks";
 import { TermsGate } from "@/components/mantra/terms-sheet";
 import { NotificationPopups } from "@/components/mantra/notification-popups";
-import { GlassStyles } from "@/components/liquid-glass";
-import { GlassToaster } from "@/components/liquid-glass/glass-toast";
+import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
-import { THEME_BOOT_SCRIPT } from "@/lib/mantra/theme";
+import { THEME_BOOT_SCRIPT, useTheme } from "@/lib/mantra/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -149,6 +148,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const theme = useTheme();
 
   // On phones the segmented tabs scroll sideways. Keep the active tab in view.
   useEffect(() => {
@@ -193,11 +193,10 @@ function RootComponent() {
         <MaintenanceGate>
           <Outlet />
         </MaintenanceGate>
-        <GlassStyles />
         <ConfirmHost />
         <TermsGate />
         <NotificationPopups />
-        <GlassToaster side="bottom" align="end" />
+        <Toaster theme={theme.resolved} position="bottom-right" />
       </AuthProvider>
     </QueryClientProvider>
   );

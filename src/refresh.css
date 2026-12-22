@@ -1,0 +1,805 @@
+/* =====================================================================
+   Workspace refresh. Imported last.
+   Sections are real cards again (padding, border, round corners), the
+   sidebar is shorter, and motion follows the home page intro.
+   ===================================================================== */
+:root {
+  --rf-card: 18px;
+  --rf-control: 12px;
+}
+
+/* ------------------------------------------------------------ cards */
+.app .app-content .page > .card,
+.app .app-content .page fieldset.bare > .card,
+.app .app-content .two-col > .card,
+.app .app-content .section-card,
+.app .app-content .section-card:hover,
+.app .app-content .card.form,
+.app .app-content .card.setup-guide,
+.app .app-content .table-wrap.card,
+.app .app-content .mp-panel,
+.app .app-content .session-grid > .card.session-card,
+.app .app-content .feed > .card.post,
+.app .app-content .feed > .card.post:hover,
+.app .app-content .card.composer,
+.app .app-content .card.doc,
+.app .app-content .card.docs-nav {
+  padding: 22px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--rf-card);
+  background: var(--m-panel);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+}
+.app .app-content .page fieldset.bare {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.app .app-content .table-wrap.card {
+  padding: 8px 14px;
+}
+.app .app-content .session-grid > .card.session-card {
+  border-top: 3px solid var(--dot, var(--m-line-2));
+}
+.app .app-content .session-grid,
+.app .app-content .feed {
+  gap: 14px;
+}
+.app .app-content .feed > .card.post.is-pinned {
+  border-left: 3px solid rgb(var(--tc-000000));
+}
+.app .app-content .feed > .card.post.is-unread {
+  border-left: 3px solid var(--q-green-fill);
+}
+.app .app-content .mp-panel {
+  padding: 0 22px 8px;
+}
+.app .app-content .mp-panel:has(> .mp-list) > .mp-panel-head {
+  background: var(--m-panel);
+  border-radius: var(--rf-card) var(--rf-card) 0 0;
+}
+.app .app-content .mp-notice {
+  padding: 14px 18px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--rf-card);
+  background: var(--m-panel);
+}
+.app .app-content .empty,
+.app .app-content .note {
+  border: 1px solid var(--m-line);
+  border-radius: var(--rf-card);
+  background: rgb(var(--tc-000000) / 0.02);
+}
+/* An empty state inside a card doesn't need its own box. */
+.app .app-content .card .empty {
+  padding: 32px 16px;
+  border-style: dashed;
+}
+.app .app-content .stat,
+.app .app-content .mp-stat,
+.app .app-content .mp-stat:first-child,
+.app .app-content .mp-panel .mp-stat {
+  border-radius: 16px;
+}
+
+/* Status labels are as wide as their text, never stretched across the card. */
+.app .app-content .chip {
+  justify-self: start;
+  width: fit-content;
+  text-transform: none;
+}
+.app .app-content .chip::first-letter {
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------ controls */
+.btn,
+.btn-sm,
+.btn-lg,
+.mp-btn {
+  border-radius: var(--rf-control);
+}
+.segmented {
+  padding: 4px;
+  border-radius: 14px;
+}
+.segmented button {
+  border-radius: 10px;
+}
+.sel-trigger,
+.sel-pop,
+.app .app-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app .app-content select,
+.app .app-content textarea {
+  border-radius: var(--rf-control);
+}
+.app .app-content .search input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+  border-radius: 999px;
+}
+
+/* ------------------------------------------------------------ sidebar */
+.app .side {
+  border-radius: 20px;
+  scrollbar-width: none;
+}
+.app .side::-webkit-scrollbar,
+.app .side-nav::-webkit-scrollbar {
+  display: none;
+}
+.app .side-nav {
+  scrollbar-width: none;
+}
+.app .side-item,
+.app .switcher-btn,
+.app .side-search {
+  border-radius: var(--rf-control);
+}
+.app .side-group.portal-list {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.app .portal-list .side-label {
+  grid-column: 1 / -1;
+}
+.app .portal-pick {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  font-size: 13px;
+}
+.app .portal-pick > span:first-of-type {
+  flex: none;
+  max-width: 100%;
+}
+.app .portal-pick .side-badge {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+}
+.app .portal-pick.is-active,
+.app .portal-pick.is-active:hover {
+  border-color: rgb(var(--tc-000000));
+  background: rgb(var(--tc-000000));
+  color: rgb(var(--tc-ffffff));
+  box-shadow: none;
+}
+.app .portal-pick.is-active > svg {
+  color: rgb(var(--tc-ffffff));
+}
+.app .portal-pick.is-active .side-badge {
+  background: rgb(var(--tc-ffffff) / 0.2);
+  color: rgb(var(--tc-ffffff));
+}
+
+/* Plan card at the foot of the sidebar. */
+.app .side-foot {
+  padding-top: 10px;
+}
+.side-plan-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  color: var(--m-text);
+  transition: border-color 0.2s;
+}
+.side-plan-card:hover {
+  border-color: var(--m-line-3);
+}
+.side-plan-card > svg {
+  flex: none;
+}
+.side-plan-card > svg:last-child {
+  margin-left: auto;
+  color: var(--m-dim);
+}
+.side-plan-card strong,
+.side-plan-card small {
+  display: block;
+  line-height: 1.3;
+}
+.side-plan-card strong {
+  font-size: 13.5px;
+}
+.side-plan-card small {
+  color: var(--m-muted);
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------ top bar */
+.mk-brand {
+  gap: 9px;
+}
+.mk-beta {
+  padding: 3px 8px;
+  border: 1px solid var(--m-line-2);
+  border-radius: 999px;
+  color: var(--m-text);
+  font: 650 10.5px/1.2 var(--m-font);
+  white-space: nowrap;
+}
+.nav-portals-btn {
+  border-radius: 999px;
+}
+.nav-portals-menu {
+  padding: 8px;
+  border-radius: 18px;
+}
+.nav-portal {
+  border-radius: 12px;
+}
+
+/* ------------------------------------------------------------ plain black icons */
+.feature > svg,
+.bot-explain svg,
+.step-icon svg {
+  color: rgb(var(--tc-000000));
+}
+.dash-admin-icon,
+.nav-portal-icon {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: rgb(var(--tc-000000));
+}
+.dash-admin-stat svg {
+  color: rgb(var(--tc-000000));
+}
+.dash-admin {
+  margin-bottom: 20px;
+  border-radius: var(--rf-card);
+}
+
+/* ------------------------------------------------------------ plan page */
+.app .app-content .plan-features {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 2px 20px;
+}
+.app .app-content .plan-feature {
+  padding: 11px 0;
+  border-radius: 0;
+  background: none;
+}
+.app .app-content .meters {
+  gap: 14px;
+}
+.app .app-content .meter {
+  padding: 14px 16px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+}
+
+/* ------------------------------------------------------------ pricing */
+.price-card {
+  border-radius: 22px;
+}
+.price-card:not(.price-featured):not(.price-custom) {
+  border: 1px solid var(--m-line);
+  background: var(--m-panel);
+}
+.price-card ul {
+  align-content: start;
+}
+.price-card li {
+  align-items: flex-start;
+}
+.price-card li svg {
+  flex: none;
+  margin-top: 3px;
+}
+.price-card .btn-block {
+  height: 46px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  box-shadow: none;
+  font-size: 14.5px;
+}
+.price-card .btn-outline {
+  border-color: var(--m-line-3);
+  background: transparent;
+}
+.price-card .btn-outline:hover {
+  border-color: rgb(var(--tc-000000));
+}
+.price-card.price-featured .btn-outline {
+  border-color: transparent;
+  background: rgb(var(--tc-ffffff));
+}
+.pricing-ask-card {
+  border-radius: 22px;
+}
+
+/* ------------------------------------------------------------ terms: always white */
+.terms-sheet {
+  --tc-000000: 0 0 0;
+  --tc-111111: 17 17 17;
+  --tc-ffffff: 255 255 255;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: 24px;
+  background: #fff;
+  color: #000;
+}
+.terms-sheet::-webkit-scrollbar {
+  display: none;
+}
+.terms-sheet h2 {
+  color: #000;
+  font-size: clamp(26px, 5vw, 32px);
+}
+.terms-sheet .terms-pill {
+  border-color: #dcdcdc;
+  background: #fff;
+  color: #000;
+}
+.terms-sheet .terms-scroll {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.terms-sheet .terms-scroll p {
+  margin-bottom: 10px;
+  color: #333;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.terms-sheet .terms-scroll strong {
+  color: #000;
+}
+.terms-sheet .terms-scroll .terms-more {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.terms-sheet .terms-agree {
+  position: sticky;
+  bottom: 0;
+  height: 52px;
+  border-radius: 14px;
+  background: #000;
+  color: #fff;
+  font-size: 16px;
+}
+
+/* ------------------------------------------------------------ Discord quota */
+.dq-setup {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.dq-game {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding-top: 14px;
+  border-top: 1px solid var(--m-line);
+}
+.dq-game strong,
+.dq-game small {
+  display: block;
+  font-size: 13.5px;
+}
+.dq-game small {
+  color: var(--m-muted);
+  font-size: 12.5px;
+}
+.dq-commands {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dq-commands li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--m-line);
+  font-size: 13.5px;
+}
+.dq-commands li:first-child {
+  border-top: 0;
+}
+.dq-commands code {
+  min-width: 118px;
+  font-weight: 600;
+}
+.dq-commands span:not(.chip) {
+  color: var(--m-muted);
+}
+
+/* ------------------------------------------------------------ insights */
+.in-bars {
+  display: grid;
+  gap: 14px;
+}
+.in-bar {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.in-bar > span,
+.in-days span {
+  color: var(--m-muted);
+}
+.in-bar strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.in-bar i {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(var(--tc-000000) / 0.06);
+}
+.in-bar b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: rgb(var(--tc-000000) / 0.3);
+  transform-origin: left;
+}
+.in-bar.is-now b {
+  background: rgb(var(--tc-000000));
+}
+.in-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+}
+.in-days i {
+  display: flex;
+  align-items: flex-end;
+  height: 128px;
+  margin-bottom: 7px;
+}
+.in-days b {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 7px;
+  background: rgb(var(--tc-000000) / 0.16);
+  transform-origin: bottom;
+}
+.in-days b.is-top {
+  background: rgb(var(--tc-000000));
+}
+.in-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.in-diff.is-up {
+  color: var(--q-green);
+}
+.in-diff.is-down {
+  color: var(--m-amber);
+}
+
+/* ------------------------------------------------------------ loader */
+.melt {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18vh 20px;
+  color: var(--m-muted);
+  font-size: 13.5px;
+}
+.melt svg {
+  overflow: visible;
+  color: rgb(var(--tc-000000));
+}
+.melt-drop {
+  opacity: 0;
+}
+
+/* ------------------------------------------------------------ motion */
+.word {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .word {
+    animation: rf-word 720ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .melt-drop {
+    opacity: 1;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rf-drop 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+  .melt-left {
+    --from: -52px;
+  }
+  .melt-right {
+    --from: 52px;
+  }
+  .melt-mark {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rf-mark 2.2s cubic-bezier(0.34, 1.4, 0.64, 1) infinite;
+  }
+  /* Icons draw themselves when their block scrolls in. */
+  .reveal.is-visible .feature > svg > *,
+  .bot-explain.is-visible svg > * {
+    stroke-dasharray: 80;
+    animation: rf-draw 1.3s cubic-bezier(0.65, 0, 0.35, 1) 120ms backwards;
+  }
+  .meter .progress i,
+  .quota-meter > i,
+  .in-bar b {
+    transform-origin: left;
+    animation: rf-grow-x 900ms cubic-bezier(0.22, 1, 0.36, 1) 160ms backwards;
+  }
+  .in-days b {
+    animation: rf-grow-y 800ms cubic-bezier(0.22, 1, 0.36, 1) 160ms backwards;
+  }
+  .nav-portals-menu {
+    transform-origin: top center;
+    animation: rf-pop 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .plan-feature > svg {
+    animation: rf-tick 480ms cubic-bezier(0.34, 1.56, 0.64, 1) 220ms backwards;
+  }
+}
+@keyframes rf-word {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(0.4em) scale(0.97);
+  }
+}
+@keyframes rf-drop {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--from, 0)) scale(0.4);
+  }
+  18% {
+    opacity: 1;
+    transform: translateX(var(--from, 0)) scale(1);
+  }
+  46% {
+    opacity: 1;
+    transform: translateX(0) scale(1.15);
+  }
+  56%,
+  100% {
+    opacity: 0;
+    transform: translateX(0) scale(0.8);
+  }
+}
+@keyframes rf-mark {
+  0%,
+  44% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  60%,
+  88% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes rf-draw {
+  from {
+    stroke-dashoffset: 80;
+  }
+}
+@keyframes rf-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes rf-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes rf-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+@keyframes rf-tick {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* ------------------------------------------------------------ phones */
+@media (max-width: 720px) {
+  .app .app-content .page > .card,
+  .app .app-content .page fieldset.bare > .card,
+  .app .app-content .two-col > .card,
+  .app .app-content .section-card,
+  .app .app-content .card.form,
+  .app .app-content .card.setup-guide,
+  .app .app-content .session-grid > .card.session-card,
+  .app .app-content .feed > .card.post,
+  .app .app-content .card.doc,
+  .app .app-content .card.docs-nav {
+    padding: 16px;
+  }
+  .app .app-content .mp-panel {
+    padding: 0 16px 6px;
+  }
+  .in-bar {
+    grid-template-columns: 78px minmax(0, 1fr) 54px;
+    gap: 8px;
+  }
+  .mk-beta {
+    padding: 2px 6px;
+    font-size: 9.5px;
+  }
+}
+
+/* ------------------------------------------------------------ sidebar fit
+   Header and plan card stay put; only the page list moves if it must. */
+@media (min-width: 861px) {
+  .app .side {
+    overflow: hidden;
+  }
+  .app .side-nav {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .app .side-foot {
+    flex: none;
+  }
+}
+.app .side-group,
+.app .side-group.portal-list {
+  margin: 0 0 8px;
+  padding: 0 0 8px;
+}
+.app .side-group.side-portal-pages {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app .side-label {
+  margin: 0;
+  padding: 4px 10px;
+}
+.app .side-item {
+  min-height: 35px;
+  padding: 6px 10px;
+}
+.app .portal-pick {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  font-size: 12.5px;
+}
+.app .portal-pick .side-badge {
+  top: -5px;
+  right: -4px;
+  border: 1px solid var(--m-line);
+  background: var(--m-panel);
+}
+
+/* ------------------------------------------------------------ overview */
+.app .app-content .ov-quick,
+.app .app-content .ov-portals {
+  gap: 12px;
+  padding: 6px 0 14px;
+}
+.app .app-content .ov-quick > .mp-quick,
+.app .app-content .ov-portals > .ov-portal {
+  padding: 16px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+}
+.app .app-content .ov-quick > .mp-quick:hover,
+.app .app-content .ov-portals > .ov-portal:hover {
+  border-color: var(--m-line-3);
+}
+.app .app-content .ov-portal-top {
+  min-height: 24px;
+}
+.app .app-content .mp-stack > .card.music-card {
+  padding: 22px;
+  border: 1px solid var(--m-line);
+  border-radius: var(--rf-card);
+  background: var(--m-panel);
+}
+
+/* ------------------------------------------------------------ session cards */
+.app .app-content .session-actions .sel {
+  flex: 1 1 100%;
+  order: 5;
+}
+.app .app-content .session-actions .icon-btn {
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------------ integrations */
+.app .app-content .list-grow > .row.wrap {
+  gap: 6px;
+}
+.app .app-content .list-grow small a {
+  display: inline;
+}
+.app .app-content .list-grow small a svg {
+  display: inline;
+  vertical-align: -1px;
+}
+
+/* ------------------------------------------------------------ finishing touches */
+.app .app-content .chip:not(:has(svg)) {
+  display: inline-block;
+}
+.app .app-content .session-actions .btn-ghost {
+  padding: 0 8px;
+}
+.cta,
+.cta-card,
+.cta-box,
+.bot-explain {
+  border-radius: 24px;
+}
+.section-head p,
+.hero-sub {
+  text-wrap: balance;
+}
+.app .app-content .mp-pill:not(:has(svg)) {
+  display: inline-block;
+  line-height: 24px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.app .app-content .mp-pill::first-letter {
+  text-transform: uppercase;
+}
+@media (max-width: 640px) {
+  .app .app-content .server-row {
+    flex-wrap: wrap;
+  }
+  .app .app-content .server-row > .list-grow {
+    flex: 1 1 calc(100% - 70px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0s !important;
+  }
+}
+.app .app-content .chip:not(:has(svg)) {
+  height: 22px;
+  padding: 0 10px;
+  line-height: 20px;
+}
+.app .app-content .row.wrap {
+  display: flex;
+  align-items: center;
+}

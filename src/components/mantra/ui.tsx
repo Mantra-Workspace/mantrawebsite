@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X, Loader2, Inbox } from "lucide-react";
-import {
-  GlassDialog,
-  GlassDialogClose,
-  GlassDialogContent,
-  GlassDialogDescription,
-  GlassDialogTitle,
-} from "@/components/liquid-glass/glass-dialog";
-import { Switch as GlassSwitch } from "@/components/liquid-glass/controls/Switch";
 
 /** Adds `is-visible` to children with `.reveal` once they scroll into view. */
 export function useReveal<T extends HTMLElement>() {
@@ -52,33 +45,36 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
 }) {
-  if (typeof document === "undefined") return null;
-  return (
-    <GlassDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <GlassDialogContent
-        className={`modal modal-glass rounded-[24px] ${wide ? "modal-wide" : ""}`}
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  if (!open || typeof document === "undefined") return null;
+  // Rendered at the end of <body>, so an animated or transformed parent can't trap it.
+  return createPortal(
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div
+        className={`modal ${wide ? "modal-wide" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="modal-head">
           <div>
-            <GlassDialogTitle className="modal-glass-title">{title}</GlassDialogTitle>
-            {description && (
-              <GlassDialogDescription className="modal-glass-desc">
-                {description}
-              </GlassDialogDescription>
-            )}
+            <h2>{title}</h2>
+            {description && <p>{description}</p>}
           </div>
-          <GlassDialogClose className="icon-btn modal-glass-close" aria-label="Close">
+          <button className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
-          </GlassDialogClose>
+          </button>
         </div>
         {children}
-      </GlassDialogContent>
-    </GlassDialog>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -116,15 +112,17 @@ export function Toggle({
   disabled?: boolean;
 }) {
   return (
-    <span className="toggle-glass" role="group" aria-label={label}>
-      <GlassSwitch
-        checked={checked}
-        onChange={onChange}
-        label=""
-        size="sm"
-        disabled={!!disabled}
-      />
-    </span>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className={`toggle ${checked ? "is-on" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span />
+    </button>
   );
 }
 

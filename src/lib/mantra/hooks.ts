@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import {
   deleteRecord,

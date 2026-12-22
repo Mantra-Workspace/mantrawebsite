@@ -2,16 +2,32 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronsUpDown, Home, LayoutGrid, Menu, Plus, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  ChevronsUpDown,
+  Home,
+  LayoutGrid,
+  Menu,
+  Plus,
+  Sparkles,
+} from "lucide-react";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
-import { ErrorNote, Spinner } from "@/components/mantra/ui";
+import { MantraLoader } from "@/components/mantra/motion";
+import { ErrorNote } from "@/components/mantra/ui";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { getMe } from "@/lib/mantra/admin.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
-import { portalOfPage, portalsFor, preferredPortal, type PortalId } from "@/components/mantra/portals";
-import { can, useWorkspace } from "@/lib/mantra/hooks";
-import { GlassBadge, GlassButton, GlassCard, GlassLayer } from "@/components/liquid-glass";
+import {
+  portalOfPage,
+  portalsFor,
+  preferredPortal,
+  type PortalId,
+} from "@/components/mantra/portals";
+import { usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
+import { planLabel } from "@/lib/mantra/site.functions";
 import { WorkspaceSearchButton } from "@/components/mantra/workspace-search";
 
 export const Route = createFileRoute("/w/$workspaceId")({
@@ -48,6 +64,10 @@ function WorkspaceLayout() {
     if (ready && !user) navigate({ to: "/auth", search: { next: `/w/${workspaceId}` } });
   }, [ready, user, navigate, workspaceId]);
   useEffect(() => setMobile(false), [pathname]);
+
+  const plan = usePlanFor(ws.data);
+  const tier = plan?.base_tier ?? ws.data?.plan ?? "free";
+  const planName = planLabel(plan, ws.data?.plan);
 
   const base = `/w/${workspaceId}`;
   const sub = pathname.slice(base.length).replace(/^\//, "").split("/")[0] ?? "";
@@ -114,8 +134,7 @@ function WorkspaceLayout() {
     <>
       <SiteNav />
       <div className={`app ${mobile ? "nav-open" : ""}`}>
-        <aside data-glass-host="" className="side glass-side">
-          <GlassLayer material="clear" tint={0.8} blur={12} swell={false} pull={false} />
+        <aside className="side">
           <div className="side-head">
             <Link to="/" className="side-home" title="Back to the Mantra home page">
               <ArrowLeft size={14} />
@@ -126,7 +145,6 @@ function WorkspaceLayout() {
           </div>
           <nav className="side-nav" aria-label="Workspace pages">
             <div className="side-group">
-              <span className="side-label">Workspace</span>
               <Link
                 to="/w/$workspaceId"
                 params={{ workspaceId }}
@@ -198,40 +216,29 @@ function WorkspaceLayout() {
           </nav>
           {ws.data && (
             <div className="side-foot">
-              {siteRole && (
-                <Link
-                  to="/admin"
-                  className="side-site-link"
-                  title={
-                    siteRole === "admin"
-                      ? "Open the Mantra admin portal"
-                      : siteRole === "moderator"
-                        ? "Open the Mantra moderation portal"
-                        : "Open the Mantra staff portal"
-                  }
-                >
-                  <ShieldCheck size={15} />
-                  <span>
-                    {siteRole === "admin"
-                      ? "Mantra admin portal"
-                      : siteRole === "moderator"
-                        ? "Mantra moderation"
-                        : "Mantra staff portal"}
-                  </span>
-                </Link>
-              )}
-              <div className="side-plan">
-                <GlassBadge className="chip chip-plan side-plan-badge">
-                  {ws.data.plan ?? "free"}
-                </GlassBadge>
-                <p>
-                  {ws.data.plan === "free" ? (
-                    <Link to="/pricing">See what Pro adds</Link>
-                  ) : (
-                    `You're on ${ws.data.plan}.`
-                  )}
-                </p>
-              </div>
+              <Link
+                {...(workspaceAdmin
+                  ? {
+                      to: "/w/$workspaceId/settings" as const,
+                      params: { workspaceId },
+                      search: { tab: "plan" as const },
+                    }
+                  : { to: "/pricing" as const })}
+                className="side-plan-card"
+              >
+                <Sparkles size={17} />
+                <span>
+                  <strong>{planName} plan</strong>
+                  <small>
+                    {tier === "free"
+                      ? "See what Pro adds"
+                      : tier === "pro"
+                        ? "Pro features are on"
+                        : "Everything is unlocked"}
+                  </small>
+                </span>
+                <ChevronRight size={15} />
+              </Link>
             </div>
           )}
         </aside>
@@ -279,7 +286,7 @@ function WorkspaceLayout() {
           )}
           <main className="app-content" key={sub}>
             {ws.isPending || !ready ? (
-              <Spinner label="Loading workspace" />
+              <MantraLoader label="Loading workspace" />
             ) : ws.error ? (
               <ErrorNote error={ws.error} />
             ) : ws.data.suspended_at && !siteMod ? (
@@ -290,9 +297,9 @@ function WorkspaceLayout() {
                     "Mantra moderators suspended it for breaking the rules."}{" "}
                   If you think this is a mistake, open a ticket in Support Central.
                 </p>
-                <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/support" className="btn btn-light btn-sm">
+                <Link to="/support" className="btn btn-light btn-sm">
                   Go to Support Central
-                </Link></GlassButton>
+                </Link>
               </div>
             ) : (
               <>
@@ -307,12 +314,7 @@ function WorkspaceLayout() {
             )}
           </main>
         </div>
-        <nav
-          data-glass-host=""
-          className="tabbar glass glass-tabbar"
-          aria-label="Quick navigation"
-        >
-          <GlassLayer material="clear" tint={0.8} blur={14} swell={false} pull={false} />
+        <nav className="tabbar glass" aria-label="Quick navigation">
           {tabItems.map((t) => (
             <Link
               key={`${t.to}${t.search?.["tab"] ?? ""}`}
@@ -363,14 +365,12 @@ function WorkspaceSwitcher({ current }: { current: string }) {
   return (
     <div className="switcher" ref={ref}>
       <button
-        data-glass-host=""
-        className="switcher-btn glass-trigger"
+        className="switcher-btn"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-haspopup="menu"
         title="Switch workspace"
       >
-        <GlassLayer material="clear" tint={0.72} blur={6} swell={false} pull={false} />
         {(ws?.icon_url ?? ws?.roblox_group_icon) ? (
           <img src={ws?.icon_url ?? ws?.roblox_group_icon ?? ""} alt="" />
         ) : (
@@ -378,22 +378,12 @@ function WorkspaceSwitcher({ current }: { current: string }) {
         )}
         <span className="switcher-text">
           <strong>{ws?.name ?? "Workspace"}</strong>
-          <small>
-            {ws
-              ? `${roleLabel(ws.my_role)}${ws.my_perms?.admin ? ", can change settings" : ""}`
-              : "Loading…"}
-          </small>
+          <small>{ws ? roleLabel(ws.my_role) : "Loading…"}</small>
         </span>
         <ChevronsUpDown size={14} />
       </button>
       {open && (
-        <GlassCard
-          material="clear"
-          tint={0.82}
-          blur={12}
-          className="menu menu-wide ws-menu rounded-[18px]"
-          role="menu"
-        >
+        <div className="menu menu-wide ws-menu" role="menu">
           <div className="ws-menu-head">
             <strong>Your workspaces</strong>
             <small>Each workspace is one Roblox group. Pick one to open it.</small>
@@ -448,7 +438,7 @@ function WorkspaceSwitcher({ current }: { current: string }) {
               <Home size={15} /> Mantra home page
             </Link>
           </div>
-        </GlassCard>
+        </div>
       )}
     </div>
   );

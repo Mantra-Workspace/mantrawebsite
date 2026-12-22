@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { DatePicker } from "@/components/mantra/controls";
 import { useState } from "react";
 import { Check, Plane, Plus, Trash2, X } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import {
   Empty,
   ErrorNote,
@@ -16,7 +16,6 @@ import { useDisplayName } from "@/components/mantra/user-menu";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { Notice } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
-import { GlassButton, GlassCard, GlassTabs } from "@/components/liquid-glass";
 
 export const Route = createFileRoute("/w/$workspaceId/notices")({
   head: () => ({ meta: [{ title: "Mantra Leave" }, { name: "robots", content: "noindex" }] }),
@@ -52,9 +51,9 @@ function NoticesPage() {
         title="Time off"
         text="Staff ask for time off here or with /loa in Discord. A manager approves or denies it, and the person finds the answer in their inbox."
         actions={
-          <GlassButton material="tinted" type="submit" className="btn btn-light" onClick={() => setOpen(true)}>
+          <button className="btn btn-light" onClick={() => setOpen(true)}>
             <Plus size={16} /> Request notice
-          </GlassButton>
+          </button>
         }
       />
 
@@ -65,21 +64,22 @@ function NoticesPage() {
         </div>
       )}
 
-      <GlassTabs
-        aria-label="Leave requests"
-        className="glass-tabs"
-        value={filter}
-        onValueChange={(next) => setFilter(next)}
-        options={(["all", "pending", "approved", "denied"] as const).map((t) => ({
-          value: t,
-          label:
-            (t[0]?.toUpperCase() ?? "") +
-            t.slice(1) +
-            (t === "pending" && notices.data
+      <div className="segmented" role="tablist">
+        {(["all", "pending", "approved", "denied"] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={filter === t}
+            className={filter === t ? "is-active" : ""}
+            onClick={() => setFilter(t)}
+          >
+            {t[0]?.toUpperCase() + t.slice(1)}
+            {t === "pending" && notices.data
               ? ` (${notices.data.filter((n) => n.status === "pending").length})`
-              : ""),
-        }))}
-      />
+              : ""}
+          </button>
+        ))}
+      </div>
 
       {notices.error ? (
         <ErrorNote error={notices.error} />
@@ -96,18 +96,18 @@ function NoticesPage() {
           }
           action={
             notices.data?.length ? (
-              <GlassButton material="clear" type="submit" className="btn btn-outline btn-sm" onClick={() => setFilter("all")}>
+              <button className="btn btn-outline btn-sm" onClick={() => setFilter("all")}>
                 Show all
-              </GlassButton>
+              </button>
             ) : (
-              <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
                 <Plus size={14} /> Request notice
-              </GlassButton>
+              </button>
             )
           }
         />
       ) : (
-        <GlassCard className="card list rounded-[20px]">
+        <div className="card list">
           {list.map((n) => (
             <div key={n.id} className="list-row notice-row">
               <div className="list-grow">
@@ -161,7 +161,7 @@ function NoticesPage() {
               )}
             </div>
           ))}
-        </GlassCard>
+        </div>
       )}
 
       <Modal
@@ -225,9 +225,9 @@ function NoticesPage() {
             />
           </Field>
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={save.isPending}>
+            <button className="btn btn-light" disabled={save.isPending}>
               Submit
-            </GlassButton>
+            </button>
           </div>
         </form>
       </Modal>

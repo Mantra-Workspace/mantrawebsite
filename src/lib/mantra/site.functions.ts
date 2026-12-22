@@ -90,6 +90,17 @@ export const PLAN_FEATURES: { key: keyof PlanLimits; label: string; text: string
   { key: "feature_requests", label: "Feature requests", text: "Ask us to build something for you" },
 ];
 
+/** Extras that come with a tier itself, not a switch on the plan row. */
+export const TIER_EXTRAS: Record<PlanTier, { label: string; text: string }[]> = {
+  free: [],
+  pro: [
+    { label: "Team insights", text: "Four-week trends, streaks and CSV export" },
+    { label: "Quota tools in Discord", text: "/quota team and /quota remind" },
+    { label: "Staff profiles", text: "/profile and /inactive in Discord" },
+  ],
+  ultra: [{ label: "Weekly recap", text: "/recap compares this week with last week" }],
+};
+
 const TIER_ORDER: Record<string, number> = { free: 0, pro: 1, ultra: 2 };
 
 /** Display name for a plan, falling back to its id. */

@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Check, RefreshCw } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { DiscordIcon, RobloxIcon } from "./brand";
 import { ErrorNote, Spinner, timeAgo } from "./ui";
 import { LinkedAvatar, useDisplayName } from "./user-menu";
 import { getMyVerification, verifySelf } from "@/lib/mantra/api.functions";
 import { linkProvider, type Provider } from "@/lib/mantra/oauth";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 /** Your linked accounts and whether the bot treats you as verified, right on the dashboard. */
 export function VerificationPanel() {
@@ -35,7 +34,7 @@ export function VerificationPanel() {
 
   return (
     <div className="verify-panel">
-      <GlassCard className="card verify-hero rounded-[20px]">
+      <section className="card verify-hero">
         <LinkedAvatar name={name} size={64} />
         <div className="list-grow">
           <h2>{v.verified ? `Verified as ${v.verified.roblox_username}` : "Not verified yet"}</h2>
@@ -47,15 +46,15 @@ export function VerificationPanel() {
                 : "Link Discord and Roblox to verify. You only do this once for every server."}
           </p>
         </div>
-        <GlassButton material="tinted" type="submit"
+        <button
           className="btn btn-light"
           disabled={!both || run.isPending}
           onClick={() => run.mutate()}
         >
           {run.isPending ? <RefreshCw size={15} className="spin" /> : <BadgeCheck size={15} />}{" "}
           {v.verified ? "Refresh" : "Verify"}
-        </GlassButton>
-      </GlassCard>
+        </button>
+      </section>
       <div className="verify-accounts">
         {rows.map((r) => (
           <div key={r.p} className={`verify-account ${r.who ? "is-on" : ""}`}>
@@ -71,12 +70,12 @@ export function VerificationPanel() {
                 <Check size={12} /> Linked
               </span>
             ) : (
-              <GlassButton material="clear" type="submit"
+              <button
                 className="btn btn-outline btn-sm"
                 onClick={() => linkProvider(r.p, "/dashboard?tab=verification")}
               >
                 Link {r.label}
-              </GlassButton>
+              </button>
             )}
           </div>
         ))}

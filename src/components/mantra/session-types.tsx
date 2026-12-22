@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { SaveBar } from "./blocks";
 import { useUpdateWorkspace } from "@/lib/mantra/hooks";
 import type { SessionColor, SessionType, WorkspaceSummary } from "@/lib/mantra/types";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 export const SESSION_COLORS: SessionColor[] = ["blue", "green", "violet", "amber", "red", "grey"];
 
@@ -53,7 +52,7 @@ export function SessionTypesEditor({ ws }: { ws: WorkspaceSummary }) {
   }
 
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>Session types</h2>
@@ -62,7 +61,7 @@ export function SessionTypesEditor({ ws }: { ws: WorkspaceSummary }) {
             co-host and a few helpers. The host is always there on top.
           </p>
         </div>
-        <GlassButton material="clear"
+        <button
           type="button"
           className="btn btn-outline btn-sm"
           disabled={types.length >= 20}
@@ -74,7 +73,7 @@ export function SessionTypesEditor({ ws }: { ws: WorkspaceSummary }) {
           }
         >
           <Plus size={14} /> Add a type
-        </GlassButton>
+        </button>
       </div>
       <div className="stype-list">
         {types.map((t, i) => (
@@ -224,6 +223,6 @@ export function SessionTypesEditor({ ws }: { ws: WorkspaceSummary }) {
           setReminder(ws.session_reminder_minutes);
         }}
       />
-    </GlassCard>
+    </section>
   );
 }

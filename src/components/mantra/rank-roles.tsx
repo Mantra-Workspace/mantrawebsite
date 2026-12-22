@@ -2,12 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Ban, Check, Pipette, RefreshCw, ShieldCheck } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { ErrorNote, Spinner, Toggle } from "@/components/mantra/ui";
 import { getRankRoles, saveRankRoles, type RankRoleRow } from "@/lib/mantra/workspace.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
 import { SaveBar } from "./blocks";
-import { GlassButton } from "@/components/liquid-glass";
 
 const SWATCHES = [
   0x000000, 0xe74c3c, 0xe67e22, 0xf1c40f, 0x2ecc71, 0x1abc9c, 0x3498db, 0x5865f2, 0x9b59b6,
@@ -88,14 +87,14 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
           </span>
         </label>
         <div className="rank-roles-actions">
-          <GlassButton material="clear"
+          <button
             type="button"
             className="btn btn-outline btn-sm"
             onClick={() => setRows((rs) => rs.map((r) => ({ ...r, enabled: true })))}
           >
             All ranks
-          </GlassButton>
-          <GlassButton material="clear"
+          </button>
+          <button
             type="button"
             className="btn btn-outline btn-sm"
             onClick={() =>
@@ -105,7 +104,7 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
             }
           >
             Staff ranks only
-          </GlassButton>
+          </button>
         </div>
       </div>
 
@@ -200,7 +199,7 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
         onDiscard={() => setRows(q.data.ranks)}
       />
       <div className="form-actions">
-        <GlassButton material="tinted"
+        <button
           type="button"
           className="btn btn-light"
           disabled={run.isPending || !ws.bot_connected_at || !enabled}
@@ -211,7 +210,7 @@ export function RankRoles({ ws }: { ws: WorkspaceSummary }) {
           {rows.some((r) => r.discord_role_id)
             ? "Save and update roles"
             : "Create roles in Discord"}
-        </GlassButton>
+        </button>
       </div>
     </div>
   );

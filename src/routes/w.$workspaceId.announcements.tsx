@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Check, Eye, Megaphone, Pin, PinOff, Plus, Send, Trash2 } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import {
   Avatar,
   Empty,
@@ -23,7 +23,6 @@ import {
   type Announcement,
 } from "@/lib/mantra/workspace.functions";
 import { confirmed } from "@/components/mantra/blocks";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 export const Route = createFileRoute("/w/$workspaceId/announcements")({
   head: () => ({ meta: [{ title: "Mantra Announcements" }, { name: "robots", content: "noindex" }] }),
@@ -83,9 +82,9 @@ function AnnouncementsPage() {
         text={unread ? `${unread} you haven't read yet.` : "You're all caught up."}
         actions={
           manager && (
-            <GlassButton material="tinted" type="submit" className="btn btn-light" onClick={() => setOpen(true)}>
+            <button className="btn btn-light" onClick={() => setOpen(true)}>
               <Plus size={16} /> New announcement
-            </GlassButton>
+            </button>
           )
         }
       />
@@ -105,9 +104,9 @@ function AnnouncementsPage() {
           }
           action={
             manager ? (
-              <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
+              <button className="btn btn-light btn-sm" onClick={() => setOpen(true)}>
                 <Plus size={14} /> Post first announcement
-              </GlassButton>
+              </button>
             ) : undefined
           }
         />
@@ -178,9 +177,9 @@ function AnnouncementsPage() {
           </div>
           {post.error && <ErrorNote error={post.error} />}
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={post.isPending}>
+            <button className="btn btn-light" disabled={post.isPending}>
               <Send size={15} /> {post.isPending ? "Posting…" : "Post"}
-            </GlassButton>
+            </button>
           </div>
         </form>
       </Modal>
@@ -204,8 +203,8 @@ function AnnouncementCard({
   acking: boolean;
 }) {
   return (
-    <GlassCard
-      className={`card post announcement ${a.pinned ? "is-pinned" : ""} ${a.read_by_me ? "" : "is-unread"} rounded-[20px]`}
+    <article
+      className={`card post announcement ${a.pinned ? "is-pinned" : ""} ${a.read_by_me ? "" : "is-unread"}`}
     >
       <div className="post-head">
         <Avatar name={a.author_name ?? "Staff"} src={a.author_avatar_url} size={34} />
@@ -244,15 +243,15 @@ function AnnouncementCard({
             <Check size={12} /> Read
           </span>
         ) : (
-          <GlassButton material="clear" type="submit"
+          <button
             className={`btn ${a.require_ack ? "btn-light" : "btn-outline"} btn-sm`}
             disabled={acking}
             onClick={onAck}
           >
             <Check size={14} /> {a.require_ack ? "I've read this" : "Mark as read"}
-          </GlassButton>
+          </button>
         )}
       </div>
-    </GlassCard>
+    </article>
   );
 }

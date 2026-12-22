@@ -20,7 +20,6 @@ import {
   POINTS_PER_MINUTE,
   QUOTA_MODES,
 } from "@/lib/mantra/points";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 export const Route = createFileRoute("/w/$workspaceId/activity")({
   head: () => ({ meta: [{ title: "Mantra Activity" }, { name: "robots", content: "noindex" }] }),
@@ -84,14 +83,14 @@ function ActivityPage() {
               : "Add the activity script to your Roblox game to start tracking time. You can also count Discord messages in settings."
           }
           action={
-            <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link
+            <Link
               to="/w/$workspaceId/settings"
               params={{ workspaceId }}
               {...(showGame ? { search: { tab: "connections" as const } } : {})}
               className="btn btn-light btn-sm"
             >
               {showGame ? "Set up tracking" : "Quota settings"}
-            </Link></GlassButton>
+            </Link>
           }
         />
       ) : (
@@ -132,7 +131,7 @@ function ActivityPage() {
             </div>
           </div>
 
-          <GlassCard className="card rounded-[20px]">
+          <section className="card">
             <div className="card-head">
               <h2>Points per day</h2>
               {mode === "both" && (
@@ -170,10 +169,10 @@ function ActivityPage() {
                 );
               })}
             </div>
-          </GlassCard>
+          </section>
 
           <div className="two-col">
-            <GlassCard className="card rounded-[20px]">
+            <section className="card">
               <div className="card-head">
                 <h2>
                   <Trophy size={16} /> Leaderboard
@@ -225,9 +224,9 @@ function ActivityPage() {
                   );
                 })}
               </div>
-            </GlassCard>
+            </section>
             {showGame && (
-              <GlassCard className="card rounded-[20px]">
+              <section className="card">
                 <div className="card-head">
                   <h2>Recent game sessions</h2>
                 </div>
@@ -254,7 +253,7 @@ function ActivityPage() {
                 ) : (
                   <p className="muted pad">No game sessions in this period.</p>
                 )}
-              </GlassCard>
+              </section>
             )}
           </div>
         </>

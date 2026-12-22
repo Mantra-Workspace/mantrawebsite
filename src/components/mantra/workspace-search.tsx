@@ -12,8 +12,6 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Modal } from "./ui";
-import { GlassInput } from "@/components/liquid-glass/glass-input";
-import { GlassLayer } from "@/components/liquid-glass";
 import { useRecords } from "@/lib/mantra/hooks";
 import { listAnnouncements } from "@/lib/mantra/workspace.functions";
 import type {
@@ -60,13 +58,7 @@ export function WorkspaceSearchButton({ workspaceId }: { workspaceId: string }) 
   }, []);
   return (
     <>
-      <button
-        type="button"
-        data-glass-host=""
-        className="side-search glass-trigger"
-        onClick={() => setOpen(true)}
-      >
-        <GlassLayer material="clear" tint={0.7} blur={6} swell={false} pull={false} />
+      <button type="button" className="side-search" onClick={() => setOpen(true)}>
         <Search size={15} />
         <span>Search workspace</span>
         <kbd>/</kbd>
@@ -178,16 +170,16 @@ function WorkspaceSearchModal({
   return (
     <Modal open={open} onClose={onClose} title="Search workspace" wide>
       <div className="ws-search">
-        <GlassInput
-          size="lg"
-          className="ws-search-input w-full"
-          start={<Search size={16} />}
-          value={q}
-          onValueChange={(next) => setQ(String(next))}
-          placeholder="Search staff, sessions, documents, announcements…"
-          aria-label="Search workspace"
-          autoFocus
-        />
+        <label className="search ws-search-input">
+          <Search size={16} />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search staff, sessions, documents, announcements…"
+            aria-label="Search workspace"
+            autoFocus
+          />
+        </label>
         {!needle ? (
           <p className="muted ws-search-hint">
             Type a name, rank, session, document or record to jump straight to it.

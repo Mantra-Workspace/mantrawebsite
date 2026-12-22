@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Lock, Pencil, Plus, ScrollText, Slash, Trash2, X } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { ErrorNote, Field, Modal, Spinner, Toggle, timeAgo } from "./ui";
 import { Select } from "./controls";
 import { SaveBar, confirmed } from "./blocks";
@@ -18,7 +18,6 @@ import {
 import { useIsPro, usePlanFor, useUpdateWorkspace } from "@/lib/mantra/hooks";
 import { BOT_COMMANDS } from "@/lib/mantra/commands";
 import type { CommandRule, CommandRules, WorkspaceSummary } from "@/lib/mantra/types";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 type Who = "everyone" | "rank" | "roles";
 // A roles list (even an empty one while picking) means "certain roles".
@@ -77,7 +76,7 @@ export function CommandRulesSection({ ws }: { ws: WorkspaceSummary }) {
   const groups = ["Everyone", "Staff tools", "Moderation"] as const;
 
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>Command rules</h2>
@@ -251,7 +250,7 @@ export function CommandRulesSection({ ws }: { ws: WorkspaceSummary }) {
           setLogChannel(ws.command_log_channel_id);
         }}
       />
-    </GlassCard>
+    </section>
   );
 }
 
@@ -265,7 +264,7 @@ export function CommandLogSection({ ws }: { ws: WorkspaceSummary }) {
     refetchInterval: 15000,
   });
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>Command log</h2>
@@ -312,7 +311,7 @@ export function CommandLogSection({ ws }: { ws: WorkspaceSummary }) {
       ) : (
         <p className="muted">Nothing yet. Uses show up here as soon as someone runs a command.</p>
       )}
-    </GlassCard>
+    </section>
   );
 }
 
@@ -361,7 +360,7 @@ export function CustomCommandsSection({ ws }: { ws: WorkspaceSummary }) {
     [ranks],
   );
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>
@@ -378,7 +377,7 @@ export function CustomCommandsSection({ ws }: { ws: WorkspaceSummary }) {
             {allowed ? ` ${count} of ${max} used.` : ""}
           </p>
         </div>
-        <GlassButton material="tinted" type="submit"
+        <button
           className="btn btn-light btn-sm"
           disabled={!allowed || count >= max}
           onClick={() => {
@@ -387,7 +386,7 @@ export function CustomCommandsSection({ ws }: { ws: WorkspaceSummary }) {
           }}
         >
           <Plus size={14} /> New command
-        </GlassButton>
+        </button>
       </div>
       {!allowed && (
         <div className="pro-note">
@@ -395,9 +394,9 @@ export function CustomCommandsSection({ ws }: { ws: WorkspaceSummary }) {
             Custom commands come with {plan?.base_tier === "ultra" ? "your plan" : "Ultra"}.
           </strong>
           <span>Ultra also posts a weekly quota report to Discord every Monday.</span>
-          <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/pricing" className="btn btn-light btn-sm">
+          <Link to="/pricing" className="btn btn-light btn-sm">
             See Ultra
-          </Link></GlassButton>
+          </Link>
         </div>
       )}
       {q.error ? (
@@ -507,13 +506,13 @@ export function CustomCommandsSection({ ws }: { ws: WorkspaceSummary }) {
           </label>
           {run.error && <ErrorNote error={run.error} />}
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={run.isPending}>
+            <button className="btn btn-light" disabled={run.isPending}>
               Save command
-            </GlassButton>
+            </button>
           </div>
         </form>
       </Modal>
-    </GlassCard>
+    </section>
   );
 }
 
@@ -523,7 +522,7 @@ export function QuotaReportSection({ ws }: { ws: WorkspaceSummary }) {
   const update = useUpdateWorkspace(ws.id);
   const allowed = !!plan?.quota_reports;
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>
@@ -562,6 +561,6 @@ export function QuotaReportSection({ ws }: { ws: WorkspaceSummary }) {
           </div>
         </div>
       )}
-    </GlassCard>
+    </section>
   );
 }

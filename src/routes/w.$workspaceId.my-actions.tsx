@@ -31,7 +31,6 @@ import {
 } from "@/components/mantra/mod-kit";
 import { listMyActions } from "@/lib/mantra/moderation.functions";
 import { useWorkspace } from "@/lib/mantra/hooks";
-import { GlassButton } from "@/components/liquid-glass";
 import type { ReviewStatus } from "@/lib/mantra/types";
 
 // Punishments you gave in the game: add the evidence, then see what leadership decided.
@@ -83,14 +82,14 @@ function MyActionsPage() {
         title="My actions"
         text="Every punishment you gave with Adonis in the game. Attach a screenshot or clip to each one so a reviewer can approve it. If one is declined, it's undone in the game."
         actions={
-          <GlassButton material="clear"
+          <button
             type="button"
             className="mp-btn is-outline"
             onClick={() => void q.refetch()}
             disabled={q.isFetching}
           >
             <RefreshCw size={14} className={q.isFetching ? "spin" : ""} /> Refresh
-          </GlassButton>
+          </button>
         }
       />
 

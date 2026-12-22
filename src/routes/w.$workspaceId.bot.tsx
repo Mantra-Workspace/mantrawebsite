@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { Select } from "@/components/mantra/controls";
 import { RankRoles } from "@/components/mantra/rank-roles";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
@@ -20,6 +20,7 @@ import {
 } from "@/lib/mantra/hooks";
 import { DISCORD_BOT_PERMISSIONS } from "@/lib/mantra/templates";
 import type { BotJob, RoleBind, WorkspaceSummary } from "@/lib/mantra/types";
+import { DiscordQuota } from "@/components/mantra/discord-quota";
 import { LinkedServers } from "@/components/mantra/linked-servers";
 import { WorkspaceDraft, useDraftSet } from "@/components/mantra/workspace-draft";
 import {
@@ -29,15 +30,14 @@ import {
   QuotaReportSection,
 } from "@/components/mantra/bot-commands";
 import { confirmed } from "@/components/mantra/blocks";
-import { GlassButton, GlassCard, GlassTabs } from "@/components/liquid-glass";
 
 export const Route = createFileRoute("/w/$workspaceId/bot")({
   head: () => ({ meta: [{ title: "Mantra Bot & roles" }, { name: "robots", content: "noindex" }] }),
   validateSearch: (
     search: Record<string, unknown>,
-  ): { tab?: "members" | "channels" | "commands" | "safety" } =>
-    ["members", "channels", "commands", "safety"].includes(String(search["tab"]))
-      ? { tab: search["tab"] as "members" | "channels" | "commands" | "safety" }
+  ): { tab?: "members" | "channels" | "quota" | "commands" | "safety" } =>
+    ["members", "channels", "quota", "commands", "safety"].includes(String(search["tab"]))
+      ? { tab: search["tab"] as "members" | "channels" | "quota" | "commands" | "safety" }
       : {},
   component: BotPage,
 });
@@ -55,7 +55,7 @@ function inviteUrl(clientId: string | null, guildId: string | null) {
   return u.toString();
 }
 
-type BotTab = "setup" | "members" | "channels" | "commands" | "safety";
+type BotTab = "setup" | "members" | "channels" | "quota" | "commands" | "safety";
 const BOT_TABS: { id: BotTab; label: string; text: string }[] = [
   { id: "setup", label: "Setup", text: "Connect your Discord server and check what's left to do." },
   {
@@ -67,6 +67,11 @@ const BOT_TABS: { id: BotTab; label: string; text: string }[] = [
     id: "channels",
     label: "Channels",
     text: "Where the bot posts welcomes, sessions, announcements and logs.",
+  },
+  {
+    id: "quota",
+    label: "Quota",
+    text: "A weekly activity goal for staff, counted from Discord messages.",
   },
   {
     id: "commands",
@@ -98,14 +103,21 @@ function BotPage() {
           <span>Only admins can change bot settings.</span>
         </div>
       )}
-      <GlassTabs
-        aria-label="Bot sections"
-        className="bot-tabs glass-tabs"
-        value={tab}
-        onValueChange={(next) => go(next)}
-        options={BOT_TABS.map((t) => ({ value: t.id, label: t.label }))}
-      />
+      <div className="segmented bot-tabs" role="tablist">
+        {BOT_TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? "is-active" : ""}
+            onClick={() => go(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
       <p className="tab-explainer">{BOT_TABS.find((t) => t.id === tab)?.text}</p>
+      {tab === "quota" && <DiscordQuota ws={ws} admin={admin} />}
       {tab === "commands" && (
         <fieldset disabled={!admin} className="bare">
           <CommandRulesSection ws={ws} />
@@ -197,7 +209,7 @@ function SetupGuide({ ws, go }: { ws: WorkspaceSummary; go: (t: BotTab) => void 
   const done = steps.filter((s) => s.done && !s.optional).length;
   const required = steps.filter((s) => !s.optional).length;
   return (
-    <GlassCard className="card setup-guide rounded-[20px]">
+    <section className="card setup-guide">
       <div className="card-head">
         <div>
           <h2>{done === required ? "Your bot is set up" : "Set up your bot"}</h2>
@@ -229,7 +241,7 @@ function SetupGuide({ ws, go }: { ws: WorkspaceSummary; go: (t: BotTab) => void 
           </li>
         ))}
       </ol>
-    </GlassCard>
+    </section>
   );
 }
 
@@ -245,7 +257,7 @@ function Section({
   aside?: ReactNode;
 }) {
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>{title}</h2>
@@ -254,7 +266,7 @@ function Section({
         {aside}
       </div>
       {children}
-    </GlassCard>
+    </section>
   );
 }
 
@@ -295,7 +307,8 @@ function Connection({ ws }: { ws: WorkspaceSummary }) {
             <Link2 size={14} />
             <RobloxIcon size={15} />
           </span>
-          <strong className="muted">{ws.roblox_group_name ?? `Group ${ws.roblox_group_id}`}</strong>
+          <strong className="muted">{ws.roblox_group_name ??
+              (ws.roblox_group_id ? `Group ${ws.roblox_group_id}` : "No Roblox group yet")}</strong>
         </div>
       ) : (
         <ol className="connect-steps">
@@ -306,9 +319,9 @@ function Connection({ ws }: { ws: WorkspaceSummary }) {
               <p>You need the Manage Server permission.</p>
             </div>
             {url ? (
-              <GlassButton asChild material="tinted" className="btn btn-discord btn-sm"><a className="btn btn-discord btn-sm" href={url} target="_blank" rel="noreferrer">
+              <a className="btn btn-discord btn-sm" href={url} target="_blank" rel="noreferrer">
                 <DiscordIcon size={15} /> Invite bot <ArrowUpRight size={13} />
-              </a></GlassButton>
+              </a>
             ) : (
               <span
                 className="chip chip-pending"
@@ -742,9 +755,9 @@ function RoleBinds({ ws }: { ws: WorkspaceSummary }) {
             required
           />
         )}
-        <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" disabled={save.isPending || !min || !role}>
+        <button className="btn btn-light btn-sm" disabled={save.isPending || !min || !role}>
           <Plus size={14} /> Add bind
-        </GlassButton>
+        </button>
       </form>
     </Section>
   );
@@ -782,10 +795,10 @@ function MemberSync({ ws }: { ws: WorkspaceSummary }) {
       title="Member sync"
       text="Re-checks every member of your server: verified role, rank binds and nickname. Use it after changing binds."
       aside={
-        <GlassButton material="clear" type="submit"
+        <button
           className="btn btn-outline btn-sm"
-          disabled={!ws.bot_connected_at || queue.isPending || !!running}
-          {...(ws.bot_connected_at ? {} : { title: "Connect the bot first" })}
+          disabled={!ws.bot_connected_at || queue.isPending || running}
+          title={ws.bot_connected_at ? undefined : "Connect the bot first"}
           onClick={() =>
             queue.mutate(
               { values: { kind: "sync_all", payload: {} } },
@@ -795,7 +808,7 @@ function MemberSync({ ws }: { ws: WorkspaceSummary }) {
         >
           <RefreshCw size={14} className={running ? "spin" : ""} />{" "}
           {running ? "Syncing…" : "Sync all members"}
-        </GlassButton>
+        </button>
       }
     >
       {jobs.data?.length ? (
@@ -842,9 +855,9 @@ function AltLock({ ws }: { ws: WorkspaceSummary }) {
             Pro also adds <code>/update everyone</code> and <code>/update role</code>, so you can
             refresh a whole rank or server in one go.
           </span>
-          <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/pricing" className="btn btn-light btn-sm">
+          <Link to="/pricing" className="btn btn-light btn-sm">
             See Pro
-          </Link></GlassButton>
+          </Link>
         </div>
       )}
       <div className={`settings-list ${ws.alt_lock_enabled ? "" : "is-dim"}`}>

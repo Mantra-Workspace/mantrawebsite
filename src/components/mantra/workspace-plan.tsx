@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Bot, Check, Copy, KeyRound, Lightbulb, Lock, Plus, Trash2 } from "lucide-react";
-import { toast } from "@/lib/toast";
+import { toast } from "sonner";
 import { ErrorNote, Field, Modal, timeAgo } from "./ui";
 import { Select } from "./controls";
 import {
@@ -18,12 +18,12 @@ import {
 import {
   listFeatureRequests,
   PLAN_FEATURES,
+  TIER_EXTRAS,
   planLabel,
   submitFeatureRequest,
 } from "@/lib/mantra/site.functions";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
 import { confirmed, asked } from "./blocks";
-import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 function Locked({ plan }: { plan: "Pro" | "Ultra" }) {
   return (
@@ -46,7 +46,11 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
         <span>{label}</span>
         <strong>
           {used.toLocaleString()}
-          {limit === null ? ", unlimited" : ` of ${limit.toLocaleString()}`}
+          {limit === null
+            ? ", unlimited"
+            : limit === 0
+              ? ", new joins are off"
+              : ` of ${limit.toLocaleString()}`}
         </strong>
       </div>
       <div className={`progress ${pct >= 90 ? "is-full" : ""}`}>
@@ -62,7 +66,7 @@ export function PlanSection({ ws }: { ws: WorkspaceSummary }) {
   const l = d?.limits;
   const name = planLabel(l, ws.plan);
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>Your plan: {name}</h2>
@@ -102,19 +106,39 @@ export function PlanSection({ ws }: { ws: WorkspaceSummary }) {
                 </div>
               );
             })}
+            {(["pro", "ultra"] as const).flatMap((t) =>
+              TIER_EXTRAS[t].map((x) => {
+                const on = tier[l?.base_tier ?? "free"] >= tier[t];
+                return (
+                  <div key={x.label} className={`plan-feature ${on ? "is-on" : ""}`}>
+                    {on ? <Check size={14} /> : <Lock size={13} />}
+                    <span>
+                      <strong>{x.label}</strong>
+                      <small>{x.text}</small>
+                    </span>
+                  </div>
+                );
+              }),
+            )}
           </div>
           <div className="plan-upgrade">
-            <span>Want more room or a locked feature? Compare plans, or ask for a custom one.</span>
-            <GlassButton asChild material="clear" className="btn btn-outline btn-sm"><Link to="/pricing" className="btn btn-outline btn-sm">
+            <span>
+              {l?.base_tier === "ultra"
+                ? "You have every feature Mantra offers."
+                : "Want more room or a locked feature? Compare plans, or ask for a custom one."}
+            </span>
+            <Link to="/pricing" className="btn btn-outline btn-sm">
               Compare plans
-            </Link></GlassButton>
-            <GlassButton asChild material="tinted" className="btn btn-light btn-sm"><Link to="/support" search={{ topic: "billing" }} className="btn btn-light btn-sm">
-              Upgrade
-            </Link></GlassButton>
+            </Link>
+            {l?.base_tier !== "ultra" && (
+              <Link to="/support" search={{ topic: "billing" }} className="btn btn-light btn-sm">
+                Upgrade
+              </Link>
+            )}
           </div>
         </>
       ) : null}
-    </GlassCard>
+    </section>
   );
 }
 
@@ -151,12 +175,12 @@ export function InviteCodeEditor({ ws }: { ws: WorkspaceSummary }) {
         pattern="[a-z0-9-]{4,24}"
         onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
       />
-      <GlassButton material="clear" type="submit"
+      <button
         className="btn btn-outline btn-sm"
         disabled={!allowed || code.length < 4 || run.isPending}
       >
         Set code
-      </GlassButton>
+      </button>
       {!allowed && <Locked plan="Pro" />}
     </form>
   );
@@ -205,7 +229,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
   });
   const p = plan.data?.limits?.base_tier ?? "free";
   return (
-    <GlassCard className="card section-card rounded-[20px]" id="api">
+    <section className="card section-card" id="api">
       <div className="card-head">
         <div>
           <h2>API</h2>
@@ -215,7 +239,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
               `${plan.data.limits.api_requests_per_day.toLocaleString()} requests a day on ${planLabel(plan.data.limits, ws.plan)}.`}
           </p>
         </div>
-        <GlassButton material="tinted" type="submit"
+        <button
           className="btn btn-light btn-sm"
           disabled={make.isPending}
           onClick={() =>
@@ -227,7 +251,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
           }
         >
           <Plus size={14} /> New key
-        </GlassButton>
+        </button>
       </div>
       {fresh && (
         <div className="note note-warn">
@@ -298,7 +322,7 @@ export function ApiSection({ ws }: { ws: WorkspaceSummary }) {
         </Link>
         .
       </p>
-    </GlassCard>
+    </section>
   );
 }
 
@@ -323,7 +347,7 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
   const bot = q.data?.bot;
   const allowed = !!q.data?.allowed;
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>Your own bot {!allowed && <Locked plan="Pro" />}</h2>
@@ -347,10 +371,10 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
             <strong>{bot.token_hint ?? "Custom bot"}</strong>
             <small>{bot.status_message ?? `Updated ${timeAgo(bot.updated_at)}`}</small>
           </div>
-          <GlassButton material="clear" type="submit" className="btn btn-outline btn-sm" onClick={() => setOpen(true)}>
+          <button className="btn btn-outline btn-sm" onClick={() => setOpen(true)}>
             Change
-          </GlassButton>
-          <GlassButton material="clear" type="submit"
+          </button>
+          <button
             className="btn btn-ghost btn-sm"
             onClick={() =>
               void confirmed("Go back to the Mantra bot?", {
@@ -360,16 +384,16 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
             }
           >
             Remove
-          </GlassButton>
+          </button>
         </div>
       ) : (
-        <GlassButton material="clear" type="submit"
+        <button
           className="btn btn-outline btn-sm"
           disabled={!allowed}
           onClick={() => setOpen(true)}
         >
           <Bot size={14} /> Use my own bot
-        </GlassButton>
+        </button>
       )}
       <Modal
         open={open}
@@ -396,13 +420,13 @@ export function CustomBotSection({ ws }: { ws: WorkspaceSummary }) {
           </p>
           {run.error && <ErrorNote error={run.error} />}
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={run.isPending}>
+            <button className="btn btn-light" disabled={run.isPending}>
               {run.isPending ? "Checking with Discord…" : "Save token"}
-            </GlassButton>
+            </button>
           </div>
         </form>
       </Modal>
-    </GlassCard>
+    </section>
   );
 }
 
@@ -436,7 +460,7 @@ export function FeatureRequestsSection({ ws }: { ws: WorkspaceSummary }) {
     },
   });
   return (
-    <GlassCard className="card section-card rounded-[20px]">
+    <section className="card section-card">
       <div className="card-head">
         <div>
           <h2>Feature requests {!allowed && <Locked plan="Ultra" />}</h2>
@@ -445,9 +469,9 @@ export function FeatureRequestsSection({ ws }: { ws: WorkspaceSummary }) {
             requests get built for you.
           </p>
         </div>
-        <GlassButton material="tinted" type="submit" className="btn btn-light btn-sm" disabled={!allowed} onClick={() => setOpen(true)}>
+        <button className="btn btn-light btn-sm" disabled={!allowed} onClick={() => setOpen(true)}>
           <Lightbulb size={14} /> Request a feature
-        </GlassButton>
+        </button>
       </div>
       <div className="list">
         {q.data?.map((r) => (
@@ -502,12 +526,12 @@ export function FeatureRequestsSection({ ws }: { ws: WorkspaceSummary }) {
           </Field>
           {run.error && <ErrorNote error={run.error} />}
           <div className="form-actions">
-            <GlassButton material="tinted" type="submit" className="btn btn-light" disabled={run.isPending}>
+            <button className="btn btn-light" disabled={run.isPending}>
               Send request
-            </GlassButton>
+            </button>
           </div>
         </form>
       </Modal>
-    </GlassCard>
+    </section>
   );
 }
