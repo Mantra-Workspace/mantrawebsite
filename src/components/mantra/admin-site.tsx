@@ -33,7 +33,7 @@ import {
   type TeamMember,
 } from "@/lib/mantra/platform.functions";
 import { Checkbox, SaveBar, asked, confirmed } from "./blocks";
-import { useSiteRank } from "./team-ranks";
+import { useSiteRanks } from "./team-ranks";
 import { LEGAL_DEFAULTS } from "@/lib/mantra/legal-defaults";
 
 // Admin portal sections for running the site itself: switches, the team page and legal pages.
@@ -657,7 +657,7 @@ export function LegalTab() {
 export function PicturesTab() {
   const load = useServerFn(listIconReviews);
   const review = useServerFn(reviewIcon);
-  const { can } = useSiteRank();
+  const { can } = useSiteRanks();
   const client = useQueryClient();
   const q = useQuery({ queryKey: ["icon-reviews"], queryFn: () => load(), refetchInterval: 30000 });
   const m = useMutation({

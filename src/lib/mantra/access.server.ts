@@ -2,12 +2,13 @@ import type { MemberRole } from "./types";
 import { permsFor, type Perm, type PermSet, type RankAccess } from "./perms";
 import { withRolePerms } from "./roles";
 import {
-  rankFromRow,
+  ranksFromRow,
   siteCan,
-  siteRankInfo,
+  widestRole,
   type SiteCan,
   type SiteRank,
   type SiteRoleName,
+  type StaffRow,
 } from "./site-ranks";
 
 // Workspace permission checks for first-party sessions. Those sessions use the Supabase
@@ -67,31 +68,29 @@ export async function isPlatformAdmin(supabase: Db, userId: string): Promise<boo
 export type { SiteRoleName };
 const SITE_RANK: Record<SiteRoleName, number> = { staff: 1, moderator: 2, admin: 3 };
 
-/** The person's exact rank on the Mantra team, or null. */
-export async function siteRankOf(supabase: Db, userId: string): Promise<SiteRank | null> {
-  if (await isPlatformAdmin(supabase, userId)) return "admin";
-  // Everything, because the rank column only exists after the v13 update.
-  const { data } = await supabase
-    .from("site_staff")
-    .select("*")
-    .eq("user_id", userId)
-    .maybeSingle();
-  return rankFromRow(data as { role?: string; rank?: string | null } | null);
+/** Every rank the person has on the Mantra team, lowest first. Empty when not on it. */
+export async function siteRanksOf(supabase: Db, userId: string): Promise<SiteRank[]> {
+  const [admin, { data }] = await Promise.all([
+    isPlatformAdmin(supabase, userId),
+    // Everything, because the ranks column only exists after the v14 update.
+    supabase.from("site_staff").select("*").eq("user_id", userId).maybeSingle(),
+  ]);
+  const ranks = ranksFromRow(data as StaffRow | null);
+  return admin ? [...ranks, "admin"] : ranks;
 }
 
-/** The wide role behind the rank. */
+/** The widest role behind their ranks. */
 export async function siteRoleOf(supabase: Db, userId: string): Promise<SiteRoleName | null> {
-  const rank = await siteRankOf(supabase, userId);
-  return rank && siteRankInfo(rank).role;
+  return widestRole(await siteRanksOf(supabase, userId));
 }
 
 export async function hasSiteCan(supabase: Db, userId: string, what: SiteCan) {
-  return siteCan(await siteRankOf(supabase, userId), what);
+  return siteCan(await siteRanksOf(supabase, userId), what);
 }
 
 export async function requireSiteCan(supabase: Db, userId: string, what: SiteCan) {
   if (!(await hasSiteCan(supabase, userId, what)))
-    throw new Error("Your rank on the Mantra team can't do that.");
+    throw new Error("Your ranks on the Mantra team don't allow that.");
 }
 
 export async function hasSiteRole(supabase: Db, userId: string, min: SiteRoleName) {

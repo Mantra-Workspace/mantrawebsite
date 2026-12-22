@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { requireSiteCan, requireSiteRole, siteRankOf } from "./access.server";
+import { requireSiteCan, requireSiteRole, siteRanksOf } from "./access.server";
 import { siteCan } from "./site-ranks";
 import { serviceClient } from "./service.server";
 import type { Evidence } from "./types";
@@ -426,10 +426,10 @@ export const updateMyModCase = createServerFn({ method: "POST" })
 // Reviewers are people with a reviewer role in that Discord server (the bot sends the
 // members of those roles), plus Mantra site moderators. Reviewers can also decide their own cases.
 
-async function reviewerOf(ctx: Ctx & { supabase: Parameters<typeof siteRankOf>[0] }) {
-  const [discord, rank, servers] = await Promise.all([
+async function reviewerOf(ctx: Ctx & { supabase: Parameters<typeof siteRanksOf>[0] }) {
+  const [discord, ranks, servers] = await Promise.all([
     myDiscordId(ctx),
-    siteRankOf(ctx.supabase, ctx.userId),
+    siteRanksOf(ctx.supabase, ctx.userId),
     serviceClient()
       .from("modbot_servers")
       .select("guild_id, name, reviewer_role_ids, discord_roles"),
@@ -449,8 +449,8 @@ async function reviewerOf(ctx: Ctx & { supabase: Parameters<typeof siteRankOf>[0
     const hit = (row.discord_roles ?? []).some(
       (r) => roles.has(r.id) && !!discord && (r.member_ids ?? []).includes(discord),
     );
-    if (hit || siteCan(rank, "look")) guilds.add(row.guild_id);
-    if (hit || siteCan(rank, "decide")) decides.add(row.guild_id);
+    if (hit || siteCan(ranks, "look")) guilds.add(row.guild_id);
+    if (hit || siteCan(ranks, "decide")) decides.add(row.guild_id);
   }
   return { discord, guilds, decides, names };
 }

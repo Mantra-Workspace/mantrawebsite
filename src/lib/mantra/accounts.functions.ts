@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { requireSiteCan, requireSiteRole, siteRankOf, siteRoleOf } from "./access.server";
+import { requireSiteCan, requireSiteRole, siteRanksOf, siteRoleOf } from "./access.server";
 import type { SiteRank } from "./site-ranks";
 import {
   ACCOUNT_MOD_KEY,
@@ -26,7 +26,7 @@ export type AccountDetail = {
   plan: string;
   created_at: string;
   last_sign_in_at: string | null;
-  site_rank: SiteRank | null;
+  site_ranks: SiteRank[];
   suspension: Suspension | null;
   log: (AccountLogEntry & { by_name: string })[];
   owns: { id: string; name: string; plan: string; suspended_at: string | null }[];
@@ -57,10 +57,10 @@ export const adminAccount = createServerFn({ method: "GET" })
   .handler(async ({ context, data }): Promise<AccountDetail> => {
     await requireSiteRole(context.supabase, context.userId, "moderator");
     const db = serviceClient();
-    const [user, viewer, rank, profile, owned, member, tickets] = await Promise.all([
+    const [user, viewer, ranks, profile, owned, member, tickets] = await Promise.all([
       loadAccount(data.userId),
       siteRoleOf(db, context.userId),
-      siteRankOf(db, data.userId),
+      siteRanksOf(db, data.userId),
       db.from("profiles").select("*").eq("id", data.userId).maybeSingle(),
       db.from("workspaces").select("id, name, plan, suspended_at").eq("owner_id", data.userId),
       db.from("workspace_members").select("workspace_id, role").eq("user_id", data.userId),
@@ -118,7 +118,7 @@ export const adminAccount = createServerFn({ method: "GET" })
       plan: text(p["plan"]) ?? "free",
       created_at: user.created_at,
       last_sign_in_at: user.last_sign_in_at ?? null,
-      site_rank: rank,
+      site_ranks: ranks,
       suspension: activeSuspension(mod),
       log: mod.log.map((e) => ({ ...e, by_name: staffName.get(e.by) ?? "Mantra team" })),
       owns,

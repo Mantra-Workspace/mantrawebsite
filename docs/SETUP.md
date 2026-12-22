@@ -7,7 +7,7 @@ Everything that has to be switched on outside the code. Your Supabase project is
 
 Supabase → **SQL Editor** → paste all of `docs/setup-all.sql` → **Run**.
 
-`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v13,
+`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v14,
 plan inquiries, support requests, bucket seeds, functions, triggers, policies and seed rows.
 `docs/database.sql` is kept as the history of each block.
 
@@ -70,7 +70,8 @@ Redeploy after changing these.
 Log in, open the account menu → **Set up admin portal** (or go to `/setup`) → **Create admin
 account**. From then on the account menu shows **Admin portal**.
 
-In the portal → **Team ranks**, search for someone and give them a rank. Each rank can do
+In the portal → **Team ranks**, press **Add people** next to a rank. A rank can have any number
+of people, and a person can have several ranks. Each rank can do
 everything the one above it in this list can, plus a bit more:
 - **Junior Staff**: answers Support Central tickets
 - **Staff**: marks tickets solved, answers people by email

@@ -274,8 +274,8 @@ function seed(): Db {
   ];
 
   const platform_admins = [{ user_id: U, added_by: null, created_at: iso(-60 * 24 * 30) }];
-  const site_staff = [{ user_id: MOD_USER, role: "moderator", rank: "senior_moderator", added_by: U, created_at: iso(-10 * 24 * 30) },
-    { user_id: M1, role: "staff", rank: "junior_staff", added_by: U, created_at: iso(-10 * 24 * 30) }];
+  const site_staff = [{ user_id: MOD_USER, role: "moderator", ranks: ["senior_staff", "senior_moderator"], added_by: U, created_at: iso(-10 * 24 * 30) },
+    { user_id: M1, role: "staff", ranks: ["junior_staff"], added_by: U, created_at: iso(-10 * 24 * 30) }];
 
   const plan_limits = [
     { plan: "free", name: "Free", price: "$0", tagline: "Everything a small team needs to run a group.", base_tier: "free", is_public: true, sort: 0, highlights: ["1 workspace", "Up to 5 staff", "Core moderation"], max_workspaces: 5, max_members: 5, api_requests_per_day: 500, custom_invite: false, auto_flag: false, auto_docs: false, custom_bot_token: false, feature_requests: false, session_reminders: false, slot_claims: false, leaderboard: false, custom_commands: false, quota_reports: false, max_custom_commands: 0, appeals: false, player_history: false, updated_at: iso(-60) },

@@ -11,7 +11,7 @@ import {
   type SupportTicket,
 } from "@/lib/mantra/support.functions";
 import { AccountSheet } from "./account-sheet";
-import { useSiteRank } from "./team-ranks";
+import { useSiteRanks } from "./team-ranks";
 import { topicInfo } from "@/lib/mantra/support-topics";
 
 /** The same three states, in the words that fit who is reading. */
@@ -124,7 +124,7 @@ export function TicketThread({
   accounts?: { myId: string; isAdmin: boolean } | undefined;
 }) {
   const [account, setAccount] = useState<string | null>(null);
-  const { can } = useSiteRank();
+  const { can } = useSiteRanks();
   // Junior Staff answer tickets; Staff and up close them.
   const maySolve = !asStaff || can("solve");
   const load = useServerFn(getSupportTicket);

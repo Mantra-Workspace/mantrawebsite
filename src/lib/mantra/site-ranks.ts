@@ -107,33 +107,56 @@ export const RANK_KEYS = SITE_RANKS.map((r) => r.key) as [SiteRank, ...SiteRank[
 
 export const siteRankInfo = (rank: SiteRank) => BY_KEY.get(rank)!;
 
-/**
- * The rank in a site_staff row. Rows from before ranks existed, or changed by something that
- * only knows the wide role, count as plain Staff or Moderator.
- */
-export function rankFromRow(
-  row: { role?: string | null; rank?: string | null } | null | undefined,
-): SiteRank | null {
-  if (row?.role !== "staff" && row?.role !== "moderator") return null;
-  const exact = BY_KEY.get(row.rank ?? "");
-  return exact?.role === row.role ? exact.key : row.role;
+/** "Senior Staff and Moderator" */
+export const rankNames = (ranks: readonly SiteRank[]) =>
+  ranks
+    .map((r) => siteRankInfo(r).label)
+    .join(", ")
+    .replace(/, ([^,]*)$/, " and $1");
+
+/** The widest role among someone's ranks, which is what the older checks go by. */
+export function widestRole(ranks: readonly SiteRank[]): SiteRoleName | null {
+  const roles = ranks.map((r) => siteRankInfo(r).role);
+  return (["admin", "moderator", "staff"] as const).find((r) => roles.includes(r)) ?? null;
 }
 
-export const siteCan = (rank: SiteRank | null | undefined, what: SiteCan) =>
-  !!rank && siteRankInfo(rank).can.includes(what);
+export type StaffRow = {
+  role?: string | null;
+  rank?: string | null;
+  ranks?: string[] | null;
+};
+
+/**
+ * The ranks in a site_staff row, lowest first. Rows from before ranks existed, or changed by
+ * something that only knows the wide role, count as plain Staff or Moderator. "rank" is the
+ * single rank from the v13 update; v14 moved it into "ranks".
+ */
+export function ranksFromRow(row: StaffRow | null | undefined): SiteRank[] {
+  if (row?.role !== "staff" && row?.role !== "moderator") return [];
+  const saved = row.ranks?.length ? row.ranks : [row.rank ?? ""];
+  const ranks = RANK_KEYS.filter((r) => r !== "admin" && saved.includes(r));
+  return widestRole(ranks) === row.role ? ranks : [row.role];
+}
+
+/** People with several ranks can do everything their ranks allow together. */
+export const siteCan = (ranks: readonly SiteRank[], what: SiteCan) =>
+  ranks.some((r) => siteRankInfo(r).can.includes(what));
 
 /** Ranks this person can give out: admins all of them, leads the ones below them on their team. */
-export function ranksToGive(rank: SiteRank | null | undefined): SiteRank[] {
-  if (rank === "admin") return RANK_KEYS;
-  if (!siteCan(rank, "ranks")) return [];
-  const { role } = siteRankInfo(rank!);
-  return SITE_RANKS.filter((r) => r.role === role && r.key !== rank).map((r) => r.key);
-}
-
-/** May someone with rank `by` move a person from `from` to `to`? Null means not on the team. */
-export function canSetRank(by: SiteRank | null, from: SiteRank | null, to: SiteRank | null) {
-  const give = ranksToGive(by);
-  return (
-    give.length > 0 && (from === null || give.includes(from)) && (to === null || give.includes(to))
+export function ranksToGive(mine: readonly SiteRank[]): SiteRank[] {
+  if (mine.includes("admin")) return RANK_KEYS;
+  const teams = mine
+    .map((r) => siteRankInfo(r))
+    .filter((r) => r.can.includes("ranks"))
+    .map((r) => r.role);
+  return SITE_RANKS.filter((r) => teams.includes(r.role) && !r.can.includes("ranks")).map(
+    (r) => r.key,
   );
 }
+
+/** May someone with these ranks give `rank` to, or take it from, a person who has `theirs`? */
+export const canChangeRank = (
+  mine: readonly SiteRank[],
+  theirs: readonly SiteRank[],
+  rank: SiteRank,
+) => ranksToGive(mine).includes(rank) && (mine.includes("admin") || !theirs.includes("admin"));

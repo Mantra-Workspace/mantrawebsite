@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { hasSiteRole, isPlatformAdmin, siteRankOf, siteRoleOf } from "./access.server";
-import { rankFromRow, siteRankInfo, type SiteRank } from "./site-ranks";
+import { hasSiteRole, isPlatformAdmin, siteRanksOf, siteRoleOf } from "./access.server";
+import { ranksFromRow, widestRole, type SiteRank, type StaffRow } from "./site-ranks";
 import { activeSuspension, readModeration } from "./account-mod";
 import { serviceClient } from "./service.server";
 
@@ -28,9 +28,9 @@ export type SiteRole = "admin" | "moderator" | "staff" | null;
 export const getMe = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    const rank = await siteRankOf(context.supabase, context.userId);
-    const role: SiteRole = rank && siteRankInfo(rank).role;
-    return { userId: context.userId, isAdmin: role === "admin", siteRole: role, siteRank: rank };
+    const ranks = await siteRanksOf(context.supabase, context.userId);
+    const role: SiteRole = widestRole(ranks);
+    return { userId: context.userId, isAdmin: role === "admin", siteRole: role, siteRanks: ranks };
   });
 
 export type AdminOverview = {
@@ -54,7 +54,7 @@ export type AdminUser = {
   providers: string[];
   created_at: string;
   last_sign_in_at: string | null;
-  site_rank: SiteRank | null;
+  site_ranks: SiteRank[];
   email: string | null;
   suspended: boolean;
   warnings: number;
@@ -171,9 +171,10 @@ export const adminUsers = createServerFn({ method: "GET" })
     );
     const admins = new Set(((adminsRes.data ?? []) as { user_id: string }[]).map((a) => a.user_id));
     const staff = new Map(
-      ((staffRes.data ?? []) as { user_id: string; role: string; rank?: string | null }[]).map(
-        (s) => [s.user_id, rankFromRow(s)],
-      ),
+      ((staffRes.data ?? []) as (StaffRow & { user_id: string })[]).map((s) => [
+        s.user_id,
+        ranksFromRow(s),
+      ]),
     );
     const users = (usersRes.data?.users ?? []) as {
       id: string;
@@ -194,7 +195,10 @@ export const adminUsers = createServerFn({ method: "GET" })
         const providers: string[] = [];
         if (m["discord_id"]) providers.push("discord");
         if (m["roblox_id"]) providers.push("roblox");
-        const siteRank: SiteRank | null = admins.has(u.id) ? "admin" : (staff.get(u.id) ?? null);
+        const siteRanks: SiteRank[] = [
+          ...(staff.get(u.id) ?? []),
+          ...(admins.has(u.id) ? (["admin"] as const) : []),
+        ];
         return {
           id: u.id,
           display_name:
@@ -209,7 +213,7 @@ export const adminUsers = createServerFn({ method: "GET" })
           providers,
           created_at: u.created_at,
           last_sign_in_at: u.last_sign_in_at ?? null,
-          site_rank: siteRank,
+          site_ranks: siteRanks,
           // Email accounts often have no name, so admins need the address to tell them apart.
           email: viewer === "admin" ? (u.email ?? null) : null,
           suspended: !!activeSuspension(mod),

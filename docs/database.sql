@@ -2608,3 +2608,19 @@ alter table public.site_staff add constraint site_staff_rank_check
     'junior_moderator', 'moderator', 'senior_moderator', 'moderation_lead'));
 
 commit;
+
+-- =====================================================================
+-- v14: Several ranks per person on the Mantra team. The single rank from v13 moves into a list.
+-- "role" stays the widest role among them. An empty list means plain Staff or Moderator.
+-- =====================================================================
+begin;
+
+alter table public.site_staff add column if not exists ranks text[] not null default '{}';
+update public.site_staff set ranks = array[rank] where rank is not null and ranks = '{}';
+alter table public.site_staff drop column if exists rank;
+alter table public.site_staff drop constraint if exists site_staff_ranks_check;
+alter table public.site_staff add constraint site_staff_ranks_check
+  check (ranks <@ array['junior_staff', 'staff', 'senior_staff', 'staffing_lead',
+    'junior_moderator', 'moderator', 'senior_moderator', 'moderation_lead']::text[]);
+
+commit;

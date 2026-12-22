@@ -416,9 +416,6 @@
 .rank-row .muted {
   font-size: 14px;
 }
-.rank-pick > :not(.chip) {
-  flex: 1;
-}
 .rank-person {
   display: flex;
   align-items: center;
@@ -430,22 +427,66 @@
   font-size: 14px;
   text-overflow: ellipsis;
 }
-.rank-pick {
-  flex: none;
+.rank-people,
+.rank-chip,
+.rank-chip button,
+.rank-has {
   display: flex;
-  justify-content: flex-end;
-  width: 230px;
+  align-items: center;
+}
+.rank-people {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rank-chip {
+  min-height: 36px;
+  border: 1px solid var(--m-line-2);
+  border-radius: 999px;
+}
+.rank-chip button {
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px 0 6px;
+  border: 0;
+  background: none;
+  color: var(--m-text);
+  font: 500 13.5px var(--m-font);
+  cursor: pointer;
+}
+.rank-chip button + button {
+  margin-left: -6px;
+  padding: 0 11px 0 6px;
+  color: var(--m-muted);
+}
+.rank-has {
+  gap: 6px;
+  padding-right: 6px;
+  color: var(--m-muted);
+  font-size: 13.5px;
+}
+.rank-found {
+  max-height: 340px;
+  overflow-y: auto;
+}
+.rank-boxes {
+  display: grid;
+  gap: 14px;
+}
+.acct-ranks {
+  display: grid;
+  gap: 18px;
+}
+.acct-ranks .rank-boxes {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px 16px;
+}
+.rank-boxes .blk-check:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 @media (max-width: 700px) {
   .rank-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .rank-person {
-    flex-wrap: wrap;
-  }
-  .rank-pick {
-    justify-content: flex-start;
-    width: 100%;
   }
 }
 

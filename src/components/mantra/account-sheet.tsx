@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { asked, confirmed } from "./blocks";
 import { Avatar, ErrorNote, Field, Modal, Spinner, timeAgo } from "./ui";
 import { Select } from "./controls";
-import { RankSelect, useSiteRank } from "./team-ranks";
+import { PersonRanks, useSiteRanks } from "./team-ranks";
 import {
   adminAccount,
   adminDeleteAccount,
@@ -79,7 +79,7 @@ function AccountBody({
   const client = useQueryClient();
   const moderate = useServerFn(adminModerateAccount);
   const remove = useServerFn(adminDeleteAccount);
-  const { can } = useSiteRank();
+  const { can } = useSiteRanks();
   const setPlan = useServerFn(adminSetAccountPlan);
   const resetPin = useServerFn(adminResetPin);
   const loadPlans = useServerFn(getPlanLimits);
@@ -106,7 +106,7 @@ function AccountBody({
     onError: (e) => toast.error(e.message),
   });
   const mine = a.id === myId;
-  const locked = mine || !!a.site_rank;
+  const locked = mine || a.site_ranks.length > 0;
   const planOptions = (plans.data ?? []).map((p) => ({ value: p.plan, label: planLabel(p) }));
   if (!planOptions.some((p) => p.value === a.plan))
     planOptions.push({ value: a.plan, label: a.plan });
@@ -247,9 +247,9 @@ function AccountBody({
       )}
 
       {isAdmin && (
-        <div className="form-row">
-          <Field label="Mantra team rank" block>
-            <RankSelect person={{ id: a.id, name: a.name, rank: a.site_rank }} size="md" />
+        <div className="acct-ranks">
+          <Field label="Mantra team ranks" block>
+            <PersonRanks person={{ id: a.id, name: a.name, ranks: a.site_ranks }} />
           </Field>
           <Field label="Plan" block>
             <Select
