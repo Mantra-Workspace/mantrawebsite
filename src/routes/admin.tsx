@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import {
   Ban,
+  ChevronRight,
   Gavel,
   ClipboardCheck,
   Check,
@@ -109,8 +110,8 @@ import {
   type PlanLimits,
 } from "@/lib/mantra/site.functions";
 import { confirmed, asked } from "@/components/mantra/blocks";
-import { adminResetPin } from "@/lib/mantra/pin.functions";
-import { topicInfo } from "@/lib/mantra/support-topics";
+import { AccountSheet } from "@/components/mantra/account-sheet";
+import { SUPPORT_TOPICS, topicInfo, type SupportTopic } from "@/lib/mantra/support-topics";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Mantra Portal" }, { name: "robots", content: "noindex" }] }),
@@ -216,7 +217,7 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
   accounts: {
     label: "Accounts",
     hint: "People and site roles",
-    text: "Everyone with a Mantra account. Give people a site role here.",
+    text: "Everyone with a Mantra account. Open one to see its history, warn it or suspend it.",
     icon: UserRound,
   },
   workspaces: {
@@ -564,7 +565,15 @@ function PortalPage() {
               />
             )}
             {current === "overview" && <Overview />}
-            {current === "support" && <SupportTab />}
+            {current === "support" && (
+              <SupportTab
+                accounts={
+                  level[role] >= level.moderator
+                    ? { myId: meQ.data!.userId, isAdmin: role === "admin" }
+                    : undefined
+                }
+              />
+            )}
             {current === "modbot" && <ModBotTab />}
             {current === "updates" && <UpdatesTab />}
             {current === "plans" && <PlansTab />}
@@ -646,7 +655,7 @@ function PeopleHub({
         title="Accounts & workspaces"
         text={
           view === "accounts"
-            ? "Everyone with a Mantra account. Give people a site role here."
+            ? "Everyone with a Mantra account. Open one to see its history, warn it or suspend it."
             : "Every workspace on Mantra: who owns it, its plan and whether the bot is connected."
         }
       />
@@ -755,7 +764,7 @@ function SearchBox({
 }
 
 // ------------------------------------------------------------------------------ support
-function SupportTab() {
+function SupportTab({ accounts }: { accounts: { myId: string; isAdmin: boolean } | undefined }) {
   const load = useServerFn(listSupportTickets);
   const loadGuests = useServerFn(listGuestSupport);
   const setGuest = useServerFn(updateGuestSupport);
@@ -780,12 +789,47 @@ function SupportTab() {
     },
     onError: (e) => toast.error(e.message),
   });
-  if (openId) return <TicketThread id={openId} onBack={() => setOpenId(null)} asStaff />;
+  const [search, setSearch] = useState("");
+  const [topic, setTopic] = useState<SupportTopic | "all">("all");
+  if (openId)
+    return <TicketThread id={openId} onBack={() => setOpenId(null)} asStaff accounts={accounts} />;
   const all = q.data ?? [];
   const count = (s: "open" | "answered" | "closed") => all.filter((t) => t.status === s).length;
-  const shown = all.filter((t) => filter === "all" || t.status === filter);
+  const needle = search.trim().toLowerCase();
+  const shown = all
+    .filter(
+      (t) =>
+        (filter === "all" || t.status === filter) &&
+        (topic === "all" || t.topic === topic) &&
+        (!needle || `#${t.number} ${t.subject} ${t.opener_name}`.toLowerCase().includes(needle)),
+    )
+    // Whoever has waited longest comes first; everything else is newest first.
+    .sort((a, b) =>
+      filter === "open"
+        ? a.updated_at.localeCompare(b.updated_at)
+        : b.updated_at.localeCompare(a.updated_at),
+    );
   return (
     <div className="page-wide">
+      <div className="toolbar">
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder="Search subject, name or #number…"
+        />
+        <div className="toolbar-select">
+          <Select
+            size="sm"
+            label="Topic"
+            value={topic}
+            onChange={setTopic}
+            options={[
+              { value: "all" as const, label: "All topics" },
+              ...SUPPORT_TOPICS.map((t) => ({ value: t, label: topicInfo[t].label })),
+            ]}
+          />
+        </div>
+      </div>
       <div className="segmented wrap" role="tablist">
         {(
           [
@@ -811,7 +855,11 @@ function SupportTab() {
       ) : !q.data ? (
         <Spinner />
       ) : !shown.length ? (
-        <Empty icon={<LifeBuoy size={22} />} title="Nothing here" text="No tickets in this list." />
+        <Empty
+          icon={<LifeBuoy size={22} />}
+          title="Nothing here"
+          text={needle || topic !== "all" ? "No tickets match that." : "No tickets in this list."}
+        />
       ) : (
         <TicketList tickets={shown} onOpen={setOpenId} showOpener />
       )}
@@ -837,7 +885,10 @@ function SupportTab() {
                   <strong>{g.subject}</strong>
                   <small className="muted">
                     {g.name},{" "}
-                    <a className="link" href={`mailto:${g.email}`}>
+                    <a
+                      className="link"
+                      href={`mailto:${g.email}?subject=${encodeURIComponent(`Re: ${g.subject}`)}`}
+                    >
                       {g.email}
                     </a>
                     , {topicInfo[g.topic]?.label ?? g.topic}, {timeAgo(g.created_at)}
@@ -891,189 +942,114 @@ function ModerationTab() {
 }
 
 // ----------------------------------------------------------------------------- accounts
-const roleOptions = [
-  { value: "none", label: "No site role" },
-  { value: "staff", label: "Staff", hint: "Answers support tickets" },
-  { value: "moderator", label: "Moderator", hint: "Reviews flags and can view workspaces" },
-  { value: "admin", label: "Admin", hint: "Everything" },
-] as const;
+type AccountFilter = "all" | "suspended" | "warned" | "team" | "email";
 
 function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<AccountFilter>("all");
+  const [openId, setOpenId] = useState<string | null>(null);
   const load = useServerFn(adminUsers);
-  const setRole = useServerFn(adminSetSiteRole);
-  const setLimit = useServerFn(adminSetWorkspaceLimit);
-  const client = useQueryClient();
   const q = useQuery({
     queryKey: ["admin", "users", search],
     queryFn: () => load({ data: { search } }),
+    placeholderData: (previous) => previous,
   });
-  const role = useMutation({
-    mutationFn: (v: { userId: string; role: "admin" | "moderator" | "staff" | "none" }) =>
-      setRole({ data: v }),
-    onSuccess: () => {
-      toast.success("Role updated.");
-      void client.invalidateQueries();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const plans = usePlanOptions();
-  const setAccountPlan = useServerFn(adminSetAccountPlan);
-  const accountPlan = useMutation({
-    mutationFn: (v: { userId: string; plan: string }) => setAccountPlan({ data: v }),
-    onSuccess: () => {
-      toast.success("Plan updated.");
-      // Their workspaces change plan too, so refresh everything that shows plans.
-      void client.invalidateQueries();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const resetPin = useServerFn(adminResetPin);
-  const pinReset = useMutation({
-    mutationFn: (userId: string) => resetPin({ data: { userId } }),
-    onSuccess: () => toast.success("PIN removed. They can set a new one in Settings."),
-    onError: (e) => toast.error(e.message),
-  });
-  const limit = useMutation({
-    mutationFn: (v: { userId: string; limit: number | null }) => setLimit({ data: v }),
-    onSuccess: () => toast.success("Workspace limit updated."),
-    onError: (e) => toast.error(e.message),
-  });
+  const all = q.data ?? [];
+  const is: Record<AccountFilter, (u: (typeof all)[number]) => boolean> = {
+    all: () => true,
+    suspended: (u) => u.suspended,
+    warned: (u) => u.warnings > 0,
+    team: (u) => !!u.site_role,
+    email: (u) => !u.providers.length,
+  };
+  const shown = all.filter(is[filter]);
   return (
     <div className="page-wide">
       <div className="toolbar">
         <SearchBox
           value={search}
           onChange={setSearch}
-          placeholder="Search by name or Roblox username…"
+          placeholder={
+            isAdmin ? "Search name, email or Roblox username…" : "Search name or Roblox username…"
+          }
         />
+      </div>
+      <div className="segmented wrap acct-filter" role="tablist">
+        {(
+          [
+            ["all", "Everyone"],
+            ["suspended", "Suspended"],
+            ["warned", "Warned"],
+            ["team", "Mantra team"],
+            ["email", "Email only"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={filter === k}
+            className={filter === k ? "is-active" : ""}
+            onClick={() => setFilter(k)}
+          >
+            {label} <span className="muted">{all.filter(is[k]).length}</span>
+          </button>
+        ))}
       </div>
       {q.error ? (
         <ErrorNote error={q.error} />
       ) : !q.data ? (
         <Spinner />
+      ) : !shown.length ? (
+        <Empty
+          icon={<UsersRound size={22} />}
+          title="No accounts here"
+          text={search ? "Nobody matches that search." : "Nobody is in this list right now."}
+        />
       ) : (
-        <div className="table-wrap card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Account</th>
-                <th>Signed in with</th>
-                <th>Joined</th>
-                <th>Site role</th>
-                {isAdmin && <th>Plan</th>}
-                {isAdmin && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    <div className="person">
-                      <Avatar name={u.display_name ?? "?"} src={u.avatar_url} />
-                      <span>
-                        <strong>
-                          {u.display_name ??
-                            (u.roblox_username ? `@${u.roblox_username}` : "No name yet")}
-                          {u.id === myId ? " (you)" : ""}
-                        </strong>
-                        <small>
-                          {u.roblox_username ? `@${u.roblox_username}` : "Not verified"}
-                        </small>
-                      </span>
-                    </div>
-                  </td>
-                  <td className="cap">
-                    {u.providers.map((p) => p.replace("custom:", "")).join(", ") || "Email"}
-                  </td>
-                  <td className="muted">{timeAgo(u.created_at)}</td>
-                  <td>
-                    {isAdmin && u.id !== myId ? (
-                      <div className="cell-select">
-                        <Select
-                          size="sm"
-                          label="Site role"
-                          value={u.site_role ?? "none"}
-                          options={[...roleOptions]}
-                          onChange={(v) =>
-                            void (
-                              v !== "admin"
-                                ? Promise.resolve(true)
-                                : confirmed(`Make ${u.display_name ?? "this account"} an admin?`, {
-                                    body: "Admins can change every setting on Mantra, including other people's roles.",
-                                    confirmLabel: "Make admin",
-                                  })
-                            ).then((ok) => ok && role.mutate({ userId: u.id, role: v }))
-                          }
-                        />
-                      </div>
-                    ) : (
-                      <span className={`chip cap ${u.site_role ? "chip-active" : ""}`}>
-                        {u.site_role ?? "None"}
-                      </span>
-                    )}
-                  </td>
-                  {isAdmin && (
-                    <td>
-                      <Select
-                        size="sm"
-                        label="Plan"
-                        value={u.plan ?? "free"}
-                        onChange={(v) =>
-                          void (
-                            v === (u.plan ?? "free")
-                              ? Promise.resolve(false)
-                              : confirmed(
-                                  `Move ${u.display_name ?? "this account"} to ${plans.name(v)}?`,
-                                  {
-                                    body: "Every workspace they own switches to this plan, and new ones start on it.",
-                                    confirmLabel: `Set ${plans.name(v)}`,
-                                  },
-                                )
-                          ).then((ok) => ok && accountPlan.mutate({ userId: u.id, plan: v }))
-                        }
-                        options={
-                          plans.options.some((o) => o.value === (u.plan ?? "free"))
-                            ? plans.options
-                            : [
-                                ...plans.options,
-                                {
-                                  value: u.plan ?? "free",
-                                  label: plans.name(u.plan ?? "free"),
-                                  hint: "Current plan (not in the plans list)",
-                                },
-                              ]
-                        }
-                      />
-                    </td>
+        <div className="card list acct-list">
+          {shown.map((u) => {
+            const name =
+              u.display_name ?? (u.roblox_username ? `@${u.roblox_username}` : "No name yet");
+            const signIn =
+              u.providers.map((p) => (p === "discord" ? "Discord" : "Roblox")).join(" and ") ||
+              "email";
+            return (
+              <button key={u.id} className="list-row acct-row" onClick={() => setOpenId(u.id)}>
+                <Avatar name={u.display_name ?? "?"} src={u.avatar_url} size={40} />
+                <span className="list-grow">
+                  <strong>
+                    {name}
+                    {u.id === myId ? " (you)" : ""}
+                  </strong>
+                  <small>
+                    {u.email ?? (u.roblox_username ? `@${u.roblox_username}` : "Not verified")}
+                  </small>
+                </span>
+                <small className="muted acct-when">
+                  Uses {signIn}, joined {timeAgo(u.created_at)}
+                </small>
+                <span className="acct-chips">
+                  {u.suspended && <span className="chip chip-bad">Suspended</span>}
+                  {!u.suspended && u.warnings > 0 && (
+                    <span className="chip chip-pending">
+                      {u.warnings === 1 ? "1 warning" : `${u.warnings} warnings`}
+                    </span>
                   )}
-                  {isAdmin && (
-                    <td>
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        title="For people who forgot their sign-in PIN"
-                        onClick={() =>
-                          void confirmed(`Reset ${u.display_name ?? "this account"}'s PIN?`, {
-                            body: "Their PIN is removed, so they can log in with just Roblox and Discord and set a new one.",
-                            confirmLabel: "Reset PIN",
-                          }).then((ok) => ok && pinReset.mutate(u.id))
-                        }
-                      >
-                        Reset PIN
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!q.data.length && <p className="muted pad">No accounts match.</p>}
+                  {u.site_role && <span className="chip chip-active">{u.site_role}</span>}
+                  <span className="chip">{(u.plan ?? "free").replace(/-/g, " ")}</span>
+                </span>
+                <ChevronRight size={16} className="acct-go" />
+              </button>
+            );
+          })}
         </div>
       )}
       <p className="field-hint">
-        People need to sign up first. Search by their display name or verified Roblox username, then
-        pick a role. Their plan applies to every workspace they own.
+        Open an account to warn or suspend it
+        {isAdmin ? ", change its role or plan, reset its PIN or delete it" : ""}. Suspended people
+        can still open a support ticket to appeal.
       </p>
+      <AccountSheet userId={openId} myId={myId} isAdmin={isAdmin} onClose={() => setOpenId(null)} />
     </div>
   );
 }
@@ -1236,7 +1212,7 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
                           aria-label="Delete workspace"
                           onClick={() =>
                             void asked(`Delete ${w.name}?`, {
-                              body: `This deletes it for everyone and can't be undone. Type "${w.name}" to confirm.`,
+                              body: "Everything in it is deleted for everyone. This can't be undone.",
                               confirmLabel: "Delete forever",
                               danger: true,
                               input: { match: w.name },

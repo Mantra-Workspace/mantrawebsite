@@ -536,7 +536,7 @@ function Danger({ ws }: { ws: WorkspaceSummary }) {
           disabled={run.isPending}
           onClick={() =>
             void asked(`Delete ${ws.name}?`, {
-              body: `Everything in it is deleted for everyone, and it can't be undone. Type "${ws.name}" to confirm.`,
+              body: "Everything in it is deleted for everyone. This can't be undone.",
               confirmLabel: "Delete forever",
               danger: true,
               input: { match: ws.name },

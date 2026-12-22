@@ -101,6 +101,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function friendly(message: string) {
   const m = message.toLowerCase();
   if (m.includes("invalid login credentials")) return "Email or password is incorrect.";
+  if (m.includes("banned"))
+    return "This account is suspended. Send us a message on the Support page to appeal.";
   if (m.includes("email not confirmed")) return "Confirm your email first. Check your inbox.";
   if (m.includes("already registered") || m.includes("already been registered"))
     return "An account with this email already exists. Log in instead.";

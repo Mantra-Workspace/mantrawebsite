@@ -14,6 +14,7 @@ import { AuthProvider } from "@/components/mantra/auth-context";
 import { NotFoundPage } from "@/components/mantra/not-found";
 import { socialMeta } from "@/lib/seo";
 import { MaintenanceGate } from "@/components/mantra/maintenance";
+import { SuspendedGate } from "@/components/mantra/suspended";
 import { ConfirmHost } from "@/components/mantra/blocks";
 import { TermsGate } from "@/components/mantra/terms-sheet";
 import { NotificationPopups } from "@/components/mantra/notification-popups";
@@ -191,7 +192,9 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <AuthProvider>
         <MaintenanceGate>
-          <Outlet />
+          <SuspendedGate>
+            <Outlet />
+          </SuspendedGate>
         </MaintenanceGate>
         <ConfirmHost />
         <TermsGate />

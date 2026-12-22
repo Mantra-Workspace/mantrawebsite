@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { requireMantraAuth } from "../mantra-auth.server";
+import { requireMantraAuth, requireMantraAuthAllowSuspended } from "../mantra-auth.server";
 import { supabasePublishableKey, supabaseUrl } from "./public-env.server";
 import { hasSiteRole, requireSiteRole } from "./access.server";
 import { anonClient, serviceClient } from "./service.server";
@@ -274,7 +274,7 @@ export interface Notification {
 }
 
 export const listNotifications = createServerFn({ method: "GET" })
-  .middleware([requireMantraAuth])
+  .middleware([requireMantraAuthAllowSuspended])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("notifications")
@@ -287,7 +287,7 @@ export const listNotifications = createServerFn({ method: "GET" })
   });
 
 export const markNotifications = createServerFn({ method: "POST" })
-  .middleware([requireMantraAuth])
+  .middleware([requireMantraAuthAllowSuspended])
   .inputValidator(
     z.object({
       ids: z.array(z.string().uuid()).max(100).optional(),
@@ -311,7 +311,7 @@ export const markNotifications = createServerFn({ method: "POST" })
 // ------------------------------------------------------------------- sign-up terms
 /** Records that the signed-in person agreed to the short terms shown when they join. */
 export const acceptTerms = createServerFn({ method: "POST" })
-  .middleware([requireMantraAuth])
+  .middleware([requireMantraAuthAllowSuspended])
   .handler(async ({ context }) => {
     const at = new Date().toISOString();
     try {

@@ -3,13 +3,22 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionUser } from "@/lib/mantra/session.functions";
+import { activeSuspension, readModeration, type Suspension } from "@/lib/mantra/account-mod";
 
 export type MantraUser = {
   id: string;
   email?: string | null;
   user_metadata?: Record<string, unknown>;
+  suspension?: Suspension | null;
   identities?: { provider: string; id: string; identity_data?: { [key: string]: unknown } }[];
 };
+
+/** Email sign-ins come straight from Supabase, so read their standing from the login record. */
+function fromSupabase(user: unknown): MantraUser | null {
+  if (!user) return null;
+  const u = user as MantraUser & { app_metadata?: unknown };
+  return { ...u, suspension: activeSuspension(readModeration(u.app_metadata)) };
+}
 
 const AuthContext = createContext<{ user: MantraUser | null; ready: boolean }>({
   user: null,
@@ -33,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         router.invalidate();
       }
       if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-        setUser((session?.user as MantraUser | null) ?? null);
+        setUser(fromSupabase(session?.user));
         queryClient.invalidateQueries();
         router.invalidate();
       }
@@ -50,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!nextUser) {
         try {
           const { data } = await supabase.auth.getUser();
-          nextUser = (data.user as MantraUser | null) ?? null;
+          nextUser = fromSupabase(data.user);
         } catch {
           /* not signed in */
         }

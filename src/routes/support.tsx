@@ -50,7 +50,7 @@ const topicIcons: Record<SupportTopic, typeof KeyRound> = {
   billing: CreditCard,
   general: CircleHelp,
 };
-const featured: SupportTopic[] = ["account", "workspace", "bot", "report"];
+const featured: SupportTopic[] = [...SUPPORT_TOPICS];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -98,8 +98,8 @@ function GuestSupport({ initialTopic }: { initialTopic: SupportTopic | null }) {
         <div>
           <h2>Send us a message</h2>
           <p>
-            No account needed. Tell us what is wrong and we will reply to your email. If you can
-            log in, a ticket in Support Central is faster.
+            No account needed. Tell us what is wrong and we will reply to your email. If you can log
+            in, a ticket in Support Central is faster.
           </p>
         </div>
       </div>
@@ -302,8 +302,11 @@ function SupportCentral() {
                 <div className="note note-info">
                   <strong>Help without logging in</strong>
                   <span>
-                    Read the <Link to="/help" className="link">Docs</Link> for setup guides, or use
-                    the message form below and we will reply by email.{" "}
+                    Read the{" "}
+                    <Link to="/help" className="link">
+                      Docs
+                    </Link>{" "}
+                    for setup guides, or use the message form below and we will reply by email.{" "}
                     <Link to="/auth" search={{ next: "/support" }} className="link">
                       Log in
                     </Link>{" "}
@@ -322,9 +325,21 @@ function SupportCentral() {
                   </div>
                   <div className="list">
                     {[
-                      ["Cannot log in", "Use email and password, or check that both Roblox and Discord are linked to your account. Read the Docs for sign-in help.", "/help"],
-                      ["Workspace limit reached", "Your plan sets how many workspaces you can own. Ask here for more, and an admin can raise the limit.", "/help"],
-                      ["Bot not responding", "Open Bot in your workspace and check it is connected. Run /setup with your workspace code again if needed.", "/help"],
+                      [
+                        "Cannot log in",
+                        "Use email and password, or check that both Roblox and Discord are linked to your account. Read the Docs for sign-in help.",
+                        "/help",
+                      ],
+                      [
+                        "Workspace limit reached",
+                        "Your plan sets how many workspaces you can own. Ask here for more, and an admin can raise the limit.",
+                        "/help",
+                      ],
+                      [
+                        "Bot not responding",
+                        "Open Bot in your workspace and check it is connected. Run /setup with your workspace code again if needed.",
+                        "/help",
+                      ],
                     ].map(([title, text, to]) => (
                       <Link key={title} to={to as "/help"} className="list-row">
                         <BookOpen size={17} />

@@ -47,7 +47,9 @@ export function Modal({
 }) {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // A question asked on top of this box closes first.
+    const onKey = (e: KeyboardEvent) =>
+      e.key === "Escape" && !document.querySelector(".blk-backdrop") && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);

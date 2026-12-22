@@ -1052,7 +1052,7 @@ function mockUsers() {
   return (db.__users ?? []).map((u) => ({
     ...u,
     email_confirmed_at: u.created_at,
-    app_metadata: { provider: "email" },
+    app_metadata: { provider: "email", ...(u.app_metadata ?? {}) },
   }));
 }
 
@@ -1072,11 +1072,18 @@ const mockAuth = {
       const user = (db.__users ?? []).find((u) => u.id === id);
       if (!user) return { data: { user: null }, error: { message: "User not found" } };
       if (patch.user_metadata) user.user_metadata = { ...user.user_metadata, ...patch.user_metadata };
+      if (patch.app_metadata) user.app_metadata = { ...user.app_metadata, ...patch.app_metadata };
       if (patch.email) user.email = patch.email;
       if (patch.password) user.user_metadata = user.user_metadata;
       const p = db.profiles.find((x) => x.id === id);
       if (p && patch.user_metadata?.["full_name"]) p.display_name = patch.user_metadata["full_name"];
       return { data: { user: { ...user } }, error: null };
+    },
+    deleteUser: async (id: string) => {
+      const db = store();
+      db.__users = (db.__users ?? []).filter((u) => u.id !== id);
+      db.profiles = db.profiles.filter((p) => p.id !== id);
+      return { data: { user: null }, error: null };
     },
     createUser: async (attrs: { email?: string; password?: string; user_metadata?: Row }) => {
       const db = store();

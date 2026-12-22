@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Check, Lightbulb, MessageSquareText, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, ErrorNote, Field, Modal, Spinner, timeAgo } from "./ui";
 import { Select } from "./controls";
@@ -12,7 +13,13 @@ import {
   setSupportTicketStatus,
   type SupportTicket,
 } from "@/lib/mantra/support.functions";
-import { SUPPORT_TOPICS, topicInfo, type SupportTopic } from "@/lib/mantra/support-topics";
+import { AccountSheet } from "./account-sheet";
+import {
+  SUPPORT_TOPICS,
+  topicInfo,
+  topicTips,
+  type SupportTopic,
+} from "@/lib/mantra/support-topics";
 
 export const statusLabel: Record<SupportTicket["status"], string> = {
   open: "Waiting on staff",
@@ -54,16 +61,68 @@ export function TicketList({
   );
 }
 
+/** Replies staff send all the time. They land in the box, so they can still be edited. */
+const QUICK_REPLIES: [string, string][] = [
+  [
+    "Need more info",
+    "Thanks for reaching out! Could you send your workspace name or group ID, and what you see when it goes wrong?",
+  ],
+  [
+    "Looking into it",
+    "Thanks, we're looking into this now. We'll reply here as soon as we know more.",
+  ],
+  [
+    "Reconnect the bot",
+    "Please open Integrations in your workspace, make a new link code and run /setup with it in your server. Let us know if that doesn't fix it.",
+  ],
+  ["PIN reset", "Your PIN is removed. You can sign in again now and set a new one in Settings."],
+  [
+    "All fixed",
+    "This should be fixed now. Reply here if it happens again and we'll take another look.",
+  ],
+];
+
+const dayOf = (iso: string) => new Date(iso).toDateString();
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  if (d.toDateString() === new Date().toDateString()) return "Today";
+  if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+}
+
+/** Where a ticket is: sent, answered, finished. */
+function TicketSteps({ status }: { status: SupportTicket["status"] }) {
+  const at = status === "closed" ? 2 : status === "answered" ? 1 : 0;
+  return (
+    <ol className="ticket-steps" aria-label={statusLabel[status]}>
+      {["Sent", "Staff replied", "Finished"].map((label, i) => (
+        <li
+          key={label}
+          className={i < at || at === 2 ? "is-done" : i === at ? "is-now" : ""}
+          aria-current={i === at ? "step" : undefined}
+        >
+          <span>{(i < at || at === 2) && <Check size={12} strokeWidth={3.5} />}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** One ticket's conversation, with a reply box. Used by Support Central and the admin portal. */
 export function TicketThread({
   id,
   onBack,
   asStaff = false,
+  accounts,
 }: {
   id: string;
   onBack: () => void;
   asStaff?: boolean;
+  /** Set for moderators and admins: lets them open the account behind the ticket. */
+  accounts?: { myId: string; isAdmin: boolean } | undefined;
 }) {
+  const [account, setAccount] = useState<string | null>(null);
   const load = useServerFn(getSupportTicket);
   const reply = useServerFn(replySupportTicket);
   const setStatus = useServerFn(setSupportTicketStatus);
@@ -80,9 +139,14 @@ export function TicketThread({
     client.invalidateQueries({ queryKey: ["support-tickets"] });
   };
   const send = useMutation({
-    mutationFn: () => reply({ data: { id, content: text } }),
-    onSuccess: () => {
+    mutationFn: async (close: boolean) => {
+      await reply({ data: { id, content: text } });
+      if (close) await setStatus({ data: { id, status: "closed" } });
+      return close;
+    },
+    onSuccess: (close) => {
       setText("");
+      if (close) toast.success("Replied and closed.");
       refresh();
     },
   });
@@ -121,29 +185,51 @@ export function TicketThread({
             Opened by {ticket.opener_name} {timeAgo(ticket.created_at)}
           </p>
         </div>
-        <button
-          className={`btn ${closed ? "btn-outline" : "btn-light"} btn-sm`}
-          disabled={status.isPending}
-          onClick={() => status.mutate(closed ? "open" : "closed")}
-        >
-          {closed ? "Reopen" : asStaff ? "Close ticket" : "Mark as solved"}
-        </button>
+        <div className="page-actions">
+          {asStaff && accounts && (
+            <button className="btn btn-outline btn-sm" onClick={() => setAccount(ticket.user_id)}>
+              <UserRound size={14} /> View account
+            </button>
+          )}
+          <button
+            className={`btn ${closed ? "btn-outline" : "btn-light"} btn-sm`}
+            disabled={status.isPending}
+            onClick={() => status.mutate(closed ? "open" : "closed")}
+          >
+            {closed ? "Reopen" : asStaff ? "Close ticket" : "Mark as solved"}
+          </button>
+        </div>
       </div>
+      {!asStaff && <TicketSteps status={ticket.status} />}
 
       <div className="card chat">
-        {messages.map((m) => (
-          <div key={m.id} className={`msg ${m.from_staff ? "is-staff" : ""}`}>
-            <Avatar name={m.author_name} src={m.author_avatar_url} size={34} />
-            <div>
-              <div className="msg-head">
-                <strong>{m.author_name}</strong>
-                {m.from_staff && <span className="chip chip-active">Mantra staff</span>}
-                <small className="muted">{timeAgo(m.created_at)}</small>
+        {messages.map((m, i) => {
+          // Your own side sits on the right, the other side on the left.
+          const own = m.from_staff === asStaff;
+          return (
+            <Fragment key={m.id}>
+              {(i === 0 || dayOf(messages[i - 1]!.created_at) !== dayOf(m.created_at)) && (
+                <span className="chat-day">{dayLabel(m.created_at)}</span>
+              )}
+              <div className={`msg ${m.from_staff ? "is-staff" : ""} ${own ? "is-own" : ""}`}>
+                <Avatar name={m.author_name} src={m.author_avatar_url} size={34} />
+                <div>
+                  <div className="msg-head">
+                    <strong>{m.author_name}</strong>
+                    {m.from_staff && <span className="chip chip-active">Mantra staff</span>}
+                    <small className="muted">
+                      {new Date(m.created_at).toLocaleTimeString([], {
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </small>
+                  </div>
+                  <p>{m.content}</p>
+                </div>
               </div>
-              <p>{m.content}</p>
-            </div>
-          </div>
-        ))}
+            </Fragment>
+          );
+        })}
         <div ref={end} />
       </div>
 
@@ -154,9 +240,23 @@ export function TicketThread({
           className="card composer"
           onSubmit={(e) => {
             e.preventDefault();
-            if (text.trim()) send.mutate();
+            if (text.trim()) send.mutate(false);
           }}
         >
+          {asStaff && (
+            <div className="quick-replies" role="group" aria-label="Quick replies">
+              <MessageSquareText size={15} aria-hidden="true" />
+              {QUICK_REPLIES.map(([label, body]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${body}` : body))}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -168,12 +268,25 @@ export function TicketThread({
                 e.currentTarget.form?.requestSubmit();
             }}
           />
-          <button className="btn btn-light btn-sm" disabled={!text.trim() || send.isPending}>
-            <Send size={14} /> Send
-          </button>
+          <div className="composer-actions">
+            {asStaff && !closed && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!text.trim() || send.isPending}
+                onClick={() => send.mutate(true)}
+              >
+                <Check size={14} /> Send and close
+              </button>
+            )}
+            <button className="btn btn-light btn-sm" disabled={!text.trim() || send.isPending}>
+              <Send size={14} /> Send
+            </button>
+          </div>
         </form>
       )}
       {send.error ? <ErrorNote error={send.error} /> : null}
+      {accounts && <AccountSheet userId={account} {...accounts} onClose={() => setAccount(null)} />}
     </div>
   );
 }
@@ -225,6 +338,15 @@ export function NewTicketModal({
             }))}
           />
         </Field>
+        <p className="topic-tip" key={picked}>
+          <Lightbulb size={16} aria-hidden="true" />
+          <span>
+            {topicTips[picked]}{" "}
+            <Link to="/help" className="link">
+              Open the Docs
+            </Link>
+          </span>
+        </p>
         <Field label="Subject">
           <input
             name="subject"

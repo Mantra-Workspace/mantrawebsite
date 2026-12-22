@@ -272,17 +272,15 @@ export function SortPick({
   onChange: (v: SortOrder) => void;
 }) {
   return (
-    <label className="mp-sort">
-      <ArrowDownUp size={14} />
-      <select
-        value={value}
-        aria-label="Sort order"
-        onChange={(e) => onChange(e.target.value as SortOrder)}
-      >
-        <option value="newest">Newest first</option>
-        <option value="oldest">Oldest first</option>
-      </select>
-    </label>
+    <button
+      type="button"
+      className="mp-sort"
+      title="Switch the order"
+      onClick={() => onChange(value === "newest" ? "oldest" : "newest")}
+    >
+      <ArrowDownUp size={14} className={value === "oldest" ? "is-flipped" : ""} />
+      {value === "newest" ? "Newest first" : "Oldest first"}
+    </button>
   );
 }
 

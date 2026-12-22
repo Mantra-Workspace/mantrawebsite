@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { supabasePublishableKey, supabaseUrl } from "./mantra/public-env.server";
 import { getSessionFromRequest, loadSessionUser, type SessionUser } from "./mantra/oauth.server";
 import { serviceClient } from "./mantra/service.server";
+import { activeSuspension, readModeration } from "./mantra/account-mod";
 import { LOCAL_ADMIN_ID } from "./mantra/local-dev";
 import { isLocalDevRequest, localSupabase } from "./mantra/local-dev.server";
 
@@ -12,7 +13,7 @@ import { isLocalDevRequest, localSupabase } from "./mantra/local-dev.server";
 //    Those users are read from the Supabase user directory with the service-role client,
 //    so row level security is bypassed and every workspace handler checks roles in code.
 // 2. A Supabase bearer token (email/password accounts), which keeps using RLS.
-export const requireMantraAuth = createMiddleware({ type: "function" }).server(async ({ next }) => {
+async function signedIn() {
   const request = getRequest();
 
   const session = await getSessionFromRequest(request);
@@ -22,23 +23,19 @@ export const requireMantraAuth = createMiddleware({ type: "function" }).server(a
     setResponseHeader("Cache-Control", "private, no-store");
     // Dev-only local admin session: use the seeded in-memory mock instead of Supabase.
     if (session.uid === LOCAL_ADMIN_ID && isLocalDevRequest()) {
-      return next({
-        context: {
-          supabase: localSupabase() as unknown as ReturnType<typeof serviceClient>,
-          userId: user.id,
-          user,
-          session: "cookie" as "cookie" | "supabase",
-        },
-      });
-    }
-    return next({
-      context: {
-        supabase: serviceClient(user.id),
+      return {
+        supabase: localSupabase() as unknown as ReturnType<typeof serviceClient>,
         userId: user.id,
         user,
         session: "cookie" as "cookie" | "supabase",
-      },
-    });
+      };
+    }
+    return {
+      supabase: serviceClient(user.id),
+      userId: user.id,
+      user,
+      session: "cookie" as "cookie" | "supabase",
+    };
   }
 
   const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
@@ -56,6 +53,7 @@ export const requireMantraAuth = createMiddleware({ type: "function" }).server(a
   const user: SessionUser = {
     id: su.id,
     email: su.email ?? null,
+    suspension: activeSuspension(readModeration(su.app_metadata)),
     user_metadata: (su.user_metadata ?? {}) as Record<string, unknown>,
     identities: (su.identities ?? []).map((i) => ({
       provider: i.provider,
@@ -64,12 +62,23 @@ export const requireMantraAuth = createMiddleware({ type: "function" }).server(a
     })),
   };
   setResponseHeader("Cache-Control", "private, no-store");
-  return next({
-    context: {
-      supabase: client,
-      userId: user.id,
-      user,
-      session: "supabase" as "cookie" | "supabase",
-    },
-  });
+  return {
+    supabase: client,
+    userId: user.id,
+    user,
+    session: "supabase" as "cookie" | "supabase",
+  };
+}
+
+/** The normal check. Suspended accounts are turned away. */
+export const requireMantraAuth = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  const context = await signedIn();
+  if (context.user.suspension)
+    throw new Error("Your Mantra account is suspended. Open Support Central to appeal.");
+  return next({ context });
 });
+
+/** For support tickets and the inbox only: suspended people can still read those and appeal. */
+export const requireMantraAuthAllowSuspended = createMiddleware({ type: "function" }).server(
+  async ({ next }) => next({ context: await signedIn() }),
+);

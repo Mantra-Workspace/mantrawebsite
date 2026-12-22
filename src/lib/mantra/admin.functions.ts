@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { hasSiteRole, isPlatformAdmin } from "./access.server";
+import { hasSiteRole, isPlatformAdmin, siteRoleOf } from "./access.server";
+import { activeSuspension, readModeration } from "./account-mod";
 import { serviceClient } from "./service.server";
 
 // Every function here checks platform admin status itself. For Supabase-token sessions the
@@ -76,6 +77,9 @@ export type AdminUser = {
   created_at: string;
   last_sign_in_at: string | null;
   site_role: SiteRole;
+  email: string | null;
+  suspended: boolean;
+  warnings: number;
 };
 export type AdminWorkspace = {
   id: string;
@@ -167,103 +171,85 @@ export const adminUsers = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(search)
   .handler(async ({ context, data }) => {
-    if (context.session === "cookie") {
-      if (!(await hasSiteRole(context.supabase, context.userId, "moderator")))
-        notAdmin();
-      const db = context.supabase;
-      const searchText = data.search.toLowerCase();
-      const [usersRes, profilesRes, adminsRes, staffRes] = await Promise.all([
-        db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-        db.from("profiles").select("*"),
-        db.from("platform_admins").select("user_id"),
-        db.from("site_staff").select("user_id, role"),
-      ]);
-      const profiles = new Map(
-        (
-          (profilesRes.data ?? []) as {
-            id: string;
-            display_name: string | null;
-            avatar_url: string | null;
-            roblox_username: string | null;
-          }[]
-        ).map((p) => [p.id, p]),
-      );
-      const admins = new Set(
-        ((adminsRes.data ?? []) as { user_id: string }[]).map((a) => a.user_id),
-      );
-      const staff = new Map(
-        ((staffRes.data ?? []) as { user_id: string; role: "moderator" | "staff" }[]).map((s) => [
-          s.user_id,
-          s.role,
-        ]),
-      );
-      const users = (usersRes.data?.users ?? []) as {
-        id: string;
-        created_at: string;
-        last_sign_in_at?: string | null;
-        user_metadata?: Record<string, unknown>;
-      }[];
-      const rows: AdminUser[] = users
-        // Accounts merged into another one at sign-in are empty leftovers: no name, no
-        // provider, nothing they own. They showed up as "Unnamed", so leave them out.
-        .filter((u) => !(u.user_metadata ?? {})["merged_into"])
-        .map((u) => {
-          const p = profiles.get(u.id);
-          const m = u.user_metadata ?? {};
-          const providers: string[] = [];
-          if (m["discord_id"]) providers.push("discord");
-          if (m["roblox_id"]) providers.push("roblox");
-          const siteRole: SiteRole = admins.has(u.id) ? "admin" : (staff.get(u.id) ?? null);
-          return {
-            id: u.id,
-            display_name:
-              p?.display_name ??
-              [m["full_name"], m["discord_name"], m["roblox_username"], m["roblox_name"]].find(
-                (v): v is string => typeof v === "string" && v.trim() !== "",
-              ) ??
-              null,
-            avatar_url: p?.avatar_url ?? (m["avatar_url"] as string | undefined) ?? null,
-            roblox_username: p?.roblox_username ?? null,
-            plan: (p as { plan?: AdminUser["plan"] } | undefined)?.plan ?? "free",
-            providers,
-            created_at: u.created_at,
-            last_sign_in_at: u.last_sign_in_at ?? null,
-            site_role: siteRole,
-          };
-        })
-        .filter(
-          (u) =>
-            !searchText ||
-            (u.display_name ?? "").toLowerCase().includes(searchText) ||
-            (u.roblox_username ?? "").toLowerCase().includes(searchText) ||
-            u.id === data.search,
-        )
-        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
-        .slice(0, 200);
-      return rows;
-    }
-    const { data: rows, error } = await context.supabase.rpc("mantra_admin_users", {
-      p_search: data.search,
-    });
-    if (error) fail(error);
-    const list = (rows ?? []) as AdminUser[];
-    // The database function does not return the account plan yet, so read it from profiles.
-    const { data: planRows } = list.length
-      ? await context.supabase
-          .from("profiles")
-          .select("id, plan")
-          .in(
-            "id",
-            list.map((u) => u.id),
-          )
-      : { data: [] };
-    const plans = new Map(
-      ((planRows ?? []) as { id: string; plan?: string | null }[]).map((row) => [
-        row.id,
-        row.plan,
+    const viewer = await siteRoleOf(context.supabase, context.userId);
+    if (viewer !== "admin" && viewer !== "moderator") notAdmin();
+    const db = serviceClient();
+    const searchText = data.search.toLowerCase();
+    const [usersRes, profilesRes, adminsRes, staffRes] = await Promise.all([
+      db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      db.from("profiles").select("*"),
+      db.from("platform_admins").select("user_id"),
+      db.from("site_staff").select("user_id, role"),
+    ]);
+    const profiles = new Map(
+      (
+        (profilesRes.data ?? []) as {
+          id: string;
+          display_name: string | null;
+          avatar_url: string | null;
+          roblox_username: string | null;
+        }[]
+      ).map((p) => [p.id, p]),
+    );
+    const admins = new Set(((adminsRes.data ?? []) as { user_id: string }[]).map((a) => a.user_id));
+    const staff = new Map(
+      ((staffRes.data ?? []) as { user_id: string; role: "moderator" | "staff" }[]).map((s) => [
+        s.user_id,
+        s.role,
       ]),
     );
-    return list.map((u) => ({ ...u, plan: plans.get(u.id) ?? u.plan ?? "free" }));
+    const users = (usersRes.data?.users ?? []) as {
+      id: string;
+      created_at: string;
+      email?: string | null;
+      last_sign_in_at?: string | null;
+      user_metadata?: Record<string, unknown>;
+      app_metadata?: Record<string, unknown>;
+    }[];
+    const rows: AdminUser[] = users
+      // Accounts merged into another one at sign-in are empty leftovers: no name, no
+      // provider, nothing they own. They showed up as "Unnamed", so leave them out.
+      .filter((u) => !(u.user_metadata ?? {})["merged_into"])
+      .map((u) => {
+        const p = profiles.get(u.id);
+        const m = u.user_metadata ?? {};
+        const mod = readModeration(u.app_metadata);
+        const providers: string[] = [];
+        if (m["discord_id"]) providers.push("discord");
+        if (m["roblox_id"]) providers.push("roblox");
+        const siteRole: SiteRole = admins.has(u.id) ? "admin" : (staff.get(u.id) ?? null);
+        return {
+          id: u.id,
+          display_name:
+            p?.display_name ??
+            [m["full_name"], m["discord_name"], m["roblox_username"], m["roblox_name"]].find(
+              (v): v is string => typeof v === "string" && v.trim() !== "",
+            ) ??
+            null,
+          avatar_url: p?.avatar_url ?? (m["avatar_url"] as string | undefined) ?? null,
+          roblox_username: p?.roblox_username ?? null,
+          plan: (p as { plan?: AdminUser["plan"] } | undefined)?.plan ?? "free",
+          providers,
+          created_at: u.created_at,
+          last_sign_in_at: u.last_sign_in_at ?? null,
+          site_role: siteRole,
+          // Email accounts often have no name, so admins need the address to tell them apart.
+          email: viewer === "admin" ? (u.email ?? null) : null,
+          suspended: !!activeSuspension(mod),
+          warnings: mod.log.filter((e) => e.kind === "warn").length,
+        };
+      })
+      .filter(
+        (u) =>
+          !searchText ||
+          (u.display_name ?? "").toLowerCase().includes(searchText) ||
+          (u.roblox_username ?? "").toLowerCase().includes(searchText) ||
+          (u.email ?? "").toLowerCase().includes(searchText) ||
+          u.id === data.search,
+      )
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+      .slice(0, 200);
+    return rows;
   });
 
 export const adminWorkspaces = createServerFn({ method: "GET" })
@@ -271,8 +257,7 @@ export const adminWorkspaces = createServerFn({ method: "GET" })
   .inputValidator(search)
   .handler(async ({ context, data }) => {
     if (context.session === "cookie") {
-      if (!(await hasSiteRole(context.supabase, context.userId, "moderator")))
-        notAdmin();
+      if (!(await hasSiteRole(context.supabase, context.userId, "moderator"))) notAdmin();
       const db = context.supabase;
       const searchText = data.search.toLowerCase();
       const [wsRes, profilesRes] = await Promise.all([

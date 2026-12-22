@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, CircleHelp, PenLine, Trash2 } from "lucide-react";
+import { Check, CircleHelp, PenLine, TriangleAlert } from "lucide-react";
 
 // Mantra's own versions of the browser's built-in bits: the "are you sure" dialog,
 // checkboxes and the "save changes" bar. Big rounded blocks, black buttons, one easing curve.
@@ -76,41 +76,63 @@ export function ConfirmHost() {
     if (!pending) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") done(false);
-      if (e.key === "Enter" && !input?.multiline) done(true);
+      // A focused button handles Enter itself, so Enter on Cancel cancels.
+      if (e.key === "Enter" && input && !input.multiline && e.target instanceof HTMLInputElement) {
+        e.preventDefault();
+        done(true);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
   if (!pending) return null;
+  const match = input?.match;
+  const matched = match !== undefined && text.trim() === match;
   return createPortal(
     <div className={`blk-backdrop ${leaving ? "is-leaving" : ""}`} onMouseDown={() => done(false)}>
       <div
-        className="blk-sheet blk-confirm"
+        className="blk-sheet terms-sheet ask-sheet"
         role="alertdialog"
         aria-modal="true"
         aria-label={pending.title}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <span
-          className={`blk-confirm-icon ${pending.danger ? "is-danger" : ""}`}
-          aria-hidden="true"
-        >
+        <span className={`terms-pill ask-pill ${pending.danger ? "is-danger" : ""}`}>
           {pending.danger ? (
-            <Trash2 size={22} />
+            <TriangleAlert size={16} />
           ) : input ? (
-            <PenLine size={22} />
+            <PenLine size={16} />
           ) : (
-            <CircleHelp size={22} />
+            <CircleHelp size={16} />
           )}
+          {pending.danger ? "Careful" : input ? "Your answer" : "Just checking"}
         </span>
         <h2>{pending.title}</h2>
-        {pending.body && <p>{pending.body}</p>}
+        {pending.body && <p className="ask-text">{pending.body}</p>}
         {input &&
-          (input.multiline ? (
+          (match !== undefined ? (
+            <label className={`ask-match ${matched ? "is-matched" : ""}`}>
+              <span>
+                Type <b>{match}</b> to confirm
+              </span>
+              <input
+                className="blk-input"
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                value={text}
+                maxLength={input.maxLength ?? 200}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <Check size={20} strokeWidth={3} aria-hidden="true" />
+            </label>
+          ) : input.multiline ? (
             <textarea
               className="blk-input"
               rows={3}
               autoFocus
+              aria-label={pending.title}
               value={text}
               maxLength={input.maxLength ?? 500}
               placeholder={input.placeholder}
@@ -120,25 +142,29 @@ export function ConfirmHost() {
             <input
               className="blk-input"
               autoFocus
+              aria-label={pending.title}
               value={text}
               maxLength={input.maxLength ?? 200}
-              placeholder={input.placeholder ?? input.match}
+              placeholder={input.placeholder}
               onChange={(e) => setText(e.target.value)}
             />
           ))}
-        <div className="blk-actions">
-          <button className="blk-btn blk-btn-soft" onClick={() => done(false)}>
-            {pending.cancelLabel ?? "Cancel"}
-          </button>
-          <button
-            className={`blk-btn ${pending.danger ? "blk-btn-danger" : ""}`}
-            onClick={() => done(true)}
-            disabled={blocked}
-            autoFocus={!input}
-          >
-            {pending.confirmLabel ?? (input ? "Save" : "Yes, continue")}
-          </button>
-        </div>
+        <button
+          className={`blk-btn blk-btn-block terms-agree ${pending.danger ? "blk-btn-danger" : ""}`}
+          onClick={() => done(true)}
+          disabled={blocked}
+          autoFocus={!input && !pending.danger}
+        >
+          {pending.confirmLabel ?? (input ? "Save" : "Yes, continue")}
+        </button>
+        <button
+          type="button"
+          className="pin-sheet-cancel"
+          onClick={() => done(false)}
+          autoFocus={!input && !!pending.danger}
+        >
+          {pending.cancelLabel ?? "Cancel"}
+        </button>
       </div>
     </div>,
     document.body,

@@ -10,9 +10,11 @@ import {
   Home,
   LayoutGrid,
   Menu,
+  Pin,
   Plus,
   Sparkles,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { MantraLoader } from "@/components/mantra/motion";
@@ -25,6 +27,7 @@ import {
   portalsFor,
   preferredPortal,
   type PortalId,
+  type PortalPage,
 } from "@/components/mantra/portals";
 import { usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
 import { planLabel } from "@/lib/mantra/site.functions";
@@ -104,15 +107,66 @@ function WorkspaceLayout() {
       ...(first.search ? { search: first.search as never } : {}),
     });
   };
-  // The phone tab bar follows the open portal: its first pages, plus the overview for staff.
+  // Pinned pages: one list per workspace, kept in this browser.
+  const [pins, togglePin] = usePins(workspaceId);
+  const pinned = pins
+    .map((key) => portals.flatMap((p) => p.pages).find((pg) => pinKey(pg) === key))
+    .filter((pg) => !!pg);
+  const pageLink = (item: PortalPage, portal?: PortalId) => {
+    const key = pinKey(item);
+    const active = sub === item.to && (item.search?.["tab"] ?? null) === (search["tab"] ?? null);
+    const on = pins.includes(key);
+    return (
+      <div className="side-line" key={key}>
+        <Link
+          to={`/w/$workspaceId/${item.to}` as "/w/$workspaceId"}
+          params={{ workspaceId }}
+          {...(item.search ? { search: item.search as never } : {})}
+          onClick={() => portal && setPortal(portal)}
+          className={`side-item ${active ? "is-active" : ""}`}
+          aria-current={active ? "page" : undefined}
+        >
+          <item.icon size={16} />
+          <span className="side-item-text">
+            <span>{item.label}</span>
+            <small>{item.hint}</small>
+          </span>
+          {item.badge && (summary.data?.[item.badge] ?? 0) > 0 && (
+            <span className="side-badge">{summary.data?.[item.badge]}</span>
+          )}
+        </Link>
+        <button
+          type="button"
+          className={`side-pin ${on ? "is-on" : ""}`}
+          aria-pressed={on}
+          aria-label={on ? `Unpin ${item.label}` : `Pin ${item.label}`}
+          title={on ? "Unpin" : "Pin to the top"}
+          onClick={() => togglePin(key)}
+        >
+          <Pin size={13} />
+        </button>
+      </div>
+    );
+  };
+  // The phone tab bar shows your pinned pages. With none, it follows the open portal: its first pages, plus the overview for staff.
   const tabItems: {
     to: string;
     label: string;
     icon: typeof Home;
     search?: Record<string, string>;
     badge?: number;
-  }[] =
-    !current || current.id === homePortal
+  }[] = pinned.length
+    ? [
+        { to: "", label: "Home", icon: Home },
+        ...pinned.slice(0, 3).map((pg) => ({
+          to: pg.to,
+          label: pg.tab ?? pg.label,
+          icon: pg.icon,
+          ...(pg.search ? { search: pg.search } : {}),
+          badge: pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0,
+        })),
+      ]
+    : !current || current.id === homePortal
       ? [
           { to: "", label: "Home", icon: Home },
           ...(current?.pages ?? []).slice(0, 3).map((pg) => ({
@@ -158,6 +212,12 @@ function WorkspaceLayout() {
                 </span>
               </Link>
             </div>
+            {pinned.length > 0 && (
+              <div className="side-group">
+                <span className="side-label">Pinned</span>
+                {pinned.map((pg) => pageLink(pg))}
+              </div>
+            )}
             {portals.length > 1 && current && (
               <div className="side-group portal-list" role="group" aria-label="Portals">
                 <span className="side-label">Portals</span>
@@ -187,30 +247,7 @@ function WorkspaceLayout() {
             {current && (
               <div className="side-group side-portal-pages" key={current.id}>
                 <span className="side-label">{current.short} pages</span>
-                {current.pages.map((item) => {
-                  const active =
-                    sub === item.to && (item.search?.["tab"] ?? null) === (search["tab"] ?? null);
-                  return (
-                    <Link
-                      key={`${item.to}${item.search?.["tab"] ?? ""}`}
-                      to={`/w/$workspaceId/${item.to}` as "/w/$workspaceId"}
-                      params={{ workspaceId }}
-                      {...(item.search ? { search: item.search as never } : {})}
-                      onClick={() => setPortal(current.id)}
-                      className={`side-item ${active ? "is-active" : ""}`}
-                      aria-current={active ? "page" : undefined}
-                    >
-                      <item.icon size={16} />
-                      <span className="side-item-text">
-                        <span>{item.label}</span>
-                        <small>{item.hint}</small>
-                      </span>
-                      {item.badge && (summary.data?.[item.badge] ?? 0) > 0 && (
-                        <span className="side-badge">{summary.data?.[item.badge]}</span>
-                      )}
-                    </Link>
-                  );
-                })}
+                {current.pages.map((item) => pageLink(item, current.id))}
               </div>
             )}
           </nav>
@@ -338,6 +375,37 @@ function WorkspaceLayout() {
       </div>
     </>
   );
+}
+
+const pinKey = (p: { to: string; search?: Record<string, string> }) =>
+  `${p.to}:${p.search?.["tab"] ?? ""}`;
+const MAX_PINS = 5;
+
+function usePins(workspaceId: string) {
+  const [pins, setPins] = useState<string[]>([]);
+  const store = `mantra:pins:${workspaceId}`;
+  useEffect(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(store) ?? "[]");
+      setPins(Array.isArray(saved) ? saved.filter((v) => typeof v === "string") : []);
+    } catch {
+      setPins([]);
+    }
+  }, [store]);
+  const toggle = (key: string) => {
+    if (!pins.includes(key) && pins.length >= MAX_PINS) {
+      toast.error(`You can pin ${MAX_PINS} pages. Unpin one first.`);
+      return;
+    }
+    const next = pins.includes(key) ? pins.filter((k) => k !== key) : [...pins, key];
+    setPins(next);
+    try {
+      localStorage.setItem(store, JSON.stringify(next));
+    } catch {
+      /* private browsing: the pin lasts until the page closes */
+    }
+  };
+  return [pins, toggle] as const;
 }
 
 function WorkspaceSwitcher({ current }: { current: string }) {

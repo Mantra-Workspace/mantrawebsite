@@ -265,7 +265,24 @@ function SessionsPage() {
           ws={ws}
           open={open}
           onClose={() => setOpen(false)}
-          save={(values, done) => save.mutate({ values }, { onSuccess: done })}
+          save={(rows, done) => {
+            void (async () => {
+              let saved = 0;
+              try {
+                for (const values of rows) {
+                  await save.mutateAsync({ values });
+                  saved++;
+                }
+                done();
+              } catch {
+                // The hook already showed what went wrong. Say how far it got.
+                if (saved) {
+                  toast.info(`${saved} of ${rows.length} were scheduled before it stopped.`);
+                  setOpen(false);
+                }
+              }
+            })();
+          }}
           busy={save.isPending}
           defaultDay={tab === "calendar" ? day : dateKey(new Date())}
         />
@@ -526,7 +543,7 @@ function NewSessionModal({
   ws: WorkspaceSummary;
   open: boolean;
   onClose: () => void;
-  save: (values: Record<string, unknown>, done: () => void) => void;
+  save: (sessions: Record<string, unknown>[], done: () => void) => void;
   busy: boolean;
   defaultDay: string;
 }) {
@@ -538,6 +555,7 @@ function NewSessionModal({
   const [date, setDate] = useState(defaultDay);
   const [time, setTime] = useState("18:00");
   const [duration, setDuration] = useState("60");
+  const [weeks, setWeeks] = useState("1");
   const [host, setHost] = useState<string>(user?.id ?? "__none");
   const t = types.find((x) => x.name === kind) ?? types[0];
   const memberOptions = (members.data ?? []).map((m) => ({
@@ -564,30 +582,38 @@ function NewSessionModal({
               : (hostMember?.roblox_username ??
                 hostMember?.display_name ??
                 (host === user?.id ? name : null));
+          const count = Number(weeks);
           save(
-            {
-              title: f.get("title"),
-              kind,
-              starts_at: starts.toISOString(),
-              duration_minutes: Number(duration),
-              host_name: hostName,
-              host_user_id: host === "__none" ? null : host,
-              description: String(f.get("description") || "") || null,
-              status: "scheduled",
-              slots: (t?.slots ?? []).flatMap((s) =>
-                Array.from({ length: s.count }, () => ({
-                  name: s.name,
-                  user_id: null,
-                  member_name: null,
-                })),
-              ),
-            },
+            Array.from({ length: count }, (_, week) => {
+              // Move the calendar day, not 7 x 24 hours, so clock changes don't shift the time.
+              const at = new Date(starts);
+              at.setDate(at.getDate() + week * 7);
+              return {
+                title: f.get("title"),
+                kind,
+                starts_at: at.toISOString(),
+                duration_minutes: Number(duration),
+                host_name: hostName,
+                host_user_id: host === "__none" ? null : host,
+                description: String(f.get("description") || "") || null,
+                status: "scheduled",
+                slots: (t?.slots ?? []).flatMap((s) =>
+                  Array.from({ length: s.count }, () => ({
+                    name: s.name,
+                    user_id: null,
+                    member_name: null,
+                  })),
+                ),
+              };
+            }),
             () => {
               onClose();
               toast.success(
-                slotCount
-                  ? `Scheduled. ${slotCount} slot${slotCount === 1 ? " is" : "s are"} open for sign-ups.`
-                  : "Session scheduled.",
+                count > 1
+                  ? `Scheduled ${count} sessions, one each week.`
+                  : slotCount
+                    ? `Scheduled. ${slotCount} slot${slotCount === 1 ? " is" : "s are"} open for sign-ups.`
+                    : "Session scheduled.",
               );
             },
           );
@@ -630,14 +656,30 @@ function NewSessionModal({
             <TimeSelect value={time} onChange={setTime} />
           </Field>
         </div>
-        <Field label="Host" block>
-          <Select
-            label="Host"
-            value={host}
-            onChange={setHost}
-            options={[{ value: "__none", label: "No host yet" }, ...memberOptions]}
-          />
-        </Field>
+        <div className="form-row">
+          <Field label="Repeat" block>
+            <Select
+              label="Repeat"
+              value={weeks}
+              onChange={setWeeks}
+              searchable={false}
+              options={[
+                { value: "1", label: "Just once" },
+                { value: "2", label: "Weekly, 2 weeks" },
+                { value: "4", label: "Weekly, 4 weeks" },
+                { value: "8", label: "Weekly, 8 weeks" },
+              ]}
+            />
+          </Field>
+          <Field label="Host" block>
+            <Select
+              label="Host"
+              value={host}
+              onChange={setHost}
+              options={[{ value: "__none", label: "No host yet" }, ...memberOptions]}
+            />
+          </Field>
+        </div>
         {t && t.slots.length > 0 && (
           <p className="field-hint">
             Comes with {t.slots.map((s) => `${s.count} ${s.name.toLowerCase()}`).join(" and ")} slot

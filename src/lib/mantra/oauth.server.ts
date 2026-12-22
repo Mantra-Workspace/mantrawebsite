@@ -1,3 +1,4 @@
+import { activeSuspension, readModeration, type Suspension } from "./account-mod";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "./public-env.server";
 import { hasPin } from "./pin.server";
@@ -14,6 +15,7 @@ export type SessionUser = {
   id: string;
   email: string | null;
   user_metadata: Record<string, unknown>;
+  suspension: Suspension | null;
   identities: { provider: string; id: string; identity_data?: { [key: string]: unknown } }[];
 };
 
@@ -177,6 +179,7 @@ export async function loadSessionUser(uid: string): Promise<SessionUser | null> 
       id: lu.id,
       email: lu.email,
       user_metadata: meta,
+      suspension: null,
       identities: [
         { provider: "discord", id: discordId, identity_data: { preferred_username: meta["discord_name"], full_name: meta["full_name"] } },
         { provider: "custom:roblox", id: robloxId, identity_data: { preferred_username: meta["roblox_username"], sub: robloxId, name: meta["roblox_username"] } },
@@ -207,7 +210,13 @@ export async function loadSessionUser(uid: string): Promise<SessionUser | null> 
       identity_data: { preferred_username: name, sub: robloxId, name },
     });
   }
-  return { id: u.id, email: u.email ?? null, user_metadata: meta, identities };
+  return {
+    id: u.id,
+    email: u.email ?? null,
+    user_metadata: meta,
+    suspension: activeSuspension(readModeration(u.app_metadata)),
+    identities,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

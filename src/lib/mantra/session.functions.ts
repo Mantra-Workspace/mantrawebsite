@@ -12,6 +12,7 @@ import {
   sessionCookieHeader,
 } from "./oauth.server";
 import { checkPin } from "./pin.server";
+import { activeSuspension, readModeration, type Suspension } from "./account-mod";
 import {
   LOCAL_ADMIN_EMAIL,
   LOCAL_ADMIN_ID,
@@ -48,6 +49,7 @@ export type SessionUserInfo = {
   email: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   user_metadata: { [key: string]: any };
+  suspension: Suspension | null;
 };
 
 /** The signed-in user from our own session cookie, or from a Supabase session (email login). */
@@ -64,6 +66,7 @@ export const getSessionUser = createServerFn({ method: "GET" }).handler(async ()
             id: user.id,
             email: user.email,
             user_metadata: user.user_metadata as { [key: string]: unknown },
+            suspension: user.suspension,
           } satisfies SessionUserInfo,
         };
       }
@@ -81,6 +84,7 @@ export const getSessionUser = createServerFn({ method: "GET" }).handler(async ()
             id: data.user.id,
             email: data.user.email ?? null,
             user_metadata: (data.user.user_metadata ?? {}) as { [key: string]: unknown },
+            suspension: activeSuspension(readModeration(data.user.app_metadata)),
           } satisfies SessionUserInfo,
         };
       }

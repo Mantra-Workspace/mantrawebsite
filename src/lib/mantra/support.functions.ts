@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireMantraAuth } from "../mantra-auth.server";
+import { requireMantraAuth, requireMantraAuthAllowSuspended } from "../mantra-auth.server";
 import { SUPPORT_TOPICS, type SupportTopic } from "./support-topics";
 import { hasSiteRole, requireSiteRole } from "./access.server";
 import { serviceClient } from "./service.server";
@@ -85,7 +85,7 @@ export const submitPlanInquiry = createServerFn({ method: "POST" })
   });
 
 export const listSupportTickets = createServerFn({ method: "GET" })
-  .middleware([requireMantraAuth])
+  .middleware([requireMantraAuthAllowSuspended])
   .inputValidator(z.object({ scope: z.enum(["mine", "all"]) }))
   .handler(async ({ context, data }) => {
     if (data.scope === "all") await requireSiteRole(context.supabase, context.userId, "staff");
@@ -102,7 +102,7 @@ export const listSupportTickets = createServerFn({ method: "GET" })
   });
 
 export const openSupportTicket = createServerFn({ method: "POST" })
-  .middleware([requireMantraAuth])
+  .middleware([requireMantraAuthAllowSuspended])
   .inputValidator(
     z.object({
       topic: z.enum(SUPPORT_TOPICS),
@@ -120,6 +120,8 @@ export const openSupportTicket = createServerFn({ method: "POST" })
       opener_avatar_url: me.avatar,
       topic: data.topic,
       subject: data.subject,
+      status: "open",
+      updated_at: new Date().toISOString(),
     });
     if (t.error) fail(t.error, "Your ticket could not be sent.");
     const m = await context.supabase.from("support_messages").insert({
@@ -135,7 +137,7 @@ export const openSupportTicket = createServerFn({ method: "POST" })
   });
 
 export const getSupportTicket = createServerFn({ method: "GET" })
-  .middleware([requireMantraAuth])
+  .middleware([requireMantraAuthAllowSuspended])
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ context, data }) => {
     const [t, m] = await Promise.all([
@@ -155,7 +157,7 @@ export const getSupportTicket = createServerFn({ method: "GET" })
   });
 
 export const replySupportTicket = createServerFn({ method: "POST" })
-  .middleware([requireMantraAuth])
+  .middleware([requireMantraAuthAllowSuspended])
   .inputValidator(z.object({ id: z.string().uuid(), content: z.string().trim().min(1).max(4000) }))
   .handler(async ({ context, data }) => {
     const { data: t } = await context.supabase
@@ -189,7 +191,7 @@ export const replySupportTicket = createServerFn({ method: "POST" })
   });
 
 export const setSupportTicketStatus = createServerFn({ method: "POST" })
-  .middleware([requireMantraAuth])
+  .middleware([requireMantraAuthAllowSuspended])
   .inputValidator(z.object({ id: z.string().uuid(), status: z.enum(["open", "closed"]) }))
   .handler(async ({ context, data }) => {
     const { data: own } = await context.supabase

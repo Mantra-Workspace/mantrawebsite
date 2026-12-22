@@ -22,6 +22,7 @@ import {
   Modal,
   PageHeader,
   Spinner,
+  Toggle,
   formatMinutes,
   timeAgo,
 } from "@/components/mantra/ui";
@@ -676,16 +677,17 @@ function ReportSection({ ws }: { ws: NonNullable<ReturnType<typeof useWorkspace>
               run.mutate(cur);
             }}
           >
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={cur.enabled}
-                onChange={(e) => setEnabled(e.target.checked)}
-              />
+            <div className="switch-line">
               <span>
                 <strong>Send a weekly report</strong>
+                <small>Mantra posts it to the channel below on the day you pick.</small>
               </span>
-            </label>
+              <Toggle
+                checked={cur.enabled}
+                onChange={(on) => setEnabled(on)}
+                label="Send a weekly report"
+              />
+            </div>
             <div className="form-row">
               <Field label="Discord channel" hint="Where the report is posted.">
                 <select
