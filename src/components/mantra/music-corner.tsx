@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Field, Toggle } from "./ui";
 import { SaveBar } from "./blocks";
 import { useUpdateWorkspace } from "@/lib/mantra/hooks";
+import { isWebLink } from "@/lib/mantra/safe-url";
 import type { MusicTrack, WorkspaceSummary } from "@/lib/mantra/types";
 
 /** The song for today: everyone sees the same one, and it changes at midnight. */
@@ -94,7 +95,7 @@ export function MusicCornerCard({ ws }: { ws: WorkspaceSummary }) {
           <strong>{t.title}</strong>
           <small>{t.artist}</small>
         </div>
-        <a className="btn btn-light btn-sm" href={url} target="_blank" rel="noreferrer">
+        <a className="btn btn-light btn-sm" href={isWebLink(url) ? url : undefined} target="_blank" rel="noreferrer">
           {spotify ? "Play on Spotify" : "Listen"} <ExternalLink size={13} />
         </a>
       </div>

@@ -2,9 +2,17 @@ import { activeSuspension, readModeration, type Suspension } from "./account-mod
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "./public-env.server";
 import { hasPin } from "./pin.server";
-import { hasBoth, LINKS_KEY, readLinks, trustedIds, trustedMetadata, type Links } from "./connected";
+import {
+  hasBoth,
+  LINKS_KEY,
+  readLinks,
+  trustedIds,
+  trustedMetadata,
+  type Links,
+} from "./connected";
 import { LOCAL_ADMIN_ID } from "./local-dev";
 import { localAdminUser } from "./local-dev.server";
+import { safePath } from "./safe-url";
 
 // First-party OAuth (Discord + Roblox) and our own signed session cookie.
 // Supabase is used only as the data store (users, profiles, workspaces); Supabase Auth
@@ -39,12 +47,12 @@ function env(name: string) {
 }
 
 function sessionSecret() {
-  return (
-    env("MANTRA_SESSION_SECRET") ??
-    env("SUPABASE_SERVICE_ROLE_KEY") ??
-    env("SUPABASE_JWT_SECRET") ??
-    "mantra-dev-session-secret"
-  );
+  const secret =
+    env("MANTRA_SESSION_SECRET") ?? env("SUPABASE_SERVICE_ROLE_KEY") ?? env("SUPABASE_JWT_SECRET");
+  if (secret) return secret;
+  // Anyone can read this file, so a built-in secret would let them sign in as anybody.
+  if (process.env["NODE_ENV"] === "development") return "mantra-dev-session-secret";
+  throw new Error("The server is missing MANTRA_SESSION_SECRET.");
 }
 
 function service() {
@@ -90,23 +98,31 @@ async function hmac(value: string) {
   return b64url(new Uint8Array(sig));
 }
 
-async function signPayload(payload: unknown) {
+/**
+ * What a signed value is for. It is part of the signature, so the cookie for a half-finished
+ * sign-in can never be passed off as a session.
+ */
+type Purpose = "session" | "pending" | "oauth";
+const signature = (purpose: Purpose, body: string) =>
+  hmac(purpose === "session" ? body : `${purpose}:${body}`);
+
+async function signPayload<T extends { exp: number }>(purpose: Purpose, payload: T) {
   const body = b64urlEncode(JSON.stringify(payload));
-  return `${body}.${await hmac(body)}`;
+  return `${body}.${await signature(purpose, body)}`;
 }
 
-async function verifyPayload<T>(token: string | undefined): Promise<T | null> {
+async function verifyPayload<T>(purpose: Purpose, token: string | undefined): Promise<T | null> {
   if (!token) return null;
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
-  const expected = await hmac(body);
+  const expected = await signature(purpose, body);
   if (expected.length !== sig.length) return null;
   let diff = 0;
   for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
   if (diff !== 0) return null;
   try {
     const data = JSON.parse(b64urlDecode(body)) as T & { exp?: number };
-    if (typeof data.exp === "number" && data.exp < Date.now()) return null;
+    if (typeof data.exp !== "number" || data.exp < Date.now()) return null;
     return data;
   } catch {
     return null;
@@ -149,18 +165,45 @@ function cookie(name: string, value: string, maxAge: number, request: Request) {
   return parts.join("; ");
 }
 
-type SessionPayload = { uid: string; provider: Provider; exp: number };
+type SessionPayload = { uid: string; provider: Provider; exp: number; iat?: number };
 
 export async function getSessionFromRequest(request: Request): Promise<SessionPayload | null> {
   const token = parseCookies(request)[SESSION_COOKIE];
-  const data = await verifyPayload<SessionPayload>(token);
-  if (!data?.uid) return null;
+  const data = await verifyPayload<SessionPayload>("session", token);
+  if (!data || typeof data.uid !== "string" || !data.uid) return null;
+  if (data.provider !== "discord" && data.provider !== "roblox") return null;
+  // Values signed before sessions had their own signature: a half-done sign-in is not a session.
+  if ("step" in data || "state" in data) return null;
   return data;
 }
 
+/** When a session was made. Older cookies don't say, but they always last the same time. */
+export const sessionIssuedAt = (s: { exp: number; iat?: number }) =>
+  s.iat ?? s.exp - SESSION_DAYS * 86400000;
+
+/** Login record key: sessions made before this moment no longer count. */
+export const SESSIONS_AFTER_KEY = "mantra_sessions_after";
+
+export function sessionRevoked(appMetadata: unknown, issuedAt: number) {
+  const after = (appMetadata as Record<string, unknown> | null | undefined)?.[SESSIONS_AFTER_KEY];
+  return typeof after === "number" && issuedAt < after;
+}
+
+/** Signs an account out on every device. Give the current browser a new session afterwards. */
+export async function endAllSessions(uid: string) {
+  const admin = service();
+  const { data, error } = await admin.auth.admin.getUserById(uid);
+  if (error || !data.user) throw new Error("Please sign in again.");
+  const { error: upError } = await admin.auth.admin.updateUserById(uid, {
+    app_metadata: { ...(data.user.app_metadata ?? {}), [SESSIONS_AFTER_KEY]: Date.now() },
+  });
+  if (upError) throw new Error("That didn't save. Try again.");
+}
+
 export async function sessionCookieHeader(uid: string, provider: Provider, request: Request) {
-  const exp = Date.now() + SESSION_DAYS * 86400000;
-  const token = await signPayload({ uid, provider, exp });
+  const iat = Date.now();
+  const exp = iat + SESSION_DAYS * 86400000;
+  const token = await signPayload("session", { uid, provider, iat, exp } satisfies SessionPayload);
   return cookie(SESSION_COOKIE, token, SESSION_DAYS * 86400, request);
 }
 
@@ -168,8 +211,12 @@ export function clearSessionCookieHeader(request: Request) {
   return cookie(SESSION_COOKIE, "", 0, request);
 }
 
-/** Loads the signed-in user from the Supabase user directory and rebuilds their linked identities. */
-export async function loadSessionUser(uid: string): Promise<SessionUser | null> {
+/**
+ * Loads the signed-in user from the Supabase user directory and rebuilds their linked identities.
+ * Null when the account is gone, or has been signed out everywhere since this session was made.
+ */
+export async function loadSessionUser(session: SessionPayload): Promise<SessionUser | null> {
+  const { uid } = session;
   // Dev-only local admin. Never active in a production build.
   if (uid === LOCAL_ADMIN_ID && process.env["NODE_ENV"] === "development") {
     const lu = localAdminUser();
@@ -182,8 +229,20 @@ export async function loadSessionUser(uid: string): Promise<SessionUser | null> 
       user_metadata: meta,
       suspension: null,
       identities: [
-        { provider: "discord", id: discordId, identity_data: { preferred_username: meta["discord_name"], full_name: meta["full_name"] } },
-        { provider: "custom:roblox", id: robloxId, identity_data: { preferred_username: meta["roblox_username"], sub: robloxId, name: meta["roblox_username"] } },
+        {
+          provider: "discord",
+          id: discordId,
+          identity_data: { preferred_username: meta["discord_name"], full_name: meta["full_name"] },
+        },
+        {
+          provider: "custom:roblox",
+          id: robloxId,
+          identity_data: {
+            preferred_username: meta["roblox_username"],
+            sub: robloxId,
+            name: meta["roblox_username"],
+          },
+        },
       ],
     };
   }
@@ -191,6 +250,7 @@ export async function loadSessionUser(uid: string): Promise<SessionUser | null> 
   const { data, error } = await admin.auth.admin.getUserById(uid);
   if (error || !data.user) return null;
   const u = data.user;
+  if (sessionRevoked(u.app_metadata, sessionIssuedAt(session))) return null;
   const meta = trustedMetadata(u);
   const identities: SessionUser["identities"] = [];
   const discordId = meta["discord_id"];
@@ -252,8 +312,7 @@ function callbackUrl(request: Request, provider: Provider) {
 }
 
 function safeNext(next: string | null | undefined, fallback: string) {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
-  return next;
+  return safePath(next) ?? fallback;
 }
 
 function redirect(location: string, cookies: string[] = []) {
@@ -484,14 +543,22 @@ async function updateProfileRow(admin: Admin, uid: string, profile: OAuthProfile
 
 const PLACEHOLDER = "@login.mantra.invalid";
 
-async function findOrCreateUser(profile: OAuthProfile): Promise<AuthUser> {
+/** Whether an account could belong to whoever proved these logins: nothing else is linked to it. */
+const fits = (user: AuthUser, proven: OAuthProfile[]) => {
+  const ids = trustedIds(user);
+  return proven.every((p) => !ids[p.provider] || ids[p.provider] === p.providerId);
+};
+
+async function findOrCreateUser(profile: OAuthProfile, partner: OAuthProfile): Promise<AuthUser> {
   const admin = service();
+  const proven = [profile, partner];
+  const through = await findUserThroughOtherProvider(admin, profile);
   const byEmail = profile.email ? await findUserByEmail(admin, profile.email) : null;
   const user =
     (await findUserByLogin(admin, profile.provider, profile.providerId)) ??
-    (await findUserThroughOtherProvider(admin, profile)) ??
+    (through && fits(through, proven) ? through : null) ??
     // An address nobody confirmed may have been signed up by someone else.
-    (byEmail?.email_confirmed_at ? byEmail : null);
+    (byEmail?.email_confirmed_at && fits(byEmail, proven) ? byEmail : null);
   if (user) {
     const fill = profile.email && !byEmail && (user.email ?? "").endsWith(PLACEHOLDER);
     return saveLogin(
@@ -522,12 +589,35 @@ async function findOrCreateUser(profile: OAuthProfile): Promise<AuthUser> {
   return saveLogin(admin, data.user, profile);
 }
 
+/**
+ * Whether `other` may move into this person's account. A PIN or a suspension would be skipped, and
+ * an account whose second login is someone else's isn't theirs, so those are refused.
+ */
+async function checkMerge(other: AuthUser, provider: Provider, partnerId: string | null) {
+  const partner: Provider = provider === "discord" ? "roblox" : "discord";
+  const linked = trustedIds(other)[partner];
+  if (linked && linked !== partnerId)
+    throw new Error(
+      `That ${label(provider)} account is already linked to a different ${label(partner)} account. Use the pair that belongs together.`,
+    );
+  if (activeSuspension(readModeration(other.app_metadata)))
+    throw new Error(`The Mantra account for that ${label(provider)} login is suspended.`);
+  if (await hasPin(other.id))
+    throw new Error(
+      `That ${label(provider)} login already has a Mantra account with a PIN. Sign out, then log in with ${label(provider)} instead.`,
+    );
+}
+
 async function linkProviderToUser(uid: string, profile: OAuthProfile) {
   const admin = service();
   const { data, error } = await admin.auth.admin.getUserById(uid);
   if (error || !data.user) throw new Error("Please sign in again.");
   const other = await findUserByLogin(admin, profile.provider, profile.providerId, uid);
-  if (other) await mergeAccountInto(admin, other, uid, profile.provider);
+  if (other) {
+    const partner = profile.provider === "discord" ? "roblox" : "discord";
+    await checkMerge(other, profile.provider, trustedIds(data.user)[partner]);
+    await mergeAccountInto(admin, other, uid, profile.provider);
+  }
   await saveLogin(admin, data.user, profile);
 }
 
@@ -577,12 +667,7 @@ async function saveVerifiedLink(admin: Admin, uid: string, meta: Record<string, 
  * Two accounts for one person: move what the other account owns into `uid`, then take the
  * provider off the other account so that login always lands on `uid` from now on.
  */
-async function mergeAccountInto(
-  admin: Admin,
-  other: AuthUser,
-  uid: string,
-  provider: Provider,
-) {
+async function mergeAccountInto(admin: Admin, other: AuthUser, uid: string, provider: Provider) {
   await admin.from("workspaces").update({ owner_id: uid }).eq("owner_id", other.id);
   const { data: memberships } = await admin
     .from("workspace_members")
@@ -666,7 +751,7 @@ export type PendingLoginInfo =
   | { step: "pin"; name: string; next: string };
 
 async function pendingCookie(value: PendingLogin, request: Request) {
-  return cookie(PENDING_COOKIE, await signPayload(value), PENDING_MINUTES * 60, request);
+  return cookie(PENDING_COOKIE, await signPayload("pending", value), PENDING_MINUTES * 60, request);
 }
 
 export function clearPendingCookieHeader(request: Request) {
@@ -674,7 +759,7 @@ export function clearPendingCookieHeader(request: Request) {
 }
 
 async function readPending(request: Request) {
-  return verifyPayload<PendingLogin>(parseCookies(request)[PENDING_COOKIE]);
+  return verifyPayload<PendingLogin>("pending", parseCookies(request)[PENDING_COOKIE]);
 }
 
 /** What the sign-in page should ask for next, if a sign-in is half done. */
@@ -728,10 +813,13 @@ async function accountForPair(a: OAuthProfile, b: OAuthProfile) {
       `That Roblox account is linked to a different Discord account${who ? ` (${String(who)})` : ""}. Log in with that one.`,
     );
   }
-  // Start from whichever half already has an account, then add the other half to it.
-  const start = byDiscord ? discord : byRoblox ? roblox : a;
+  // Start from whichever half already has an account, then add the other half to it. With two,
+  // the one with a PIN stays, so its PIN is still asked for.
+  const keepRoblox =
+    byRoblox && (!byDiscord || (byDiscord.id !== byRoblox.id && (await hasPin(byRoblox.id))));
+  const start = keepRoblox ? roblox : byDiscord ? discord : a;
   const other = start === discord ? roblox : discord;
-  const user = await findOrCreateUser(start);
+  const user = await findOrCreateUser(start, other);
   await linkProviderToUser(user.id, other);
   return user.id;
 }
@@ -787,17 +875,7 @@ async function connectEmailAccount(uid: string, a: OAuthProfile, b: OAuthProfile
   for (const [p, partner] of pairs) {
     const other = await findUserByLogin(admin, p.provider, p.providerId, uid);
     if (!other) continue;
-    const linked = trustedIds(other)[partner.provider];
-    if (linked && linked !== partner.providerId)
-      throw new Error(
-        `That ${label(p.provider)} account is already linked to a different ${label(partner.provider)} account. Use the pair that belongs together.`,
-      );
-    if (activeSuspension(readModeration(other.app_metadata)))
-      throw new Error(`The Mantra account for that ${label(p.provider)} login is suspended.`);
-    if (await hasPin(other.id))
-      throw new Error(
-        `That ${label(p.provider)} login already has a Mantra account with a PIN. Sign out, then log in with ${label(p.provider)} instead.`,
-      );
+    await checkMerge(other, p.provider, partner.providerId);
   }
   for (const [p] of pairs) {
     const other = await findUserByLogin(admin, p.provider, p.providerId, uid);
@@ -915,7 +993,6 @@ async function startOAuth(request: Request, provider: Provider) {
   const fail = (message: string) => redirect(`/auth?error=${encodeURIComponent(message)}`);
   const redirectUri = callbackUrl(request, provider);
   const state = b64url(crypto.getRandomValues(new Uint8Array(24)));
-  const session = await getSessionFromRequest(request);
   let authorize: string;
   if (provider === "discord") {
     const { clientId } = discordConfig();
@@ -946,12 +1023,11 @@ async function startOAuth(request: Request, provider: Provider) {
     });
     authorize = `https://apis.roblox.com/oauth/v1/authorize?${params.toString()}`;
   }
-  const stateToken = await signPayload({
+  const stateToken = await signPayload("oauth", {
     state,
     provider,
     next,
     link,
-    uid: session?.uid ?? null,
     exp: Date.now() + 10 * 60000,
   });
   return redirect(authorize, [cookie(OAUTH_COOKIE, stateToken, 600, request)]);
@@ -965,8 +1041,8 @@ async function finishOAuth(request: Request, provider: Provider) {
     provider: Provider;
     next: string;
     link: boolean;
-    uid: string | null;
-  }>(cookies[OAUTH_COOKIE]);
+    exp: number;
+  }>("oauth", cookies[OAUTH_COOKIE]);
   const clearOAuth = cookie(OAUTH_COOKIE, "", 0, request);
   const connecting = await readPending(request);
   const fail = (message: string) =>
@@ -998,8 +1074,13 @@ async function finishOAuth(request: Request, provider: Provider) {
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Sign-in failed. Try again.");
   }
-  const session = await getSessionFromRequest(request);
-  const currentUid = session?.uid ?? stateData.uid;
+  // Only a session that still counts right now may have a login added to it.
+  const cookieSession = await getSessionFromRequest(request);
+  const signedInAs = cookieSession ? await loadSessionUser(cookieSession).catch(() => null) : null;
+  if (signedInAs?.suspension) return fail("Your Mantra account is suspended.");
+  const session = signedInAs ? cookieSession : null;
+  const currentUid = session?.uid ?? null;
+  if (stateData.link && !currentUid) return fail("Sign in again, then connect that account.");
   let linkUid = stateData.link ? currentUid : null;
   if (!linkUid && currentUid) {
     // Already signed in with the other provider: add this one to the same account.
@@ -1032,6 +1113,8 @@ export async function handleOAuthRequest(request: Request): Promise<Response | n
     return finishOAuth(request, path.includes("discord") ? "discord" : "roblox");
   }
   if (path === "/auth/logout") {
+    // Another website can't sign people out by sending them here.
+    if (request.headers.get("sec-fetch-site") === "cross-site") return redirect("/");
     return redirect("/", [clearSessionCookieHeader(request), clearPendingCookieHeader(request)]);
   }
   return null;

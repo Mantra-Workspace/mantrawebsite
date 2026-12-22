@@ -423,6 +423,12 @@ const handlers = {
       return i.reply(msg(card({ eyebrow: 'Rank roles', title: 'Role binds', body: lines.join('\n') || 'No binds yet. Add one with `/bind add`.' }), { ephemeral: true }));
     }
     const role = i.options.getRole('role', true);
+    // Same rule as Discord: you can only hand out roles below your own. Without it, binding a
+    // higher role to your own rank would give it to you.
+    const me = await memberOf(i);
+    if (i.guild.ownerId !== i.user.id && role.position >= me.roles.highest.position)
+      return i.reply(problem('You can only manage binds for roles below your own highest role.'));
+    if (role.id === i.guildId) return i.reply(problem("Everyone already has that role."));
     if (sub === 'remove') {
       await db.from('role_binds').delete().eq('workspace_id', ws.id).eq('discord_role_id', role.id);
       return i.reply(msg(card({ eyebrow: 'Rank roles', title: 'Bind removed', body: `<@&${role.id}> is no longer tied to a rank.` }), { ephemeral: true }));

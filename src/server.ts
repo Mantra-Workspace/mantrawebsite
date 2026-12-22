@@ -61,25 +61,36 @@ export default {
       ) {
         const { handleOAuthRequest } = await import("./lib/mantra/oauth.server");
         const handled = await handleOAuthRequest(request);
-        if (handled) return handled;
+        if (handled) return withSecurityHeaders(handled);
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return withSecurityHeaders(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };
 
-// Baseline security headers. Framing headers are left out on purpose: the Lovable
-// editor shows this site inside an iframe.
+// Only this site and the Lovable editor may show Mantra inside a frame, so no other site can lay
+// something over it and steal clicks. X-Frame-Options can't name the editor, so it isn't used.
+const CONTENT_POLICY = [
+  "frame-ancestors 'self' https://lovable.dev https://*.lovable.dev https://*.lovable.app https://*.lovableproject.com",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
+].join("; ");
+
+// Baseline security headers for every response.
 function withSecurityHeaders(response: Response): Response {
   const res = new Response(response.body, response);
+  res.headers.set("Content-Security-Policy", CONTENT_POLICY);
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");

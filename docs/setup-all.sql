@@ -2539,4 +2539,41 @@ grant execute on function public.mantra_log_adonis(text, bigint, text, int, int,
 grant execute on function public.mantra_pull_game_actions(text) to anon;
 grant execute on function public.mantra_finish_game_action(text, bigint, boolean, text) to anon;
 
+-- =====================================================================
+-- v11: Security lockdown. Nobody but the website's server and the bots may touch the tables.
+-- ---------------------------------------------------------------------
+-- The project address and publishable key are public, so anyone with an email account could call
+-- the database directly and skip the website's checks (change their own plan, for example).
+-- The website now does all its work on the server, so browsers need no rights here at all.
+--
+-- Run this only after the website version that goes with it is live. Older versions used these
+-- rights for email sign-ins. This block must stay last: it takes back rights given further up.
+-- =====================================================================
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+revoke execute on all functions in schema public from public, anon, authenticated;
+
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+
+-- What a signed-out visitor may read: prices, notices, the team page and the legal pages.
+grant select on public.site_settings, public.plan_limits, public.site_announcements,
+  public.site_team, public.site_pages to anon, authenticated;
+drop policy if exists site_announcements_read on public.site_announcements;
+create policy site_announcements_read on public.site_announcements for select to anon, authenticated
+  using (active);
+-- Only the server writes these now.
+drop policy if exists site_announcements_write on public.site_announcements;
+drop policy if exists site_team_write on public.site_team;
+drop policy if exists site_pages_write on public.site_pages;
+grant execute on function public.mantra_admin_exists() to anon, authenticated;
+
+-- What Roblox games call. Each one checks the workspace's game key itself.
+grant execute on function public.mantra_log_activity(text, bigint, text, timestamptz, timestamptz) to anon, authenticated;
+grant execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint) to anon, authenticated;
+grant execute on function public.mantra_log_adonis(text, bigint, text, int, int, text, text, text, text, bigint, bigint, text) to anon, authenticated;
+grant execute on function public.mantra_pull_game_actions(text) to anon, authenticated;
+grant execute on function public.mantra_finish_game_action(text, bigint, boolean, text) to anon, authenticated;
+
 commit;

@@ -68,6 +68,15 @@ export async function workspaceForGuild(guildId, { fresh = false } = {}) {
   return result;
 }
 
+/**
+ * Is the workspace's saved main server really linked to it? Saved settings alone don't prove
+ * that: only /setup, run inside the server by someone who manages it, creates the link.
+ */
+export async function ownsServer(workspaceId, guildId) {
+  if (!workspaceId || !guildId) return false;
+  return (await workspaceForGuild(guildId).catch(() => null))?.id === workspaceId;
+}
+
 export function forgetGuild(guildId) {
   cache.delete(guildId);
 }

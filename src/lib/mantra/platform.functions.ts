@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireMantraAuth, requireMantraAuthAllowSuspended } from "../mantra-auth.server";
 import { supabasePublishableKey, supabaseUrl } from "./public-env.server";
+import { isPushEndpoint } from "./safe-url";
 import { hasSiteRole, requireSiteRole } from "./access.server";
 import { anonClient, serviceClient } from "./service.server";
 
@@ -531,7 +532,7 @@ export const savePushSubscription = createServerFn({ method: "POST" })
         .string()
         .url()
         .max(1000)
-        .regex(/^https:\/\//),
+        .refine(isPushEndpoint, "This browser's notifications aren't supported."),
       p256dh: z.string().min(20).max(200),
       auth: z.string().min(10).max(100),
       userAgent: z.string().max(300).optional(),

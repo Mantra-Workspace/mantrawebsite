@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { fetchRobloxGroup } from "./roblox.server";
+import { fetchGroupRank, fetchRobloxGroup } from "./roblox.server";
 import { decryptSecret, encryptSecret } from "./crypto.server";
 import { serviceClient } from "./service.server";
 import { memberPerms } from "./access.server";
@@ -400,6 +400,20 @@ export const applyRobloxRank = createServerFn({ method: "POST" })
     const { role, perms } = await memberPerms(db, data.id, context.userId);
     if (!role) throw new Error("Workspace not found, or you are not a member.");
     if (!perms.records && !perms.admin) throw new Error("You don't have permission to do that.");
+    // A rank decides what people can do here, so managers can't hand out their own level or higher.
+    let below = 256;
+    if (!perms.admin) {
+      const { data: me } = await db
+        .from("workspace_members")
+        .select("roblox_rank, roblox_user_id")
+        .eq("workspace_id", data.id)
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      const m = me as { roblox_rank: number | null; roblox_user_id: number | null } | null;
+      below = m?.roblox_rank ?? 0;
+      if (Number(m?.roblox_user_id) === data.robloxUserId)
+        throw new Error("You can't change your own rank.");
+    }
     const row = await groupRow(db, data.id);
     if (!row.roblox_group_id) throw new Error("No Roblox group is linked. Link one in Integrations.");
     if (!row.roblox_verified_at) throw new Error("Verify your Roblox group in Integrations first.");
@@ -418,13 +432,18 @@ export const applyRobloxRank = createServerFn({ method: "POST" })
     if (!rolesRes.ok)
       throw new Error(`Roblox rejected the API key or group (status ${rolesRes.status}).`);
     const rolesBody = (await rolesRes.json().catch(() => ({}))) as {
-      groupRoles?: { id: string | number; displayName?: string; name?: string }[];
+      groupRoles?: { id: string | number; displayName?: string; name?: string; rank?: number }[];
     };
     const wanted = data.role.toLowerCase();
     const match = (rolesBody.groupRoles ?? []).find(
       (r) => String(r.displayName ?? r.name ?? "").toLowerCase() === wanted,
     );
     if (!match) throw new Error(`Roblox has no rank called "${data.role}".`);
+    if (!perms.admin) {
+      const current = await fetchGroupRank(gid, String(data.robloxUserId));
+      if ((match.rank ?? 256) >= below || current.rank >= below)
+        throw new Error("You can only change people below your own rank, to a rank below yours.");
+    }
     const filter = encodeURIComponent(`user=='users/${data.robloxUserId}'`);
     const memRes = await fetch(
       `https://apis.roblox.com/cloud/v2/groups/${gid}/memberships?maxPageSize=10&filter=${filter}`,

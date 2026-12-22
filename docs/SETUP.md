@@ -7,12 +7,16 @@ Everything that has to be switched on outside the code. Your Supabase project is
 
 Supabase → **SQL Editor** → paste all of `docs/setup-all.sql` → **Run**.
 
-`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v10,
+`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v11,
 plan inquiries, support requests, bucket seeds, functions, triggers, policies and seed rows.
 `docs/database.sql` is kept as the history of each block.
 
 It runs as one transaction and is safe to run again after every update. If it fails, nothing
 is changed; send the error and it can be fixed.
+
+**Updating a site that is already running:** publish the new website first, then run the SQL. The
+last block (v11) takes every table right away from browsers, and older versions of the website
+used those rights for email sign-ins. The website and the bots need `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## 2. Sign-in providers (first-party OAuth, handled by the website)
 
@@ -39,7 +43,7 @@ Server environment variables (never exposed to the browser):
 | `ROBLOX_CLIENT_ID` | Roblox OAuth client ID |
 | `ROBLOX_CLIENT_SECRET` | Roblox OAuth client secret |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key (user directory + data for cookie sessions) |
-| `MANTRA_SESSION_SECRET` | Optional secret for signing session cookies (falls back to the service-role key) |
+| `MANTRA_SESSION_SECRET` | Recommended: a long random secret just for signing session cookies (falls back to the service-role key). Changing it signs everyone out |
 | `MANTRA_PUBLIC_URL` | Optional public origin override, e.g. `https://block-and-bond-hub.lovable.app` |
 
 The `/verify` page links the second provider to the signed-in account through the same routes (`/auth/discord?link=1`, `/auth/roblox?link=1`).

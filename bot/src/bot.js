@@ -1,5 +1,5 @@
 import { ActivityType, Client, Events, GatewayIntentBits, Partials } from 'discord.js';
-import { checkDatabase, db, forgetGuild, missingTables, workspaceForGuild } from './db.js';
+import { checkDatabase, db, forgetGuild, missingTables, ownsServer, workspaceForGuild } from './db.js';
 import { definitions, handleInteraction, syncGuildCommands } from './commands.js';
 import { logTo, refreshGuildCache, syncMany, syncMember } from './sync.js';
 import { card, msg } from './ui.js';
@@ -160,6 +160,7 @@ async function runJobs() {
     for (const job of jobs ?? []) {
       const ws = job.workspace;
       if (!ws?.discord_server_id || !ws.bot_connected_at) continue;
+      if (!(await ownsServer(ws.id, ws.discord_server_id))) continue;
       const client = clientFor(ws.discord_server_id);
       const guild = client.guilds.cache.get(ws.discord_server_id);
       if (!guild) continue; // another bot instance, or the bot is not in this server
@@ -260,6 +261,13 @@ async function syncCustomBots() {
     .select('workspace_id, token_cipher, updated_at, workspace:workspaces(discord_server_id, suspended_at, plan)')
     .neq('status', 'off');
   const wanted = new Map((rows ?? []).filter((r) => r.workspace && !r.workspace.suspended_at).map((r) => [r.workspace_id, r]));
+  const linked = new Map(); // workspaceId -> its server, when the link is real
+  for (const [wsId, r] of wanted) {
+    const guildId = r.workspace.discord_server_id;
+    if (await ownsServer(wsId, guildId)) linked.set(wsId, guildId);
+  }
+  // A server that was unlinked or moved goes back to the main bot.
+  for (const [g, w] of customGuilds) if (linked.get(w) !== g) customGuilds.delete(g);
 
   // Stop bots that were removed, suspended, or changed.
   for (const [wsId, client] of customBots) {
@@ -272,7 +280,7 @@ async function syncCustomBots() {
   }
   // Start new ones.
   for (const [wsId, row] of wanted) {
-    if (row.workspace?.discord_server_id) customGuilds.set(row.workspace.discord_server_id, wsId);
+    if (linked.has(wsId)) customGuilds.set(linked.get(wsId), wsId);
     if (customBots.has(wsId)) continue;
     try {
       const client = createBot({ token: decryptToken(row.token_cipher), workspaceId: wsId });
@@ -281,7 +289,7 @@ async function syncCustomBots() {
       await client.login(decryptToken(row.token_cipher));
     } catch (err) {
       customBots.delete(wsId);
-      if (row.workspace?.discord_server_id) customGuilds.delete(row.workspace.discord_server_id);
+      if (linked.has(wsId)) customGuilds.delete(linked.get(wsId));
       const message = /TOKEN_INVALID|invalid token/i.test(String(err)) ? 'Discord rejected the token. Paste a new one.' : 'The bot could not start. Check its intents and try again.';
       await db.from('bot_tokens').update({ status: 'error', status_message: message }).eq('workspace_id', wsId);
     }

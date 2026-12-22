@@ -245,6 +245,14 @@ return function(Vargs)
 			end)
 			name = ok and n or nil
 		end
+		-- The name goes into an admin command that runs with full access, so it has to be a plain
+		-- Roblox username. Look it up by ID if what came back is anything else.
+		if name and not string.match(name, "^[%w_]+$") then
+			local ok, n = pcall(function()
+				return Players:GetNameFromUserIdAsync(action.user_id)
+			end)
+			name = ok and type(n) == "string" and string.match(n, "^[%w_]+$") or nil
+		end
 		if not name then
 			return false, "Couldn't work out the player's name"
 		end

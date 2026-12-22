@@ -29,7 +29,12 @@ import {
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/mantra/push";
 import { signOut } from "@/lib/mantra/oauth";
 import { PinSheet } from "@/components/mantra/pin-input";
-import { getPinStatus, removeAccountPin, setAccountPin } from "@/lib/mantra/pin.functions";
+import {
+  getPinStatus,
+  removeAccountPin,
+  setAccountPin,
+  signOutEverywhere,
+} from "@/lib/mantra/pin.functions";
 import { useTheme, type ThemeChoice } from "@/lib/mantra/theme";
 import { socialMeta } from "@/lib/seo";
 
@@ -311,6 +316,8 @@ function PinSettings() {
   const load = useServerFn(getPinStatus);
   const save = useServerFn(setAccountPin);
   const drop = useServerFn(removeAccountPin);
+  const endOthers = useServerFn(signOutEverywhere);
+  const [ending, setEnding] = useState(false);
   const client = useQueryClient();
   const { name } = useDisplayName();
   const { user } = useMantraAuth();
@@ -335,7 +342,7 @@ function PinSettings() {
   );
   return (
     <section className="settings-group">
-      <h2 className="settings-title">Sign-in PIN</h2>
+      <h2 className="settings-title">Sign-in and security</h2>
       <div className="card pin-card">
         <div className="pin-head">
           <span className={`push-icon ${s.hasPin ? "is-on" : ""}`}>
@@ -373,6 +380,36 @@ function PinSettings() {
           )}
         </div>
       </div>
+      <div className="card pin-card">
+        <div className="pin-head">
+          <span className="push-icon">
+            <LogOut size={22} />
+          </span>
+          <div className="list-grow">
+            <strong>Other devices</strong>
+            <p>Lost a phone or used a shared computer? Sign out everywhere except here.</p>
+          </div>
+          <div className="row-actions">
+            <button
+              className="btn btn-light btn-sm"
+              disabled={ending}
+              onClick={async () => {
+                setEnding(true);
+                try {
+                  await endOthers();
+                  toast.success("Signed out on your other devices.");
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "That didn't work. Try again.");
+                } finally {
+                  setEnding(false);
+                }
+              }}
+            >
+              Sign out others
+            </button>
+          </div>
+        </div>
+      </div>
       {editing === "set" && (
         <PinSheet
           pill={pill}
@@ -385,7 +422,7 @@ function PinSettings() {
           ]}
           submitLabel="Save PIN"
           doneLabel="PIN saved"
-          hint="Five wrong tries lock PIN entry for 15 minutes. Forgot it? A Mantra admin can reset it."
+          hint="Saving it signs you out on your other devices. Five wrong tries lock PIN entry for 15 minutes. Forgot it? A Mantra admin can reset it."
           onSubmit={async (v) => {
             if (v["pin"] !== v["confirm"]) throw new Error("The two new PINs don't match.");
             await save({

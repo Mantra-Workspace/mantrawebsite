@@ -29,6 +29,17 @@ async function prefsFor(userId) {
   return prefs;
 }
 
+/** Only the push services browsers really use, so a saved address can't point this server elsewhere. */
+const PUSH_HOSTS = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/i;
+function isPushEndpoint(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.port && !url.username && PUSH_HOSTS.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 let busy = false;
 async function sendPending() {
   if (busy) return;
@@ -66,6 +77,7 @@ async function sendPending() {
         tag: n.id,
       });
       for (const d of devices) {
+        if (!isPushEndpoint(d.endpoint)) continue;
         await webpush
           .sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload, { TTL: 86400 })
           .catch(async (err) => {

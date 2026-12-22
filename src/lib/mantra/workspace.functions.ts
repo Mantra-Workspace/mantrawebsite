@@ -627,6 +627,7 @@ export const listServers = createServerFn({ method: "GET" })
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
     await requireRole(context, data.id, "staff");
+    const { perms } = await memberPerms(context.supabase, data.id, context.userId);
     const [servers, ws] = await Promise.all([
       context.supabase
         .from("workspace_servers")
@@ -639,8 +640,10 @@ export const listServers = createServerFn({ method: "GET" })
     if (servers.error) fail(servers.error, "Linked servers could not be loaded.");
     return {
       servers: (servers.data ?? []) as LinkedServer[],
-      departmentCode:
-        (ws.data as { department_code?: string | null } | null)?.department_code ?? null,
+      // Whoever has this code can add a server, so only admins get it.
+      departmentCode: perms.admin
+        ? ((ws.data as { department_code?: string | null } | null)?.department_code ?? null)
+        : null,
     };
   });
 

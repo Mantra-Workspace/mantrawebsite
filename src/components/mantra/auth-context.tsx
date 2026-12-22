@@ -60,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const res = await getSessionUser();
         nextUser = res.user ?? null;
+        if ("ended" in res && res.ended) await supabase.auth.signOut({ scope: "local" });
       } catch {
         /* fall back to the Supabase session below */
       }

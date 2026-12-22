@@ -72,7 +72,15 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 
 import { trustedIds, trustedMetadata } from "@/lib/mantra/connected";
-import { emailConnectCookie, handleOAuthRequest, mustConnect } from "@/lib/mantra/oauth.server";
+import {
+  emailConnectCookie,
+  endAllSessions,
+  getSessionFromRequest,
+  handleOAuthRequest,
+  loadSessionUser,
+  mustConnect,
+} from "@/lib/mantra/oauth.server";
+import { checkPin, hashPin } from "@/lib/mantra/pin.server";
 
 const ME = "me";
 const jar = new Map<string, string>();
@@ -258,5 +266,66 @@ describe("logging in with Discord and Roblox", () => {
       full_name: "X",
     });
     expect(trustedMetadata(typed)).toMatchObject({ roblox_id: "1" });
+  });
+});
+
+describe("keeping sessions safe", () => {
+  it("doesn't take a half-finished sign-in as a session", async () => {
+    for (const name of [...jar.keys()]) {
+      const stolen = new Request("https://mantra.test/", {
+        headers: { cookie: `mantra_session=${jar.get(name)}` },
+      });
+      expect(await getSessionFromRequest(stolen)).toBe(null);
+    }
+    expect(jar.size).toBeGreaterThan(0);
+  });
+
+  it("refuses a session someone changed", async () => {
+    await connect("discord");
+    await connect("roblox");
+    expect(await getSessionFromRequest(ask("/"))).toMatchObject({ uid: ME });
+    const [body = "", sig] = jar.get("mantra_session")!.split(".");
+    const forged = btoa(atob(body).replace(`"${ME}"`, '"someone"')).replace(/=+$/, "");
+    jar.set("mantra_session", `${forged}.${sig}`);
+    expect(await getSessionFromRequest(ask("/"))).toBe(null);
+  });
+
+  it("ends old sessions after signing out everywhere", async () => {
+    await connect("discord");
+    await connect("roblox");
+    const session = (await getSessionFromRequest(ask("/")))!;
+    expect(await loadSessionUser(session)).toMatchObject({ id: ME });
+    await new Promise((r) => setTimeout(r, 5));
+    await endAllSessions(ME);
+    expect(await loadSessionUser(session)).toBe(null);
+    expect(await loadSessionUser({ ...session, iat: Date.now() + 1 })).toMatchObject({ id: ME });
+  });
+
+  it("never sends people to another site after signing in", async () => {
+    jar.clear();
+    const start = (await handleOAuthRequest(ask("/auth/discord?next=/%5Cevil.test")))!;
+    keep(start.headers);
+    const state = new URL(start.headers.get("location")!).searchParams.get("state");
+    const end = (await handleOAuthRequest(ask(`/auth/discord/callback?code=x&state=${state}`)))!;
+    keep(end.headers);
+    expect(end.headers.get("location")).not.toContain("evil");
+    expect(await connect("roblox")).not.toContain("evil");
+  });
+});
+
+describe("PIN tries", () => {
+  it("counts guesses sent at the same time, and locks after five", async () => {
+    const pin_hash = await hashPin("4829");
+    db.rows["account_pins"] = [{ user_id: ME, pin_hash, failed_attempts: 0, locked_until: null }];
+    const pin = () => db.rows["account_pins"]![0]!;
+    const all = await Promise.all(["1111", "2222", "4829"].map((p) => checkPin(ME, p)));
+    // Only one of them was looked at. The others were turned away.
+    expect(all.filter((r) => r.error?.includes("could not be checked"))).toHaveLength(2);
+    Object.assign(pin(), { failed_attempts: 4, locked_until: null });
+    expect((await checkPin(ME, "1111")).error).toContain("15 minutes");
+    expect((await checkPin(ME, "4829")).ok).toBe(false);
+    Object.assign(pin(), { locked_until: null });
+    expect(await checkPin(ME, "4829")).toEqual({ ok: true });
+    expect(pin()["failed_attempts"]).toBe(0);
   });
 });

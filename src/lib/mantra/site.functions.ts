@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
+import { limit } from "./rate-limit.server";
 import { anonClient } from "./service.server";
 import { hasSiteRole, requireRole, requireSiteRole } from "./access.server";
 
@@ -554,6 +555,7 @@ export const reportToMantra = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    limit("report", 10, 60, context.userId);
     const { error } = await context.supabase.from("flags").insert({
       scope: "site",
       source: "report",

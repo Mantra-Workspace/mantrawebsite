@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { underLimit } from "./rate-limit.server";
 
 // Cover art for the Music Corner, from Apple's public music search (no key needed).
 // Runs on the server so the browser never calls a third party directly.
@@ -12,6 +13,7 @@ export const songArtwork = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ data }) => {
+    if (!underLimit("artwork", 300, 60_000)) return { cover: null as string | null };
     const term = encodeURIComponent(`${data.title} ${data.artist}`);
     try {
       const res = await fetch(`https://itunes.apple.com/search?term=${term}&entity=song&limit=1`, {

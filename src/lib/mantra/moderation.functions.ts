@@ -78,9 +78,14 @@ export function reversalFor(command: string) {
   return REVERSAL.find(([re]) => re.test(command))?.[1] ?? null;
 }
 
+/** A name that is safe to put in a game command. Anything else could smuggle in a second one. */
+export const safeUsername = (name: string | null | undefined) =>
+  name && /^\w{3,20}$/.test(name) ? name : null;
+
 async function queueReversal(db: Db, log: AdonisLog & { workspace_id: string }) {
   const kind = reversalFor(log.command);
-  if (!kind || (!log.target_user_id && !log.target_username)) {
+  const username = safeUsername(log.target_username);
+  if (!kind || (!log.target_user_id && !username)) {
     await db.from("adonis_logs").update({ reversal_status: "not_needed" }).eq("id", log.id);
     return "Nothing to undo in the game for this one.";
   }
@@ -90,7 +95,7 @@ async function queueReversal(db: Db, log: AdonisLog & { workspace_id: string }) 
     kind,
     source_command: log.command,
     target_user_id: log.target_user_id ?? null,
-    target_username: log.target_username ?? null,
+    target_username: username,
   });
   if (error) fail(error, "The undo could not be queued.");
   await db.from("adonis_logs").update({ reversal_status: "queued" }).eq("id", log.id);
@@ -285,7 +290,7 @@ export const decidePunishment = createServerFn({ method: "POST" })
       throw new Error("Someone already decided this one.");
     if (data.decision === "approve" && !(log.evidence ?? []).length)
       throw new Error("Add evidence before approving. Ask the moderator to upload it.");
-    const { error } = await db
+    const { data: saved, error } = await db
       .from("adonis_logs")
       .update({
         review_status: data.decision === "approve" ? "approved" : "declined",
@@ -294,8 +299,12 @@ export const decidePunishment = createServerFn({ method: "POST" })
         reviewed_at: new Date().toISOString(),
         review_note: data.note || null,
       })
-      .eq("id", log.id);
+      .eq("id", log.id)
+      // Two people deciding at once: only the first one counts.
+      .eq("review_status", log.review_status ?? "none")
+      .select("id");
     if (error) fail(error, "The decision could not be saved.");
+    if (!saved?.length) throw new Error("Someone already decided this one.");
     const moderator = await accountForRoblox(db, log.roblox_user_id);
     let message = "Approved. The action stays in place.";
     if (data.decision === "decline") message = `Declined. ${await queueReversal(db, log)}`;
@@ -545,7 +554,7 @@ export const decideAppeal = createServerFn({ method: "POST" })
     if (!row) throw new Error("That appeal doesn't exist any more.");
     const appeal = row as Appeal & { user_id: string | null };
     if (appeal.status !== "pending") throw new Error("Someone already decided this appeal.");
-    const { error } = await db
+    const { data: saved, error } = await db
       .from("appeals")
       .update({
         status: data.decision === "accept" ? "accepted" : "declined",
@@ -554,8 +563,11 @@ export const decideAppeal = createServerFn({ method: "POST" })
         decision_note: data.note || null,
         decided_at: new Date().toISOString(),
       })
-      .eq("id", appeal.id);
+      .eq("id", appeal.id)
+      .eq("status", "pending")
+      .select("id");
     if (error) fail(error, "The decision could not be saved.");
+    if (!saved?.length) throw new Error("Someone already decided this appeal.");
     let message = "Appeal declined. The action stays.";
     if (data.decision === "accept") {
       if (appeal.adonis_log_id) {

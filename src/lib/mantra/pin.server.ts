@@ -5,7 +5,14 @@ import { serviceClient } from "./service.server";
 
 const ITERATIONS = 120_000;
 export const PIN_MAX_ATTEMPTS = 5;
-export const PIN_LOCK_MINUTES = 15;
+/** How long PIN entry locks after each run of five wrong tries. It gets longer every time. */
+const LOCK_MINUTES = [15, 60, 240, 1440];
+export function lockMinutes(failed: number) {
+  if (!failed || failed % PIN_MAX_ATTEMPTS) return 0;
+  return LOCK_MINUTES[Math.min(failed / PIN_MAX_ATTEMPTS, LOCK_MINUTES.length) - 1]!;
+}
+const howLong = (mins: number) =>
+  mins >= 120 ? `${Math.ceil(mins / 60)} hours` : `${mins} minute${mins === 1 ? "" : "s"}`;
 
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 const unhex = (s: string) => new Uint8Array((s.match(/../g) ?? []).map((h) => parseInt(h, 16)));
@@ -55,7 +62,11 @@ async function row(uid: string): Promise<PinRow | null> {
     .select("pin_hash, failed_attempts, locked_until")
     .eq("user_id", uid)
     .maybeSingle();
-  if (error) return null; // table not created yet: nobody has a PIN
+  if (error) {
+    // Table not created yet: nobody has a PIN. Any other problem must not wave people through.
+    if (error.code === "PGRST205" || error.code === "42P01") return null;
+    throw new Error("Your PIN could not be checked. Try again in a moment.");
+  }
   return (data as PinRow | null) ?? null;
 }
 
@@ -69,8 +80,8 @@ export async function pinLockedUntil(uid: string) {
 }
 
 /**
- * Checks a PIN and counts failures. Five wrong tries lock it for 15 minutes.
- * Accounts without a PIN always pass.
+ * Checks a PIN and counts failures. Five wrong tries lock it for 15 minutes, five more for an
+ * hour, and so on up to a day. Accounts without a PIN always pass.
  */
 export async function checkPin(uid: string, pin: string): Promise<{ ok: boolean; error?: string }> {
   const r = await row(uid);
@@ -79,34 +90,35 @@ export async function checkPin(uid: string, pin: string): Promise<{ ok: boolean;
     const mins = Math.ceil((Date.parse(r.locked_until) - Date.now()) / 60000);
     return {
       ok: false,
-      error: `Too many wrong PINs. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`,
+      error: `Too many wrong PINs. Try again in ${howLong(mins)}.`,
     };
   }
-  const db = serviceClient();
-  if (await matches(pin, r.pin_hash)) {
-    if (r.failed_attempts) {
-      await db
-        .from("account_pins")
-        .update({ failed_attempts: 0, locked_until: null })
-        .eq("user_id", uid);
-    }
-    return { ok: true };
-  }
+  // The try is counted before the PIN is looked at, and only if nobody else counted one since.
+  // Guesses sent all at once can't share a single try that way.
   const failed = r.failed_attempts + 1;
-  const lock = failed >= PIN_MAX_ATTEMPTS;
-  await db
+  const mins = lockMinutes(failed);
+  const db = serviceClient();
+  const { data: counted, error } = await db
     .from("account_pins")
     .update({
-      failed_attempts: lock ? 0 : failed,
-      locked_until: lock ? new Date(Date.now() + PIN_LOCK_MINUTES * 60000).toISOString() : null,
+      failed_attempts: failed,
+      locked_until: mins ? new Date(Date.now() + mins * 60000).toISOString() : null,
     })
-    .eq("user_id", uid);
-  if (lock)
-    return {
-      ok: false,
-      error: `Too many wrong PINs. PIN entry is locked for ${PIN_LOCK_MINUTES} minutes.`,
-    };
-  const left = PIN_MAX_ATTEMPTS - failed;
+    .eq("user_id", uid)
+    .eq("failed_attempts", r.failed_attempts)
+    .select("user_id");
+  if (error || !counted?.length)
+    return { ok: false, error: "Your PIN could not be checked. Try again in a moment." };
+  if (await matches(pin, r.pin_hash)) {
+    await db
+      .from("account_pins")
+      .update({ failed_attempts: 0, locked_until: null })
+      .eq("user_id", uid);
+    return { ok: true };
+  }
+  if (mins)
+    return { ok: false, error: `Too many wrong PINs. PIN entry is locked for ${howLong(mins)}.` };
+  const left = PIN_MAX_ATTEMPTS - (failed % PIN_MAX_ATTEMPTS);
   return {
     ok: false,
     error: `That PIN isn't right. ${left} ${left === 1 ? "try" : "tries"} left.`,
@@ -134,5 +146,6 @@ export async function savePin(uid: string, pin: string) {
 }
 
 export async function deletePin(uid: string) {
-  await serviceClient().from("account_pins").delete().eq("user_id", uid);
+  const { error } = await serviceClient().from("account_pins").delete().eq("user_id", uid);
+  if (error) throw new Error("The PIN could not be removed. Try again.");
 }

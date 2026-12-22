@@ -4,6 +4,8 @@ import { requireMantraAuth } from "../mantra-auth.server";
 import { hasSiteRole, memberPerms, requirePerm, requireRole } from "./access.server";
 import { permsFor, type Perm, type RankAccess } from "./perms";
 import { serviceClient } from "./service.server";
+import { limit } from "./rate-limit.server";
+import { isWebLink } from "./safe-url";
 import { fetchHeadshots, fetchRobloxGroup, fetchUserGroups } from "./roblox.server";
 import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from "./points";
 import { trelloCard } from "./trello.server";
@@ -54,6 +56,27 @@ const id = z.string().uuid();
 const snowflake = z.string().regex(/^\d{17,20}$/, "Enter a valid Discord ID (17 to 20 digits).");
 const groupId = z.string().regex(/^\d{1,12}$/, "Enter a numeric Roblox group ID.");
 
+/** The name shown next to what someone writes: always their own, never one the browser sent. */
+const nameOf = (user: { user_metadata?: Record<string, unknown> }) => {
+  const m = user.user_metadata ?? {};
+  return String(m["full_name"] ?? m["preferred_username"] ?? m["name"] ?? "Staff").slice(0, 60);
+};
+
+/**
+ * A workspace as the browser may see it. Keys never leave the server, not even hashed or
+ * encrypted, and the codes that link servers or let people in are only for admins.
+ */
+export function forBrowser<T extends object>(row: T, admin: boolean): T {
+  const out = { ...row } as Record<string, unknown>;
+  delete out["roblox_api_key_cipher"];
+  delete out["roblox_verify_code"];
+  if (out["game_key_hash"]) out["game_key_hash"] = "set";
+  if (!admin)
+    for (const k of ["link_code", "department_code", "invite_code", "roblox_api_key_hint"])
+      if (k in out) out[k] = null;
+  return out as T;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Workspaces
 // ---------------------------------------------------------------------------------------------
@@ -73,7 +96,7 @@ export const listMyWorkspaces = createServerFn({ method: "GET" })
         .eq("owner_id", context.userId);
       if (owned.error) fail(owned.error, "Your workspaces could not be loaded.");
       return (owned.data as Workspace[]).map((w) => ({
-        ...w,
+        ...forBrowser(w, true),
         my_role: "owner" as const,
         my_rank: null,
         my_perms: permsFor("owner", null, null),
@@ -87,12 +110,15 @@ export const listMyWorkspaces = createServerFn({ method: "GET" })
       }[]
     )
       .filter((r) => r.workspace)
-      .map((r) => ({
-        ...(r.workspace as Workspace),
-        my_role: r.role,
-        my_rank: r.roblox_rank ?? null,
-        my_perms: permsFor(r.role, r.roblox_rank ?? null, r.workspace?.rank_access ?? {}),
-      })) satisfies WorkspaceSummary[];
+      .map((r) => {
+        const perms = permsFor(r.role, r.roblox_rank ?? null, r.workspace?.rank_access ?? {});
+        return {
+          ...forBrowser(r.workspace as Workspace, perms.admin),
+          my_role: r.role,
+          my_rank: r.roblox_rank ?? null,
+          my_perms: perms,
+        };
+      }) satisfies WorkspaceSummary[];
   });
 
 export const getWorkspace = createServerFn({ method: "GET" })
@@ -117,8 +143,13 @@ export const getWorkspace = createServerFn({ method: "GET" })
     const role: MemberRole | null =
       workspace.owner_id === context.userId ? "owner" : m ? m.role : null;
     if (!role) throw new Error("Workspace not found, or you are not a member.");
+    const perms = permsFor(
+      role,
+      m?.roblox_rank ?? null,
+      (workspace.rank_access ?? {}) as RankAccess,
+    );
     return {
-      ...workspace,
+      ...forBrowser(workspace, perms.admin),
       discord_roles: workspace.discord_roles ?? [],
       discord_channels: workspace.discord_channels ?? [],
       rank_access: workspace.rank_access ?? {},
@@ -141,7 +172,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
       music_tracks: workspace.music_tracks ?? [],
       my_role: role,
       my_rank: m?.roblox_rank ?? null,
-      my_perms: permsFor(role, m?.roblox_rank ?? null, (workspace.rank_access ?? {}) as RankAccess),
+      my_perms: perms,
     } as WorkspaceSummary;
   });
 
@@ -151,7 +182,6 @@ export const createWorkspaceInput = z.object({
   /** roblox: group only, discord: server only, both: group now and server via /setup. */
   kind: z.enum(["roblox", "discord", "both"]).default("both"),
   roblox_group_id: groupId.optional(),
-  discord_server_id: snowflake.optional().or(z.literal("")),
 });
 
 export const createWorkspace = createServerFn({ method: "POST" })
@@ -177,7 +207,6 @@ export const createWorkspace = createServerFn({ method: "POST" })
       owner_id: context.userId,
       name: data.name,
       roblox_group_id: groupId,
-      discord_server_id: data.discord_server_id || null,
     };
     const extended = {
       ...base,
@@ -205,9 +234,15 @@ export const createWorkspace = createServerFn({ method: "POST" })
       .eq("id", newId)
       .maybeSingle();
     if (error) fail(error, "Your workspace was created but could not be loaded.");
-    return (row ?? { id: newId, ...base }) as Workspace;
+    return forBrowser((row ?? { id: newId, ...base }) as Workspace, true);
   });
 
+const webLink = z
+  .string()
+  .trim()
+  .url()
+  .max(500)
+  .refine(isWebLink, "Links have to start with https://");
 const rankRule = z.object({
   role: z.enum(["none", "staff", "manager", "admin"]),
   perms: z.record(z.string(), z.boolean()).optional(),
@@ -231,12 +266,13 @@ const commandRule = z.object({
   log: z.boolean().optional(),
 });
 
+// The Discord server is not in here on purpose: it is only set by /setup in that server. The bot
+// acts in whatever server is saved, so typing in someone else's would hand over their server.
 const workspacePatch = z
   .object({
     name: z.string().trim().min(2).max(60),
     description: z.string().trim().max(200).nullable(),
     roblox_group_id: groupId,
-    discord_server_id: snowflake.nullable(),
     min_staff_rank: z.number().int().min(0).max(255),
     activity_quota_minutes: z.number().int().min(0).max(10080),
     quota_mode: z.enum(["game", "discord", "both"]),
@@ -302,9 +338,9 @@ const workspacePatch = z
         z.object({
           title: z.string().trim().min(1).max(100),
           artist: z.string().trim().min(1).max(100),
-          url: z.string().trim().url().max(500).nullable(),
+          url: webLink.nullable(),
           line: z.string().trim().max(200).nullable(),
-          cover: z.string().trim().url().max(500).nullable(),
+          cover: webLink.nullable(),
         }),
       )
       .max(60),
@@ -321,6 +357,21 @@ export const updateWorkspace = createServerFn({ method: "POST" })
       const group = await fetchRobloxGroup(data.patch.roblox_group_id);
       patch["roblox_group_name"] = group.name;
       patch["roblox_group_icon"] = group.iconUrl;
+      // A different group has to be verified again, and the old group's key goes with it.
+      const { data: now } = await context.supabase
+        .from("workspaces")
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      const old = (now ?? {}) as Record<string, unknown>;
+      if (String(old["roblox_group_id"] ?? "") !== data.patch.roblox_group_id)
+        for (const k of [
+          "roblox_verify_code",
+          "roblox_verified_at",
+          "roblox_api_key_cipher",
+          "roblox_api_key_hint",
+        ])
+          if (k in old) patch[k] = null;
     }
     const { data: ws, error } = await context.supabase
       .from("workspaces")
@@ -340,7 +391,7 @@ export const updateWorkspace = createServerFn({ method: "POST" })
         .update({ rank_checked_at: null })
         .eq("workspace_id", data.id)
         .eq("user_id", (ws as Workspace).owner_id);
-    return ws as Workspace;
+    return forBrowser(ws as Workspace, true);
   });
 
 export const deleteWorkspace = createServerFn({ method: "POST" })
@@ -373,6 +424,7 @@ export const previewInvite = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ code: z.string().trim().min(4).max(200) }))
   .handler(async ({ context, data }) => {
+    limit("invite", 30, 10, context.userId);
     const code = inviteCodeFrom(data.code);
     const { data: row } = await serviceClient()
       .from("workspaces")
@@ -410,6 +462,7 @@ export const joinWorkspace = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(z.object({ code: z.string().trim().min(4).max(200) }))
   .handler(async ({ context, data }) => {
+    limit("invite", 30, 10, context.userId);
     const code = inviteCodeFrom(data.code);
     const svc = serviceClient();
     const { data: row, error: findError } = await svc
@@ -830,7 +883,11 @@ const recordSchemas = {
       "sync_commands",
       "sync_staff",
     ]),
-    payload: z.record(z.string(), z.unknown()),
+    // Only which session or case to act on. The bot looks it up in this workspace.
+    payload: z.object({
+      session_id: z.string().uuid().optional(),
+      case_id: z.string().uuid().optional(),
+    }),
   }),
   mod_cases: z.object({
     kind: z.enum(["warn", "timeout", "kick", "ban", "unban", "note"]),
@@ -936,6 +993,18 @@ export const saveRecord = createServerFn({ method: "POST" })
       : schema.safeParse(data.values);
     if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Check the form.");
     const values = parsed.data as Record<string, unknown>;
+    if (data.table === "bot_jobs" && data.recordId)
+      throw new Error("That can't be changed once the bot has it.");
+    const by: Partial<Record<RecordTable, string>> = {
+      wall_posts: "author_name",
+      staff_actions: "created_by_name",
+      mod_cases: "moderator_name",
+    };
+    const nameColumn = by[data.table];
+    if (nameColumn) {
+      if (data.recordId) delete values[nameColumn];
+      else values[nameColumn] = nameOf(context.user);
+    }
     if (data.table === "staff_members" && !data.recordId)
       throw new Error("Staff are added by syncing the Roblox group.");
     if (data.table === "notices" && !data.recordId) values["status"] = "pending";

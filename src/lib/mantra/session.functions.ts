@@ -12,10 +12,12 @@ import {
   loadSessionUser,
   mustConnect,
   pendingPinLogin,
+  sessionRevoked,
   sessionCookieHeader,
 } from "./oauth.server";
-import { checkPin } from "./pin.server";
-import { requireMantraAuthConnecting } from "../mantra-auth.server";
+import { checkPin, hasPin } from "./pin.server";
+import { limit } from "./rate-limit.server";
+import { requireMantraAuthConnecting, tokenSignedInAt } from "../mantra-auth.server";
 import { activeSuspension, readModeration, type Suspension } from "./account-mod";
 import {
   LOCAL_ADMIN_EMAIL,
@@ -65,7 +67,7 @@ export const getSessionUser = createServerFn({ method: "GET" }).handler(async ()
   const session = await getSessionFromRequest(request);
   if (session) {
     try {
-      const user = await loadSessionUser(session.uid);
+      const user = await loadSessionUser(session);
       if (user) {
         return {
           user: {
@@ -86,13 +88,19 @@ export const getSessionUser = createServerFn({ method: "GET" }).handler(async ()
     try {
       const { data } = await anonClient().auth.getUser(token);
       if (data.user) {
+        const connect = mustConnect(data.user.app_metadata);
+        // Signed out everywhere, or left before typing the PIN: the browser drops this sign-in.
+        const over =
+          sessionRevoked(data.user.app_metadata, tokenSignedInAt(token)) ||
+          (!!process.env["SUPABASE_SERVICE_ROLE_KEY"] && !connect && (await hasPin(data.user.id)));
+        if (over) return { user: null as SessionUserInfo | null, ended: true };
         return {
           user: {
             id: data.user.id,
             email: data.user.email ?? null,
             user_metadata: (data.user.user_metadata ?? {}) as { [key: string]: unknown },
             suspension: activeSuspension(readModeration(data.user.app_metadata)),
-            mustConnect: mustConnect(data.user.app_metadata),
+            mustConnect: connect,
           } satisfies SessionUserInfo,
         };
       }
@@ -151,6 +159,7 @@ export const cancelLogin = createServerFn({ method: "POST" }).handler(async () =
 export const submitLoginPin = createServerFn({ method: "POST" })
   .inputValidator(z.object({ pin: z.string().regex(/^\d{4,8}$/, "Enter your PIN.") }))
   .handler(async ({ data }) => {
+    limit("pin", 30, 15);
     const request = getRequest();
     const pending = await pendingPinLogin(request);
     if (!pending) throw new Error("Your sign-in expired. Start again.");

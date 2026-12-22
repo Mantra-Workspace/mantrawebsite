@@ -20,12 +20,13 @@ import {
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { safePath } from "@/lib/mantra/safe-url";
 import { canonicalLink, socialMeta } from "@/lib/seo";
 import { DiscordIcon, RobloxIcon } from "@/components/mantra/brand";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { NamePill, PinSheet } from "@/components/mantra/pin-input";
-import { getPinStatus, verifyMyPin } from "@/lib/mantra/pin.functions";
+import { emailPinNeeded, verifyMyPin } from "@/lib/mantra/pin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { signInWith, type Provider } from "@/lib/mantra/oauth";
 import { getSetupStatus } from "@/lib/mantra/setup.functions";
@@ -37,13 +38,6 @@ import {
 } from "@/lib/mantra/session.functions";
 import { isLocalDevClient, LOCAL_ADMIN_EMAIL, LOCAL_ADMIN_PASSWORD } from "@/lib/mantra/local-dev";
 
-/** Only same-site paths are safe to redirect to after login. */
-function safeNext(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return undefined;
-  return value;
-}
-
 type AuthSearch = {
   next?: string;
   mode?: "login" | "signup";
@@ -54,7 +48,7 @@ type AuthSearch = {
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>): AuthSearch => {
     const out: AuthSearch = {};
-    const next = safeNext(search["next"]);
+    const next = safePath(search["next"]);
     if (next) out.next = next;
     if (search["mode"] === "signup" || search["mode"] === "login") out.mode = search["mode"];
     if (search["step"] === "connect" || search["step"] === "pin") out.step = search["step"];
@@ -134,7 +128,7 @@ function Auth() {
   const loadSetup = useServerFn(getSetupStatus);
   const loadState = useServerFn(getLoginState);
   const cancel = useServerFn(cancelLogin);
-  const loadPin = useServerFn(getPinStatus);
+  const loadPin = useServerFn(emailPinNeeded);
   const verifyPin = useServerFn(verifyMyPin);
   // Set after an email sign-in on an account with a PIN: the name for the PIN sheet.
   const [emailPin, setEmailPin] = useState<string | null>(null);
@@ -331,7 +325,7 @@ function Auth() {
     // Accounts with a PIN enter it before going anywhere, like Discord and Roblox sign-ins.
     const pinState = await loadPin().catch(() => null);
     setBusy(null);
-    if (pinState?.hasPin) {
+    if (pinState?.needed) {
       setEmailPin(email.slice(0, email.indexOf("@")) || email);
       return;
     }
@@ -472,7 +466,11 @@ function Auth() {
                   void supabase.auth.signOut();
                   setEmailPin(null);
                 }}
-                onDone={() => navigate({ to: next ?? "/dashboard" })}
+                onDone={() => {
+                  // Anything asked for before the PIN was refused, so load it again.
+                  void client.invalidateQueries();
+                  navigate({ to: next ?? "/dashboard" });
+                }}
               />
             )}
             {step === 3 ? (

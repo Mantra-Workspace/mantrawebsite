@@ -1,5 +1,5 @@
 import { ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
-import { db } from './db.js';
+import { db, ownsServer } from './db.js';
 import { hasFeature, tierOf } from './plans.js';
 import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from './messages.js';
 import { sessionCard } from './sync.js';
@@ -182,6 +182,7 @@ async function sendReminders(clientFor) {
     const minutes = ws?.session_reminder_minutes ?? 0;
     if (!ws || ws.suspended_at || !minutes || !hasFeature(ws, 'session_reminders')) continue;
     if (Date.parse(s.starts_at) - Date.now() > minutes * 60000) continue;
+    if (!(await ownsServer(ws.id, ws.discord_server_id))) continue;
     const guild = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '');
     const channel = guild?.channels.cache.get(ws.session_channel_id ?? '');
     // Mark it first so a slow send can never remind twice.
@@ -228,6 +229,7 @@ async function sendQuotaReports(clientFor) {
     .limit(50);
   for (const ws of data ?? []) {
     if (ws.suspended_at || !hasFeature(ws, 'quota_reports')) continue;
+    if (!(await ownsServer(ws.id, ws.discord_server_id))) continue;
     const guild = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '');
     const channel = guild?.channels.cache.get(ws.quota_report_channel_id);
     if (!channel?.isTextBased()) continue;
@@ -288,6 +290,7 @@ async function sendActivityReports(clientFor) {
     if (!ws || ws.suspended_at) continue;
     if (tierOf(ws) === 'free') continue;
     if (Number(rep.weekday) !== today) continue;
+    if (!(await ownsServer(ws.id, ws.discord_server_id))) continue;
     if (rep.last_posted_at && Date.now() - Date.parse(rep.last_posted_at) < 6 * 86400000) continue;
     const guild = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '');
     const channel = guild?.channels.cache.get(rep.channel_id);
@@ -366,6 +369,7 @@ async function postAdonisLogs(clientFor) {
     if (!claimed?.length || !ws || ws.suspended_at || !ws.adonis_enabled) continue;
     if (ws.adonis_min_rank && (l.roblox_rank ?? 0) < ws.adonis_min_rank) continue;
     if (ws.adonis_commands?.length && !ws.adonis_commands.includes(l.command)) continue;
+    if (!(await ownsServer(ws.id, ws.discord_server_id))) continue;
     const guild = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '');
     const channelId = ws.adonis_channel_id ?? ws.command_log_channel_id ?? ws.log_channel_id;
     const channel = channelId ? guild?.channels.cache.get(channelId) : null;

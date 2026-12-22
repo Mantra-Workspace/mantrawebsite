@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireMantraAuth, requireMantraAuthAllowSuspended } from "../mantra-auth.server";
 import { SUPPORT_TOPICS, type SupportTopic } from "./support-topics";
 import { hasSiteRole, requireSiteRole } from "./access.server";
+import { limit } from "./rate-limit.server";
 import { serviceClient } from "./service.server";
 
 // Website support (Support Central). Row level security decides who sees what:
@@ -64,6 +65,7 @@ export const submitPlanInquiry = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
+    limit("guest-form", 5, 60);
     const { error } = await serviceClient()
       .from("plan_inquiries")
       .insert({
@@ -111,6 +113,7 @@ export const openSupportTicket = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    limit("ticket", 5, 60, context.userId);
     const me = whoAmI(context.user);
     const id = crypto.randomUUID();
     const t = await context.supabase.from("support_tickets").insert({
@@ -240,6 +243,7 @@ export const submitGuestSupport = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
+    limit("guest-form", 5, 60);
     const { error } = await serviceClient()
       .from("support_requests")
       .insert({
