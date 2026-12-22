@@ -1,8 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, LayoutGrid, Tag, UsersRound } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { FlowAnimation } from "@/components/mantra/flow";
-import { CtaSection, useCases, usePlanList } from "@/components/mantra/marketing";
+import { CtaSection, useCases } from "@/components/mantra/marketing";
+import {
+  Answers,
+  Glow,
+  QuotaPanel,
+  RanksPanel,
+  ReviewPanel,
+  SessionsWindow,
+  Split,
+} from "@/components/mantra/showcase";
 import { useReveal } from "@/components/mantra/ui";
 import { canonicalLink, SITE_URL, socialMeta } from "@/lib/seo";
 
@@ -45,37 +54,12 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   const ref = useReveal<HTMLDivElement>();
-  const plans = usePlanList().data ?? [];
-  const price = (tier: string, fallback: string) =>
-    plans.find((p) => p.plan === tier)?.price ?? fallback;
-  const tiles = [
-    {
-      to: "/features" as const,
-      icon: LayoutGrid,
-      title: "Everything your staff team needs",
-      text: "Sessions, promotions, leave, activity points, rank roles and a bot that ties it to Discord.",
-      cta: "See features",
-    },
-    {
-      to: "/mantra" as const,
-      icon: UsersRound,
-      title: "Made by three Roblox groups",
-      text: "byDeer, Milo and Freshway built the tool they wanted for their own staff. Meet the team.",
-      cta: "About Mantra",
-    },
-    {
-      to: "/pricing" as const,
-      icon: Tag,
-      title: "Free to start",
-      text: `Most groups never pay. Pro is ${price("pro", "$4.99")} and Ultra is ${price("ultra", "$8.99")} a month when you need more room, or ask for a custom plan.`,
-      cta: "See pricing",
-    },
-  ];
   return (
     <div className="site" ref={ref}>
       <SiteNav />
 
       <section className="hero">
+        <Glow />
         <div className="hero-inner">
           <h1 className="hero-title intro-1">
             Run your Roblox group
@@ -98,6 +82,9 @@ function Landing() {
             <FlowAnimation />
           </div>
         </div>
+        <div className="sc-hero-window">
+          <SessionsWindow />
+        </div>
       </section>
 
       <section className="marquee-section" aria-label="Works for any kind of group">
@@ -113,22 +100,37 @@ function Landing() {
         </div>
       </section>
 
-      <section className="section">
-        <div className="home-tiles">
-          {tiles.map((t) => (
-            <Link key={t.to} to={t.to} className="home-tile reveal">
-              <span className="home-tile-icon">
-                <t.icon size={18} />
-              </span>
-              <h3>{t.title}</h3>
-              <p>{t.text}</p>
-              <span className="home-tile-link">
-                {t.cta} <ArrowUpRight size={14} />
-              </span>
-            </Link>
-          ))}
+      <Answers />
+
+      <Split
+        title="Every ban gets a second look"
+        text="Punishments from your game land in a review queue with the evidence. A manager keeps them or undoes them. Go on, try one."
+        points={[
+          "Declining undoes it in the game",
+          "Players can appeal on the website",
+          "The log keeps who decided what",
+        ]}
+      >
+        <ReviewPanel />
+      </Split>
+
+      <section className="section sc-pair">
+        <div className="reveal">
+          <h2>Quotas count themselves</h2>
+          <p>Time in game and Discord messages turn into points. You set the weekly goal.</p>
+          <QuotaPanel />
+        </div>
+        <div className="reveal">
+          <h2>Ranks stay in sync</h2>
+          <p>Rank someone in your Roblox group and their access and Discord roles follow.</p>
+          <RanksPanel />
         </div>
       </section>
+
+      <p className="sc-line reveal">
+        byDeer, Milo and Freshway built Mantra for their own staff first.{" "}
+        <Link to="/mantra">Meet the team</Link>
+      </p>
 
       <CtaSection />
       <SiteFooter />

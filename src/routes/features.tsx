@@ -8,6 +8,7 @@ import {
   HowSection,
   PageIntro,
 } from "@/components/mantra/marketing";
+import { AccessPanel, AppealPanel, DiscordPanel, Split } from "@/components/mantra/showcase";
 import { useReveal } from "@/components/mantra/ui";
 import { canonicalLink, socialMeta } from "@/lib/seo";
 
@@ -48,6 +49,26 @@ function FeaturesPage() {
           Pricing
         </Link>
       </PageIntro>
+      <Split
+        title="Plan the week in one place"
+        text="Put trainings, shifts and interviews on the calendar. Staff take their own slots, and the bot posts it in Discord."
+      >
+        <DiscordPanel />
+      </Split>
+      <Split
+        flip
+        title="One link for all your staff"
+        text="Share it once. Mantra checks each person's Roblox rank and gives them the access you picked."
+        points={["Change a rank's access any time", "Set the lowest rank that can join"]}
+      >
+        <AccessPanel />
+      </Split>
+      <Split
+        title="The full story behind an appeal"
+        text="The punishment, the evidence and what the player says are on one page, so the decision takes a minute."
+      >
+        <AppealPanel />
+      </Split>
       <FeaturesSection />
       <BotSection />
       <HowSection />

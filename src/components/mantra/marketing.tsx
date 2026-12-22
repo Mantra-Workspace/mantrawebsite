@@ -1,7 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Activity,
   ArrowRight,
@@ -13,14 +13,14 @@ import {
   Gavel,
   KeyRound,
   Lock,
-  LogIn,
   MessagesSquare,
   Plane,
   TrendingUp,
   UsersRound,
 } from "lucide-react";
 import { WordRise } from "./motion";
-import { DiscordIcon, MantraMark, RobloxIcon } from "./brand";
+import { MantraMark } from "./brand";
+import { Glow, VerifyPanel } from "./showcase";
 import { getSiteConfig } from "@/lib/mantra/platform.functions";
 import {
   getPlanLimits,
@@ -78,7 +78,7 @@ export const featureGroups = [
       {
         icon: Gauge,
         title: "Quota",
-        text: "Pick how many hours a week staff should do. Anyone under it shows up in amber.",
+        text: "Set how many points staff need each week. Anyone under the goal shows up in amber.",
       },
       {
         icon: UsersRound,
@@ -156,6 +156,7 @@ export function PageIntro({
 }) {
   return (
     <section className="page-intro">
+      <Glow />
       <span className="eyebrow intro-1">{eyebrow}</span>
       <h1 className="hero-title">
         {typeof title === "string" ? <WordRise text={title} /> : title}
@@ -171,7 +172,7 @@ export function FeaturesSection() {
     <section id="features" className="section">
       <div className="section-head section-head-left reveal">
         <span className="eyebrow">Features</span>
-        <h2>What you get</h2>
+        <h2>The full list</h2>
         <p>The stuff most groups end up juggling across five different bots and a spreadsheet.</p>
       </div>
       <div className="feature-groups">
@@ -228,15 +229,19 @@ export function BotSection() {
             Add the bot <ArrowRight size={15} />
           </Link>
         </div>
-        <div className="bot-explain reveal">
-          {botFeatures.map((f) => (
-            <div key={f.title}>
-              <f.icon size={20} strokeWidth={1.75} />
-              <h3>{f.title}</h3>
-              <p>{f.text}</p>
-            </div>
-          ))}
+        <div className="sc-stage reveal">
+          <Glow />
+          <VerifyPanel />
         </div>
+      </div>
+      <div className="bot-explain reveal">
+        {botFeatures.map((f) => (
+          <div key={f.title}>
+            <f.icon size={20} strokeWidth={1.75} />
+            <h3>{f.title}</h3>
+            <p>{f.text}</p>
+          </div>
+        ))}
       </div>
     </section>
   );
@@ -253,21 +258,18 @@ export function HowSection() {
         {(
           [
             {
-              icon: LogIn,
               title: "Sign in",
-              text: "Use your Roblox or Discord account. No new password.",
+              text: "Sign in, then connect your Roblox and Discord accounts.",
               to: "/auth",
               cta: "Log in",
             },
             {
-              icon: RobloxIcon,
               title: "Link your group",
               text: "Paste in your group ID and we load your ranks.",
               to: "/dashboard",
               cta: "Open dashboard",
             },
             {
-              icon: DiscordIcon,
               title: "Add the bot",
               text: "Invite the bot, then run /setup with the code from your dashboard.",
               to: "/help",
@@ -275,7 +277,6 @@ export function HowSection() {
               cta: "Bot setup guide",
             },
           ] as {
-            icon: ComponentType<{ size?: number }>;
             title: string;
             text: string;
             to: "/auth" | "/dashboard" | "/help";
@@ -285,9 +286,6 @@ export function HowSection() {
         ).map((s, i) => (
           <li key={s.title} className="step reveal">
             <span className="step-num">{i + 1}</span>
-            <span className="step-icon">
-              <s.icon size={20} />
-            </span>
             <h3>{s.title}</h3>
             <p>{s.text}</p>
             <Link to={s.to} {...(s.hash ? { hash: s.hash } : {})} className="step-link">
@@ -351,6 +349,12 @@ export function planBullets(p: PlanLimits, prev: PlanLimits | null): string[] {
   return [...out, ...p.highlights];
 }
 
+const bullet = (text: string) => (
+  <li key={text}>
+    <Check size={15} /> {text}
+  </li>
+);
+
 export function PricingSection({ head = true }: { head?: boolean }) {
   const q = usePlanList();
   const plans = (q.data ?? []).filter((p) => p.is_public);
@@ -370,6 +374,9 @@ export function PricingSection({ head = true }: { head?: boolean }) {
       <div className={`pricing pricing-${Math.min(plans.length + 1, 4)}`}>
         {plans.map((p, i) => {
           const paid = p.base_tier !== "free";
+          const bullets = planBullets(p, i > 0 ? (plans[i - 1] ?? null) : null);
+          // A long list folds after eight lines, unless only one or two would be hidden.
+          const shown = bullets.length > 10 ? 8 : bullets.length;
           const numeric = /^\$?\d/.test(p.price ?? "");
           return (
             <article
@@ -383,13 +390,13 @@ export function PricingSection({ head = true }: { head?: boolean }) {
                 {paid && numeric && <span className="price-per">/ month</span>}
               </div>
               <p>{p.tagline ?? ""}</p>
-              <ul>
-                {planBullets(p, i > 0 ? (plans[i - 1] ?? null) : null).map((f) => (
-                  <li key={f}>
-                    <Check size={15} /> {f}
-                  </li>
-                ))}
-              </ul>
+              <ul>{bullets.slice(0, shown).map(bullet)}</ul>
+              {bullets.length > shown && (
+                <details className="price-more">
+                  <summary>And {bullets.length - shown} more</summary>
+                  <ul>{bullets.slice(shown).map(bullet)}</ul>
+                </details>
+              )}
               {paid ? (
                 // Opens the pricing page's "Ask about" form, which needs no account.
                 <button
@@ -490,8 +497,10 @@ export function FaqSection() {
 }
 
 export function CtaSection() {
+  const onPricing = useRouterState({ select: (s) => s.location.pathname === "/pricing" });
   return (
     <section className="cta reveal">
+      <Glow />
       <MantraMark size={56} />
       <h2>Give it a go</h2>
       <p>Free to start. Upgrade when your team grows.</p>
@@ -499,8 +508,8 @@ export function CtaSection() {
         <Link to="/auth" className="btn btn-light btn-lg">
           Sign Up <ArrowRight size={16} />
         </Link>
-        <Link to="/features" className="btn btn-ghost btn-lg">
-          See features
+        <Link to={onPricing ? "/features" : "/pricing"} className="btn btn-outline btn-lg">
+          {onPricing ? "See features" : "See pricing"}
         </Link>
       </div>
     </section>

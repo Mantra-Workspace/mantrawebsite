@@ -173,8 +173,16 @@ function Overview() {
   const waiting = s
     ? [
         { n: s.needsEvidence, label: "of your punishments need evidence", to: "my-actions" },
-        { n: s.pendingReview, label: "punishments waiting for review", to: "review" },
-        { n: s.pendingAppeals, label: "appeals waiting for a decision", to: "appeals" },
+        {
+          n: s.pendingReview,
+          label: `${s.pendingReview === 1 ? "punishment" : "punishments"} waiting for review`,
+          to: "review",
+        },
+        {
+          n: s.pendingAppeals,
+          label: `${s.pendingAppeals === 1 ? "appeal" : "appeals"} waiting for a decision`,
+          to: "appeals",
+        },
       ].filter((i) => i.n > 0)
     : [];
   const go = (to: string) =>
@@ -186,9 +194,21 @@ function Overview() {
       : "a Mantra admin";
   const adminWaiting = s
     ? [
-        { n: pending.length, label: "leave requests waiting", to: "notices" },
-        { n: s.pendingReview, label: "punishments waiting for review", to: "review" },
-        { n: s.pendingAppeals, label: "appeals waiting for a decision", to: "appeals" },
+        {
+          n: pending.length,
+          label: `leave ${pending.length === 1 ? "request" : "requests"} waiting`,
+          to: "notices",
+        },
+        {
+          n: s.pendingReview,
+          label: `${s.pendingReview === 1 ? "punishment" : "punishments"} waiting for review`,
+          to: "review",
+        },
+        {
+          n: s.pendingAppeals,
+          label: `${s.pendingAppeals === 1 ? "appeal" : "appeals"} waiting for a decision`,
+          to: "appeals",
+        },
       ].filter((i) => i.n > 0)
     : [];
 
