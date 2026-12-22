@@ -40,3 +40,95 @@ export function withRolePerms(perms: PermSet, extra: readonly string[]): PermSet
   for (const p of extra) if (ROLE_PERM_KEYS.has(p)) out[p as Perm] = true;
   return out;
 }
+
+export interface ReadyRole {
+  name: string;
+  text: string;
+  color: number;
+  perms: Perm[];
+}
+
+const BASICS: Perm[] = ["attend", "leave_request", "wall"];
+const SENIOR_STAFF: Perm[] = [...BASICS, "sessions", "activity", "announce"];
+const MODERATOR: Perm[] = [...BASICS, "moderation", "review"];
+
+/** Ready-made roles, lowest first. Each step up can do everything the one before it can. */
+export const READY_ROLES: { group: string; roles: ReadyRole[] }[] = [
+  {
+    group: "Staff",
+    roles: [
+      {
+        name: "Junior Staff",
+        text: "Signs up for slots, asks for leave, posts on the wall",
+        color: 0x9fd8b4,
+        perms: BASICS,
+      },
+      {
+        name: "Staff",
+        text: "Also plans sessions",
+        color: 0x57c785,
+        perms: [...BASICS, "sessions"],
+      },
+      {
+        name: "Senior Staff",
+        text: "Also posts announcements and sees everyone's activity",
+        color: 0x2f9e5f,
+        perms: SENIOR_STAFF,
+      },
+      {
+        name: "Staffing Lead",
+        text: "Also reviews leave, keeps staff records, writes documents",
+        color: 0x1d6b40,
+        perms: [...SENIOR_STAFF, "leave_review", "records", "documents"],
+      },
+    ],
+  },
+  {
+    group: "Moderation",
+    roles: [
+      {
+        name: "Junior Moderator",
+        text: "Opens moderation cases",
+        color: 0xf1a9a0,
+        perms: [...BASICS, "moderation"],
+      },
+      {
+        name: "Moderator",
+        text: "Also approves or declines punishments and appeals",
+        color: 0xe57368,
+        perms: MODERATOR,
+      },
+      {
+        name: "Senior Moderator",
+        text: "Also sees everyone's activity",
+        color: 0xd0443a,
+        perms: [...MODERATOR, "activity"],
+      },
+      {
+        name: "Moderation Lead",
+        text: "Also keeps staff records, posts announcements, writes documents",
+        color: 0x932a22,
+        perms: [...MODERATOR, "activity", "records", "announce", "documents"],
+      },
+    ],
+  },
+  {
+    group: "Sessions",
+    roles: [
+      {
+        name: "Trainer",
+        text: "Plans trainings and signs up for slots",
+        color: 0,
+        perms: ["sessions", "attend"],
+      },
+      {
+        name: "Event Host",
+        text: "Plans events and posts about them",
+        color: 0,
+        perms: ["sessions", "announce"],
+      },
+    ],
+  },
+];
+
+export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

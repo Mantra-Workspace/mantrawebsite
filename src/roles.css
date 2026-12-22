@@ -64,24 +64,50 @@
 .roles-item.is-active {
   background: var(--m-panel-2);
 }
-.roles-pick {
+.app .page .roles-ready {
   display: grid;
-  place-content: center;
-  min-height: 220px;
+  gap: 24px;
   padding: 24px;
-  text-align: center;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: var(--m-panel);
 }
-.roles-first {
-  padding: 28px;
+.roles-ready h2 {
+  font-size: 20px;
+}
+.roles-ready > .btn {
+  justify-self: start;
+}
+.roles-team .roles-ideas {
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+}
+.roles-team {
+  display: grid;
+  gap: 10px;
+}
+.roles-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+}
+.roles-team-head h3 {
+  font-size: 15px;
+}
+.roles-ideas strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.roles-ideas button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .roles-ideas,
 .role-discord {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px;
-}
-.roles-ideas {
-  margin-top: 18px;
 }
 .roles-ideas button,
 .role-discord button {

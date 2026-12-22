@@ -19,7 +19,14 @@ import {
 import { listMembers, lookupRobloxGroup } from "@/lib/mantra/api.functions";
 import { useRecords, useWorkspace } from "@/lib/mantra/hooks";
 import { deleteRole, listRoles, saveRole, syncRoles } from "@/lib/mantra/roles.functions";
-import { hasRole, ROLE_PERMS, type WorkspaceRole } from "@/lib/mantra/roles";
+import {
+  hasRole,
+  READY_ROLES,
+  ROLE_PERMS,
+  sameName,
+  type ReadyRole,
+  type WorkspaceRole,
+} from "@/lib/mantra/roles";
 import type { Perm } from "@/lib/mantra/perms";
 import type { BotJob, WorkspaceMember, WorkspaceSummary } from "@/lib/mantra/types";
 
@@ -53,25 +60,6 @@ const BLANK: Draft = {
   discord: "make",
   useRole: null,
 };
-
-/** Ready-made starting points, so nobody has to begin with an empty form. */
-const IDEAS: { name: string; text: string; perms: Perm[] }[] = [
-  {
-    name: "Trainer",
-    text: "Plans trainings and signs up for slots",
-    perms: ["sessions", "attend"],
-  },
-  {
-    name: "Event Host",
-    text: "Plans events and posts about them",
-    perms: ["sessions", "announce"],
-  },
-  {
-    name: "Moderation Team",
-    text: "Opens cases and reviews punishments",
-    perms: ["moderation", "review"],
-  },
-];
 
 const toDraft = (r: WorkspaceRole): Draft => ({
   id: r.id,
@@ -190,6 +178,9 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
 
   const list = roles.data.roles;
   const people = members.data ?? [];
+  const groupRanks = (group.data?.roles ?? [])
+    .filter((r) => r.rank > 0)
+    .sort((a, b) => b.rank - a.rank);
   const holders = (r: Pick<WorkspaceRole, "ranks" | "people">) =>
     people.filter((m) => hasRole(r, { userId: m.user_id, rank: m.roblox_rank }));
   const saved = draft?.id ? list.find((r) => r.id === draft.id) : null;
@@ -212,26 +203,7 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
     <>
       <DiscordStatus ws={ws} />
       {!list.length && !draft ? (
-        <section className="card section-card roles-first">
-          <h2>Make your first role</h2>
-          <p className="muted">Start from one of these and change anything, or make your own.</p>
-          <div className="roles-ideas">
-            {IDEAS.map((i) => (
-              <button
-                key={i.name}
-                type="button"
-                onClick={() => setDraft({ ...BLANK, name: i.name, perms: i.perms })}
-              >
-                <strong>{i.name}</strong>
-                <small>{i.text}</small>
-              </button>
-            ))}
-            <button type="button" onClick={() => setDraft(BLANK)}>
-              <strong>Something else</strong>
-              <small>Start with an empty role</small>
-            </button>
-          </div>
-        </section>
+        <ReadyRoles ws={ws} list={list} ranks={groupRanks} onPick={setDraft} first />
       ) : (
         <div className="roles-grid">
           <aside className="card roles-list" aria-label="Your roles">
@@ -273,19 +245,14 @@ function TeamRoles({ ws }: { ws: WorkspaceSummary }) {
               saved={saved ?? null}
               dirty={dirty}
               members={people}
-              ranks={(group.data?.roles ?? [])
-                .filter((r) => r.rank > 0)
-                .sort((a, b) => b.rank - a.rank)}
+              ranks={groupRanks}
               holders={holders(draft).length}
               onSaved={(id) => setDraft((d) => (d ? { ...d, id } : d))}
               onClose={() => void open(null)}
               onDeleted={() => setDraft(null)}
             />
           ) : (
-            <section className="card roles-pick">
-              <strong>Pick a role to change it</strong>
-              <p className="muted">Or press New role to make another one.</p>
-            </section>
+            <ReadyRoles ws={ws} list={list} ranks={groupRanks} onPick={setDraft} />
           )}
         </div>
       )}
@@ -299,6 +266,142 @@ const Dot = ({ color }: { color: number }) => (
     style={color ? { background: toHex(color) } : undefined}
   />
 );
+
+type GroupRank = { id: number; name: string; rank: number };
+
+/** Roles made in one click: whole teams at once, or one at a time to look at first. */
+function ReadyRoles({
+  ws,
+  list,
+  ranks,
+  onPick,
+  first = false,
+}: {
+  ws: WorkspaceSummary;
+  list: WorkspaceRole[];
+  ranks: GroupRank[];
+  onPick: (d: Draft) => void;
+  first?: boolean;
+}) {
+  const save = useServerFn(saveRole);
+  const client = useQueryClient();
+  const has = (name: string) => list.some((r) => sameName(r.name, name));
+  // A server role with the same name may already be in use, so we never take it over by ourselves.
+  const inServer = (name: string) => ws.discord_roles.some((r) => sameName(r.name, name));
+  const ranksFor = (name: string) => ranks.filter((r) => sameName(r.name, name)).map((r) => r.rank);
+  const add = useMutation({
+    mutationFn: async (roles: ReadyRole[]) => {
+      // Highest first, so Discord and the list show the lead on top.
+      for (const r of [...roles].reverse())
+        await save({
+          data: {
+            id: ws.id,
+            name: r.name,
+            color: r.color,
+            hoist: false,
+            ranks: ranksFor(r.name),
+            perms: r.perms,
+            people: [],
+            inDiscord: !inServer(r.name),
+            useDiscordRole: null,
+          },
+        });
+    },
+    onSuccess: () => toast.success("Roles added. Open each one to pick who gets it."),
+    onError: (e) => toast.error(e.message),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["records", "bot_jobs", ws.id] });
+      return client.invalidateQueries({ queryKey: ["roles", ws.id] });
+    },
+  });
+  const addAll = async (roles: ReadyRole[]) => {
+    const matched = roles.filter((r) => ranksFor(r.name).length).map((r) => r.name);
+    const clash = roles.filter((r) => inServer(r.name)).map((r) => r.name);
+    const body = [
+      `This makes ${roles.map((r) => r.name).join(", ")}.`,
+      matched.length
+        ? `People with a Roblox rank of the same name get theirs right away (${matched.join(", ")}). For the rest, you pick who gets it.`
+        : "Nobody gets them until you pick who.",
+      ...(clash.length
+        ? [
+            `Your Discord server already has ${clash.join(", ")}, so the bot leaves those alone. Open the role to connect them.`,
+          ]
+        : []),
+    ].join(" ");
+    if (
+      await confirmed(roles.length === 1 ? "Add this role?" : `Add ${roles.length} roles?`, {
+        body,
+        confirmLabel: "Add",
+      })
+    )
+      add.mutate(roles);
+  };
+  return (
+    <section className="card roles-ready">
+      <div>
+        <h2>{first ? "Make your first roles" : "Ready-made roles"}</h2>
+        <p className="muted">
+          Add a whole team at once, or pick one to change it first.
+          {!first && " To change a role you have, pick it from the list."}
+        </p>
+      </div>
+      {READY_ROLES.map((g) => {
+        const left = g.roles.filter((r) => !has(r.name));
+        return (
+          <div key={g.group} className="roles-team">
+            <div className="roles-team-head">
+              <h3>{g.group}</h3>
+              {left.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  disabled={add.isPending}
+                  aria-label={`Add ${left.length} ${g.group} ${left.length === 1 ? "role" : "roles"}`}
+                  onClick={() => void addAll(left)}
+                >
+                  {add.isPending
+                    ? "Adding…"
+                    : left.length === g.roles.length
+                      ? `Add all ${left.length}`
+                      : `Add the other ${left.length}`}
+                </button>
+              )}
+            </div>
+            <div className="roles-ideas">
+              {g.roles.map((r) => (
+                <button
+                  key={r.name}
+                  type="button"
+                  disabled={add.isPending || has(r.name)}
+                  onClick={() =>
+                    onPick({
+                      ...BLANK,
+                      name: r.name,
+                      color: r.color,
+                      perms: r.perms,
+                      ranks: ranksFor(r.name),
+                      discord: inServer(r.name) ? "off" : "make",
+                    })
+                  }
+                >
+                  <strong>
+                    <Dot color={r.color} /> {r.name}
+                  </strong>
+                  <small>{has(r.name) ? "Added" : r.text}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {first && (
+        <button type="button" className="btn btn-ghost" onClick={() => onPick({ ...BLANK })}>
+          <Plus size={15} /> Make my own
+        </button>
+      )}
+    </section>
+  );
+}
 
 /** Is the bot there, and has it caught up? */
 function DiscordStatus({ ws }: { ws: WorkspaceSummary }) {
@@ -379,7 +482,7 @@ function RoleEditor({
   saved: WorkspaceRole | null;
   dirty: boolean;
   members: WorkspaceMember[];
-  ranks: { id: number; name: string; rank: number }[];
+  ranks: GroupRank[];
   holders: number;
   onSaved: (id: string) => void;
   onClose: () => void;
