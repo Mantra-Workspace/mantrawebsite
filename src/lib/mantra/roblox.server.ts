@@ -136,6 +136,17 @@ export async function fetchUserGroups(userId: string): Promise<UserGroup[]> {
   return groups;
 }
 
+/** Someone's rank in one group (0 when they aren't in it). Their highest, if they hold several. */
+export async function fetchGroupRank(groupId: string, userId: string) {
+  type Res = { data: { group: { id: number }; role: { name: string; rank: number } }[] };
+  const res = await getJson<Res>(`https://groups.roblox.com/v2/users/${userId}/groups/roles`);
+  const role = res.data
+    .filter((g) => String(g.group.id) === String(groupId))
+    .map((g) => g.role)
+    .sort((a, b) => b.rank - a.rank)[0];
+  return { rank: role?.rank ?? 0, roleName: role?.name ?? "Guest" };
+}
+
 /** Looks up a Roblox user by username. Returns null if there's no such user. */
 export async function fetchUserByName(username: string) {
   const res = await fetch("https://users.roblox.com/v1/usernames/users", {

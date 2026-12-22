@@ -8,7 +8,7 @@ import {
   mustConnect,
   type SessionUser,
 } from "./mantra/oauth.server";
-import { CONNECT_FIRST } from "./mantra/connected";
+import { CONNECT_FIRST, trustedMetadata } from "./mantra/connected";
 import { serviceClient } from "./mantra/service.server";
 import { activeSuspension, readModeration } from "./mantra/account-mod";
 import { LOCAL_ADMIN_ID } from "./mantra/local-dev";
@@ -62,7 +62,7 @@ async function signedIn() {
     id: su.id,
     email: su.email ?? null,
     suspension: activeSuspension(readModeration(su.app_metadata)),
-    user_metadata: (su.user_metadata ?? {}) as Record<string, unknown>,
+    user_metadata: trustedMetadata(su),
     identities: (su.identities ?? []).map((i) => ({
       provider: i.provider,
       id: i.id,

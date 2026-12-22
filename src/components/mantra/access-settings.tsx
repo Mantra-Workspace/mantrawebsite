@@ -388,10 +388,8 @@ export function RanksAccess({ ws }: { ws: WorkspaceSummary }) {
         label="Rank access changed"
         onSave={() =>
           update.mutate({ rank_access: access, join_min_rank: minRank } as never, {
-            onSuccess: () =>
-              toast.message("Saved. New joins follow these rules.", {
-                description: "Press Re-check everyone to apply them to people already in.",
-              }),
+            // People already in get the role their rank now has. Nobody is removed by this.
+            onSuccess: () => recheck.mutate(false),
           })
         }
         onDiscard={() => {
@@ -433,8 +431,8 @@ export function MembersList({ ws }: { ws: WorkspaceSummary }) {
             <UsersRound size={18} /> People in this workspace
           </h2>
           <p>
-            Roles come from Roblox ranks when they join. You can still change one by hand; a
-            re-check sets it back to the rank's role.
+            Roles follow Roblox ranks by themselves. You can still change one by hand: it stays
+            until their rank changes or you save new rank rules.
           </p>
         </div>
         <label className="ra-search">

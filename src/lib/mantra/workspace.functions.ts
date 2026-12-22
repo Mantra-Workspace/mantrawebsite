@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { dropFromRoster } from "./sync.server";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { fetchUserByName, fetchRobloxGroup } from "./roblox.server";
 import { encryptSecret } from "./crypto.server";
@@ -162,6 +163,7 @@ export const leaveWorkspace = createServerFn({ method: "POST" })
       .eq("workspace_id", data.id)
       .eq("user_id", context.userId);
     if (error) fail(error, "You could not leave the workspace.");
+    await dropFromRoster(serviceClient(), data.id, context.userId);
     return { ok: true };
   });
 

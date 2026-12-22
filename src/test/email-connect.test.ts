@@ -8,6 +8,8 @@ type U = {
   email: string;
   user_metadata: Record<string, unknown>;
   app_metadata: Record<string, unknown>;
+  last_sign_in_at?: string | null;
+  email_confirmed_at?: string | null;
 };
 const db = vi.hoisted(() => ({
   users: [] as U[],
@@ -25,8 +27,20 @@ vi.mock("@supabase/supabase-js", () => ({
         }),
         updateUserById: async (id: string, patch: Partial<U>) => {
           const u = db.users.find((x) => x.id === id)!;
-          Object.assign(u, patch);
-          return { data: { user: u }, error: null };
+          // Like Supabase: metadata is merged in, and only null takes a key away.
+          for (const [k, v] of Object.entries(patch)) {
+            if (!k.endsWith("_metadata")) Object.assign(u, { [k]: v });
+            else {
+              const all = Object.entries({ ...u[k as "user_metadata"], ...(v as object) });
+              Object.assign(u, { [k]: Object.fromEntries(all.filter(([, x]) => x != null)) });
+            }
+          }
+          return { data: { user: structuredClone(u) }, error: null };
+        },
+        createUser: async (a: Partial<U>) => {
+          const u = { id: `new${db.users.length}`, email: "", app_metadata: {}, user_metadata: {} };
+          db.users.push({ ...u, ...a });
+          return { data: { user: structuredClone(db.users.at(-1)) }, error: null };
         },
       },
     },
@@ -57,6 +71,7 @@ vi.mock("@supabase/supabase-js", () => ({
   }),
 }));
 
+import { trustedIds, trustedMetadata } from "@/lib/mantra/connected";
 import { emailConnectCookie, handleOAuthRequest, mustConnect } from "@/lib/mantra/oauth.server";
 
 const ME = "me";
@@ -181,5 +196,67 @@ describe("connecting an email account", () => {
   it("isn't asked for while a login isn't set up", () => {
     vi.stubEnv("ROBLOX_CLIENT_SECRET", "");
     expect(mustConnect({})).toBe(false);
+  });
+});
+
+describe("logging in with Discord and Roblox", () => {
+  const owner = () => {
+    const token = jar.get("mantra_session")!;
+    return JSON.parse(atob(token.split(".")[0]!.replace(/-/g, "+").replace(/_/g, "/"))).uid;
+  };
+  beforeEach(() => jar.clear());
+
+  it("ignores an account where someone typed in another person's IDs", async () => {
+    db.users = [
+      { ...user("fake", { discord_id: "111", roblox_id: "222" }), last_sign_in_at: "2026-01-01" },
+    ];
+    await connect("discord");
+    expect(await connect("roblox")).toBe("/dashboard");
+    expect(owner()).not.toBe("fake");
+    expect(db.users.find((u) => u.id === owner())!.app_metadata).toMatchObject({
+      mantra_links: { discord: "111", roblox: "222" },
+    });
+  });
+
+  it("isn't blocked by a planted ID that belongs with someone else", async () => {
+    db.users = [
+      { ...user("fake", { discord_id: "111", roblox_id: "999" }), last_sign_in_at: "2026-01-01" },
+    ];
+    await connect("discord");
+    expect(await connect("roblox")).toBe("/dashboard");
+    expect(owner()).not.toBe("fake");
+  });
+
+  it("still opens accounts made before the links were saved", async () => {
+    db.users = [user("old", { discord_id: "111", roblox_id: "222" })];
+    await connect("roblox");
+    await connect("discord");
+    expect(owner()).toBe("old");
+    expect(db.users).toHaveLength(1);
+  });
+
+  it("opens the linked one of two old duplicates and retires the other", async () => {
+    const ids = { discord_id: "111", roblox_id: "222" };
+    db.users = [
+      user("empty", { ...ids, merged_into: "real" }),
+      user("real", { ...ids, merged_into: "empty" }),
+    ];
+    db.rows["verified_accounts"] = [{ discord_id: "111", roblox_user_id: 222, user_id: "real" }];
+    db.rows["workspaces"] = [{ owner_id: "real" }];
+    await connect("discord");
+    await connect("roblox");
+    expect(owner()).toBe("real");
+    expect(db.users[1]!.user_metadata).not.toHaveProperty("merged_into");
+    expect(db.users[0]!.user_metadata).toMatchObject({ merged_into: "real" });
+    expect(trustedIds(db.users[0]!).roblox).toBe(null);
+    expect(db.rows["workspaces"]).toEqual([{ owner_id: "real" }]);
+  });
+
+  it("hides IDs that were never proven from the rest of the server", () => {
+    const typed = { ...user("x", { full_name: "X", roblox_id: "1", roblox_username: "boss" }) };
+    expect(trustedMetadata({ ...typed, last_sign_in_at: "2026-01-01" })).toEqual({
+      full_name: "X",
+    });
+    expect(trustedMetadata(typed)).toMatchObject({ roblox_id: "1" });
   });
 });

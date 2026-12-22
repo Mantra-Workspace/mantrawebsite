@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import {
+  autoSyncWorkspace,
   deleteRecord,
   getWorkspace,
   listRecords,
@@ -110,4 +111,30 @@ export function useIsPro(ws: { plan: string } | undefined) {
   const p = usePlanFor(ws);
   const tier = p?.base_tier ?? ws?.plan ?? "free";
   return tier === "pro" || tier === "ultra";
+}
+
+/**
+ * Keeps ranks, roles and the team in step with Roblox while a workspace is open. The server
+ * decides whether a sync is due, so this is cheap to call and quiet when it fails.
+ */
+export function useAutoSync(ws: Workspace | undefined) {
+  const sync = useServerFn(autoSyncWorkspace);
+  const client = useQueryClient();
+  const id = ws?.id ?? "";
+  useQuery({
+    queryKey: ["auto-sync", id, ws?.roblox_group_id, ws?.min_staff_rank, ws?.staff_source],
+    queryFn: async () => {
+      const r = await sync({ data: { id } });
+      if (r.ran) {
+        void client.invalidateQueries({ queryKey: ["records", "staff_members", id] });
+        void client.invalidateQueries({ queryKey: ["members", id] });
+        void client.invalidateQueries({ queryKey: ["workspace", id] });
+      }
+      return r;
+    },
+    enabled: !!id,
+    retry: false,
+    staleTime: 5 * 60000,
+    refetchInterval: 5 * 60000,
+  });
 }

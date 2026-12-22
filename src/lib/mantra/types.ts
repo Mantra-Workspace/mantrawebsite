@@ -209,6 +209,7 @@ export interface WorkspaceMember {
   user_id: string;
   role: MemberRole;
   roblox_rank?: number | null;
+  roblox_user_id?: number | null;
   roblox_username?: string | null;
   created_at: string;
   display_name: string | null;

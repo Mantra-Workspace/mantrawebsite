@@ -17,7 +17,12 @@ import {
   Spinner,
   timeAgo,
 } from "@/components/mantra/ui";
-import { activitySummary, robloxHeadshots, syncRoster } from "@/lib/mantra/api.functions";
+import {
+  activitySummary,
+  listMembers,
+  robloxHeadshots,
+  syncRoster,
+} from "@/lib/mantra/api.functions";
 import {
   useDeleteRecord,
   useUpdateWorkspace,
@@ -25,7 +30,12 @@ import {
   useSaveRecord,
   useWorkspace,
 } from "@/lib/mantra/hooks";
-import type { StaffMember, WorkspaceSummary } from "@/lib/mantra/types";
+import type {
+  MemberRole,
+  StaffMember,
+  WorkspaceMember,
+  WorkspaceSummary,
+} from "@/lib/mantra/types";
 import { formatPoints, QUOTA_MODES } from "@/lib/mantra/points";
 import { QuotaBar, quotaState } from "@/components/mantra/mod-kit";
 import { Checkbox } from "@/components/mantra/blocks";
@@ -40,7 +50,18 @@ const statuses = ["active", "loa", "suspended", "inactive"] as const;
 function StaffPage() {
   const { workspaceId } = Route.useParams();
   const ws = useWorkspace(workspaceId).data;
-  const staff = useRecords<StaffMember>("staff_members", workspaceId);
+  const staff = useRecords<StaffMember>("staff_members", workspaceId, { refetchInterval: 30000 });
+  // Everyone with access, so people show up the moment they join, with their workspace role.
+  const loadMembers = useServerFn(listMembers);
+  const members = useQuery({
+    queryKey: ["members", workspaceId],
+    queryFn: () => loadMembers({ data: { id: workspaceId } }),
+    refetchInterval: 30000,
+  });
+  const team = useMemo(
+    () => withMembers(staff.data ?? [], members.data ?? []),
+    [staff.data, members.data],
+  );
   const save = useSaveRecord("staff_members", workspaceId, "Staff member updated.");
   const remove = useDeleteRecord("staff_members", workspaceId);
   const client = useQueryClient();
@@ -67,7 +88,7 @@ function StaffPage() {
     queryKey: ["activity", workspaceId, 7],
     queryFn: () => loadActivity({ data: { id: workspaceId, days: 7 } }),
   });
-  const ids = (staff.data ?? [])
+  const ids = team
     .filter((s) => s.roblox_user_id)
     .slice(0, 300)
     .map((s) => Number(s.roblox_user_id));
@@ -120,11 +141,11 @@ function StaffPage() {
       ),
     [activity.data],
   );
-  const ranks = [...new Set((staff.data ?? []).map((s) => s.rank_name))];
+  const ranks = [...new Set(team.map((s) => s.rank_name))];
   const quota = ws?.quota_points ?? 0;
   const hasQuota = quota > 0;
   const quotaMode = QUOTA_MODES.find((m) => m.value === ws?.quota_mode)?.label ?? "Gameplay";
-  const rows = (staff.data ?? []).filter(
+  const rows = team.filter(
     (s) =>
       (showInactive || s.status !== "inactive") &&
       (rank === "all" || s.rank_name === rank) &&
@@ -142,6 +163,7 @@ function StaffPage() {
         "Roblox ID",
         "Rank",
         "Rank number",
+        "Workspace role",
         "Status",
         "Points this week",
         "Weekly quota",
@@ -159,6 +181,7 @@ function StaffPage() {
           s.roblox_user_id,
           s.rank_name,
           s.rank_number,
+          s.role ?? "",
           s.status,
           m,
           quota,
@@ -196,10 +219,8 @@ function StaffPage() {
             : source === "both"
               ? `Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group, plus everyone with a Discord staff role.`
               : `Everyone ranked ${ws?.min_staff_rank ?? 1}+ in your Roblox group.`
-        } Weekly quota: ${
-          hasQuota
-            ? `${formatPoints(quota)} points (${quotaMode.toLowerCase()})`
-            : "not set"
+        } People who join the workspace are added too. Ranks and roles stay up to date by themselves. Weekly quota: ${
+          hasQuota ? `${formatPoints(quota)} points (${quotaMode.toLowerCase()})` : "not set"
         }.`}
         actions={
           <>
@@ -264,7 +285,7 @@ function StaffPage() {
         <ErrorNote error={staff.error} />
       ) : staff.isPending ? (
         <Spinner />
-      ) : !staff.data?.length ? (
+      ) : !team.length ? (
         <Empty
           icon={<UsersRound size={22} />}
           title="No staff yet"
@@ -287,7 +308,8 @@ function StaffPage() {
             <thead>
               <tr>
                 <th>Member</th>
-                <th>Rank</th>
+                <th>Roblox rank</th>
+                <th>Workspace role</th>
                 <th>This week</th>
                 <th>Status</th>
                 <th>Synced</th>
@@ -300,8 +322,8 @@ function StaffPage() {
                 return (
                   <tr
                     key={s.id}
-                    onClick={() => manager && setEditing(s)}
-                    className={manager ? "clickable" : ""}
+                    onClick={() => manager && !s.unsaved && setEditing(s)}
+                    className={manager && !s.unsaved ? "clickable" : ""}
                   >
                     <td data-label="Member">
                       <div className="person">
@@ -310,6 +332,7 @@ function StaffPage() {
                           src={
                             (s.roblox_user_id ? heads.data?.[Number(s.roblox_user_id)] : null) ??
                             s.discord_avatar ??
+                            s.avatar ??
                             null
                           }
                         />
@@ -322,10 +345,17 @@ function StaffPage() {
                         </span>
                       </div>
                     </td>
-                    <td data-label="Rank">
+                    <td data-label="Roblox rank">
                       <span className="rank-pill">
-                        <b>{s.rank_number}</b> {s.rank_name}
+                        {s.rank_number > 0 && <b>{s.rank_number}</b>} {s.rank_name}
                       </span>
+                    </td>
+                    <td data-label="Workspace role">
+                      {s.role ? (
+                        <span className={`chip cap role-${s.role}`}>{s.role}</span>
+                      ) : (
+                        <span className="muted">Hasn't joined</span>
+                      )}
                     </td>
                     <td data-label="This week">
                       <div className="quota-cell">
@@ -511,6 +541,49 @@ function StaffPage() {
       </Modal>
     </div>
   );
+}
+
+type TeamRow = StaffMember & {
+  /** Their role in the workspace. Empty when they are staff but never joined it. */
+  role?: MemberRole;
+  avatar?: string | null;
+  /** In the workspace, but the sync hasn't put them on the staff list yet. */
+  unsaved?: boolean;
+};
+
+/** The staff list with everyone's workspace role, plus members who aren't on the list yet. */
+function withMembers(staff: StaffMember[], members: WorkspaceMember[]): TeamRow[] {
+  const byRoblox = new Map(
+    members.filter((m) => m.roblox_user_id).map((m) => [Number(m.roblox_user_id), m]),
+  );
+  const rankName = new Map(staff.map((s) => [s.rank_number, s.rank_name]));
+  const seen = new Set<string>();
+  const rows: TeamRow[] = staff.map((s) => {
+    const m = s.roblox_user_id ? byRoblox.get(Number(s.roblox_user_id)) : undefined;
+    if (!m) return s;
+    seen.add(m.user_id);
+    return { ...s, role: m.role, avatar: m.avatar_url };
+  });
+  for (const m of members) {
+    if (seen.has(m.user_id)) continue;
+    const rank = m.roblox_rank ?? 0;
+    rows.push({
+      id: m.user_id,
+      workspace_id: m.workspace_id,
+      roblox_user_id: m.roblox_user_id ?? null,
+      roblox_username: m.roblox_username ?? m.display_name ?? "Unnamed member",
+      display_name: m.display_name,
+      rank_number: rank,
+      rank_name: rank ? (rankName.get(rank) ?? `Rank ${rank}`) : "No group rank",
+      status: "active",
+      notes: null,
+      synced_at: m.created_at,
+      role: m.role,
+      avatar: m.avatar_url,
+      unsaved: true,
+    });
+  }
+  return rows.sort((a, b) => b.rank_number - a.rank_number);
 }
 
 function StatusSelect({ initial }: { initial: StaffMember["status"] }) {

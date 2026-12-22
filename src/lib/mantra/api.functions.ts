@@ -2,14 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { hasSiteRole, memberPerms, requirePerm, requireRole } from "./access.server";
-import { permsFor, roleForRank, type Perm, type RankAccess } from "./perms";
+import { permsFor, type Perm, type RankAccess } from "./perms";
 import { serviceClient } from "./service.server";
-import {
-  fetchHeadshots,
-  fetchRobloxGroup,
-  fetchRoleMembers,
-  fetchUserGroups,
-} from "./roblox.server";
+import { fetchHeadshots, fetchRobloxGroup, fetchUserGroups } from "./roblox.server";
 import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from "./points";
 import { trelloCard } from "./trello.server";
 import { DEFAULT_SESSION_TYPES } from "./types";
@@ -17,12 +12,21 @@ import type {
   ActivityLog,
   MemberRole,
   QuotaMode,
-  StaffMember,
   Workspace,
   WorkspaceMember,
   WorkspaceSummary,
 } from "./types";
-import { onePerPerson } from "./roster";
+import {
+  addToRoster,
+  autoSync,
+  dropFromRoster,
+  joinCheck,
+  loadSyncWorkspace,
+  syncMembers,
+  syncTeam,
+  type SyncWorkspace,
+} from "./sync.server";
+import { hasLocalSessionCookie } from "./local-dev.server";
 
 // ---------------------------------------------------------------------------------------------
 // Errors
@@ -325,6 +329,17 @@ export const updateWorkspace = createServerFn({ method: "POST" })
       .select()
       .single();
     if (error) fail(error, "Settings could not be saved.");
+    // A different group or staff rule: the next automatic sync shouldn't wait its turn.
+    if (
+      ["roblox_group_id", "min_staff_rank", "staff_source", "staff_role_ids"].some(
+        (k) => k in patch,
+      )
+    )
+      await serviceClient()
+        .from("workspace_members")
+        .update({ rank_checked_at: null })
+        .eq("workspace_id", data.id)
+        .eq("user_id", (ws as Workspace).owner_id);
     return ws as Workspace;
   });
 
@@ -348,69 +363,6 @@ function inviteCodeFrom(input: string) {
   return (m?.[1] ?? t).toLowerCase();
 }
 
-/** Someone's rank in a Roblox group (0 when they aren't in it). */
-async function robloxRankIn(groupId: string, robloxUserId: string) {
-  const groups = await fetchUserGroups(robloxUserId);
-  const g = groups.find((x) => String(x.id) === String(groupId));
-  return { rank: g?.rank ?? 0, roleName: g?.roleName ?? "Guest" };
-}
-
-type InviteWorkspace = {
-  id: string;
-  name: string;
-  icon_url: string | null;
-  roblox_group_id: string | null;
-  roblox_group_name: string | null;
-  roblox_group_icon: string | null;
-  rank_access: RankAccess | null;
-  join_min_rank: number | null;
-  suspended_at: string | null;
-};
-
-/** Checks the person's Roblox rank against the workspace's join rules. */
-async function joinCheck(ws: InviteWorkspace, robloxUserId: string | null) {
-  const access = ws.rank_access ?? {};
-  const min = ws.join_min_rank ?? 0;
-  const ruled = Object.keys(access).length > 0;
-  if (!ws.roblox_group_id || (!min && !ruled)) {
-    return { ok: true as const, role: "staff" as const, rank: null, roleName: null };
-  }
-  if (!robloxUserId) {
-    return {
-      ok: false as const,
-      reason: "Link your Roblox account first, so we can check your rank in the group.",
-      rank: null,
-      roleName: null,
-    };
-  }
-  const { rank, roleName } = await robloxRankIn(ws.roblox_group_id, robloxUserId);
-  const group = ws.roblox_group_name ?? "the group";
-  if (rank < min) {
-    const need = (await fetchRobloxGroup(ws.roblox_group_id).catch(() => null))?.roles.find(
-      (r) => r.rank >= min,
-    );
-    return {
-      ok: false as const,
-      reason:
-        rank === 0
-          ? `You need to be in ${group} to join this workspace.`
-          : `You're ${roleName} in ${group}. This workspace needs ${need?.name ?? `rank ${min}`} or higher.`,
-      rank,
-      roleName,
-    };
-  }
-  const role = roleForRank(rank, access);
-  if (role === "none") {
-    return {
-      ok: false as const,
-      reason: `Your rank in ${group} (${roleName}) doesn't have access to this workspace.`,
-      rank,
-      roleName,
-    };
-  }
-  return { ok: true as const, role, rank, roleName };
-}
-
 const robloxIdOf = (user: { user_metadata?: Record<string, unknown> }) => {
   const v = user.user_metadata?.["roblox_id"];
   return typeof v === "string" || typeof v === "number" ? String(v) : null;
@@ -428,7 +380,7 @@ export const previewInvite = createServerFn({ method: "GET" })
       .eq("invite_code", code)
       .maybeSingle();
     if (!row) return { found: false as const };
-    const ws = row as InviteWorkspace;
+    const ws = row as SyncWorkspace;
     const { data: mine } = await context.supabase
       .from("workspace_members")
       .select("role")
@@ -467,7 +419,7 @@ export const joinWorkspace = createServerFn({ method: "POST" })
       .maybeSingle();
     if (findError) fail(findError, "That invite code did not work.");
     if (!row) throw new Error("That invite code did not work.");
-    const ws = row as InviteWorkspace;
+    const ws = row as SyncWorkspace;
     const { data: mine } = await svc
       .from("workspace_members")
       .select("role")
@@ -484,9 +436,9 @@ export const joinWorkspace = createServerFn({ method: "POST" })
     });
     if (rpc.error) fail(rpc.error, "That invite code did not work.");
     const patch: Record<string, unknown> = { role: check.role };
+    if (robloxId) patch["roblox_user_id"] = Number(robloxId);
     if (check.rank !== null) {
       patch["roblox_rank"] = check.rank;
-      patch["roblox_user_id"] = robloxId ? Number(robloxId) : null;
       patch["rank_checked_at"] = new Date().toISOString();
     }
     await svc
@@ -495,6 +447,14 @@ export const joinWorkspace = createServerFn({ method: "POST" })
       .eq("workspace_id", ws.id)
       .eq("user_id", context.userId)
       .neq("role", "owner");
+    // On the Team page straight away, with their rank.
+    if (robloxId)
+      await addToRoster(svc, ws, {
+        robloxId,
+        username: String(context.user.user_metadata["roblox_username"] ?? "Unknown"),
+        rank: check.rank,
+        roleName: check.roleName,
+      });
     return { id: ws.id };
   });
 
@@ -508,67 +468,21 @@ export const syncMemberAccess = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await requirePerm(context.supabase, data.id, context.userId, "admin");
     const svc = serviceClient();
-    const { data: row } = await svc.from("workspaces").select("*").eq("id", data.id).single();
-    const ws = row as InviteWorkspace & { owner_id: string };
+    const ws = await loadSyncWorkspace(svc, data.id);
     if (!ws.roblox_group_id) throw new Error("Link a Roblox group first.");
-    const { data: members } = await svc
-      .from("workspace_members")
-      .select("user_id, role")
-      .eq("workspace_id", data.id);
-    const list = ((members ?? []) as { user_id: string; role: MemberRole }[]).filter(
-      (m) => m.role !== "owner" && m.user_id !== ws.owner_id,
-    );
-    const { data: links } = await svc
-      .from("verified_accounts")
-      .select("user_id, roblox_user_id")
-      .in(
-        "user_id",
-        list.map((m) => m.user_id),
-      );
-    const robloxOf = new Map(
-      ((links ?? []) as { user_id: string; roblox_user_id: number }[]).map((l) => [
-        l.user_id,
-        String(l.roblox_user_id),
-      ]),
-    );
-    let changed = 0;
-    let removed = 0;
-    let skipped = 0;
-    const queue = [...list];
-    const work = async () => {
-      for (let m = queue.shift(); m; m = queue.shift()) {
-        const rid = robloxOf.get(m.user_id);
-        if (!rid) {
-          skipped++;
-          continue;
-        }
-        const check = await joinCheck(ws, rid).catch(() => null);
-        if (!check) {
-          skipped++;
-          continue;
-        }
-        const q = svc.from("workspace_members");
-        if (!check.ok) {
-          if (data.remove) {
-            await q.delete().eq("workspace_id", data.id).eq("user_id", m.user_id);
-            removed++;
-          }
-          continue;
-        }
-        const patch: Record<string, unknown> = {
-          roblox_rank: check.rank,
-          roblox_user_id: Number(rid),
-          rank_checked_at: new Date().toISOString(),
-        };
-        if (check.role !== m.role) {
-          patch["role"] = check.role;
-          changed++;
-        }
-        await q.update(patch).eq("workspace_id", data.id).eq("user_id", m.user_id);
-      }
-    };
-    await Promise.all([work(), work(), work(), work()]);
-    return { checked: list.length, changed, removed, skipped };
+    const r = await syncMembers(svc, ws, data.remove ? "remove" : "apply");
+    return { checked: r.checked, changed: r.changed, removed: r.removed, skipped: r.skipped };
+  });
+
+/** Runs when a workspace is open: ranks, roles and the team keep themselves up to date. */
+export const autoSyncWorkspace = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requireRole(context.supabase, data.id, context.userId, "staff");
+    // The local preview has made-up Roblox accounts, so there is nothing real to look up.
+    if (hasLocalSessionCookie()) return { ran: false };
+    return autoSync(serviceClient(), data.id);
   });
 
 export const rotateCode = createServerFn({ method: "POST" })
@@ -639,6 +553,7 @@ export const listMembers = createServerFn({ method: "GET" })
       role: m.role,
       created_at: m.created_at,
       roblox_rank: m.roblox_rank ?? null,
+      roblox_user_id: m.roblox_user_id ?? null,
       roblox_username: byId.get(m.user_id)?.roblox_username ?? null,
       display_name: byId.get(m.user_id)?.display_name ?? null,
       avatar_url: byId.get(m.user_id)?.avatar_url ?? null,
@@ -666,6 +581,7 @@ export const setMemberRole = createServerFn({ method: "POST" })
             .eq("user_id", data.userId)
             .neq("role", "owner");
     if (error) fail(error, "The member could not be updated.");
+    if (data.role === null) await dropFromRoster(serviceClient(), data.id, data.userId);
     return { ok: true };
   });
 
@@ -708,71 +624,11 @@ export const syncRoster = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id }))
   .handler(async ({ context, data }) => {
     await requireRole(context.supabase, data.id, context.userId, "manager");
-    const { data: ws, error } = await context.supabase
-      .from("workspaces")
-      .select("roblox_group_id, min_staff_rank")
-      .eq("id", data.id)
-      .single();
-    if (error) fail(error, "The workspace could not be loaded.");
-    const { roblox_group_id, min_staff_rank } = ws as Pick<
-      Workspace,
-      "roblox_group_id" | "min_staff_rank"
-    >;
-    if (!roblox_group_id) throw new Error("Link a Roblox group first.");
-    const group = await fetchRobloxGroup(roblox_group_id);
-    // Every rank from the lowest staff rank up to and including the owner (255).
-    const staffRoles = group.roles
-      .filter((r) => r.rank >= Math.max(1, min_staff_rank) && r.memberCount > 0)
-      .sort((a, b) => b.rank - a.rank);
-    const rows: Omit<StaffMember, "id" | "status" | "notes">[] = [];
-    const now = new Date().toISOString();
-    // A few ranks at a time keeps it quick without tripping Roblox's rate limit.
-    for (let i = 0; i < staffRoles.length && rows.length < 2000; i += 4) {
-      const batch = staffRoles.slice(i, i + 4);
-      const results = await Promise.all(
-        batch.map((role) =>
-          fetchRoleMembers(roblox_group_id, role.id, 500).then((users) => ({ role, users })),
-        ),
-      );
-      for (const { role, users } of results) {
-        for (const u of users) {
-          rows.push({
-            workspace_id: data.id,
-            roblox_user_id: u.userId,
-            roblox_username: u.username,
-            display_name: u.displayName,
-            rank_number: role.rank,
-            rank_name: role.name,
-            synced_at: now,
-          });
-        }
-      }
-    }
-    const people = onePerPerson(rows);
-    for (let i = 0; i < people.length; i += 500) {
-      const up = await context.supabase
-        .from("staff_members")
-        .upsert(people.slice(i, i + 500), { onConflict: "workspace_id,roblox_user_id" });
-      if (up.error) fail(up.error, "The roster could not be saved.");
-    }
-    // Everyone synced in this run carries this run's timestamp, so no ID lists go in the URL.
-    // Back on a staff rank: active again. Not seen this run: no longer staff, so inactive.
-    await context.supabase
-      .from("staff_members")
-      .update({ status: "active" })
-      .eq("workspace_id", data.id)
-      .eq("synced_at", now)
-      .eq("status", "inactive");
-    if (rows.length) {
-      await context.supabase
-        .from("staff_members")
-        .update({ status: "inactive" })
-        .eq("workspace_id", data.id)
-        .eq("source", "roblox")
-        .lt("synced_at", now)
-        .neq("status", "inactive");
-    }
-    return { synced: people.length, roles: staffRoles.length };
+    const svc = serviceClient();
+    const ws = await loadSyncWorkspace(svc, data.id);
+    if (!ws.roblox_group_id) throw new Error("Link a Roblox group first.");
+    const members = await syncMembers(svc, ws, "auto");
+    return syncTeam(svc, ws, members.people, true);
   });
 
 // ---------------------------------------------------------------------------------------------

@@ -29,7 +29,7 @@ import {
   type PortalId,
   type PortalPage,
 } from "@/components/mantra/portals";
-import { usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
+import { useAutoSync, usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
 import { planLabel } from "@/lib/mantra/site.functions";
 import { PortalSwitch } from "@/components/mantra/portal-switch";
 import { WorkspaceSearchButton } from "@/components/mantra/workspace-search";
@@ -51,6 +51,7 @@ function WorkspaceLayout() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const ws = useWorkspace(workspaceId);
+  useAutoSync(ws.data);
   const loadMe = useServerFn(getMe);
   const me = useQuery({ queryKey: ["me", user?.id], queryFn: () => loadMe(), enabled: !!user });
   const siteRole = me.data?.siteRole ?? null;

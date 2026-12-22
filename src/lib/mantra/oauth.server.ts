@@ -2,7 +2,7 @@ import { activeSuspension, readModeration, type Suspension } from "./account-mod
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "./public-env.server";
 import { hasPin } from "./pin.server";
-import { LINKS_KEY, hasBoth } from "./connected";
+import { hasBoth, LINKS_KEY, readLinks, trustedIds, trustedMetadata, type Links } from "./connected";
 import { LOCAL_ADMIN_ID } from "./local-dev";
 import { localAdminUser } from "./local-dev.server";
 
@@ -191,7 +191,7 @@ export async function loadSessionUser(uid: string): Promise<SessionUser | null> 
   const { data, error } = await admin.auth.admin.getUserById(uid);
   if (error || !data.user) return null;
   const u = data.user;
-  const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+  const meta = trustedMetadata(u);
   const identities: SessionUser["identities"] = [];
   const discordId = meta["discord_id"];
   if (typeof discordId === "string" && discordId) {
@@ -298,6 +298,7 @@ async function fetchDiscordProfile(request: Request, code: string): Promise<OAut
     global_name?: string | null;
     email?: string | null;
     avatar?: string | null;
+    verified?: boolean;
   };
   if (!userRes.ok || !u.id) throw new Error("Discord account details could not be loaded.");
   const username = u.username ?? "discord-user";
@@ -306,7 +307,8 @@ async function fetchDiscordProfile(request: Request, code: string): Promise<OAut
     providerId: u.id,
     username,
     displayName: u.global_name?.trim() || username,
-    email: u.email ?? null,
+    // Anyone can type any address into Discord: only one they confirmed says who they are.
+    email: u.verified === true ? (u.email ?? null) : null,
     avatarUrl: u.avatar
       ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128`
       : null,
@@ -383,19 +385,72 @@ function metadataFor(profile: OAuthProfile) {
 
 type Admin = ReturnType<typeof service>;
 
-async function findUserByMetadata(admin: Admin, key: string, value: string, except?: string) {
+type AuthUser = NonNullable<
+  Awaited<ReturnType<Admin["auth"]["admin"]["getUserById"]>>["data"]["user"]
+>;
+
+/**
+ * The account a Discord or Roblox login belongs to, going only by IDs that were really proven.
+ * When old duplicates share one, the account that proved both wins, then the one the saved
+ * Discord <-> Roblox link points at, then one that wasn't merged away.
+ */
+async function findUserByLogin(admin: Admin, provider: Provider, id: string, except?: string) {
+  const hits: AuthUser[] = [];
   for (let page = 1; page <= 50; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw new Error("Accounts could not be loaded. Try again.");
     const users = data.users ?? [];
-    const hit = users.find((u) => {
-      const m = (u.user_metadata ?? {}) as Record<string, unknown>;
-      return m[key] === value && u.id !== except;
-    });
-    if (hit) return hit;
+    hits.push(...users.filter((u) => u.id !== except && trustedIds(u)[provider] === id));
     if (users.length < 1000) break;
   }
-  return null;
+  if (hits.length < 2) return hits[0] ?? null;
+  const q = admin.from("verified_accounts").select("user_id");
+  const { data } = await (provider === "discord"
+    ? q.eq("discord_id", id)
+    : q.eq("roblox_user_id", Number(id)));
+  const linked = new Set(((data ?? []) as { user_id: string | null }[]).map((r) => r.user_id));
+  const score = (u: AuthUser) =>
+    (hasBoth(u.app_metadata) ? 4 : 0) +
+    (linked.has(u.id) ? 2 : 0) +
+    (u.user_metadata?.["merged_into"] ? 0 : 1);
+  return hits.sort((x, y) => score(y) - score(x))[0] ?? null;
+}
+
+/**
+ * Saves a login the person just proved. The IDs also go where only the server can write, and an
+ * unproven ID for the other login is dropped.
+ */
+async function saveLogin(
+  admin: Admin,
+  user: AuthUser,
+  profile: OAuthProfile,
+  extra: { email?: string; email_confirm?: boolean } = {},
+) {
+  const links: Links = { ...trustedIds(user), [profile.provider]: profile.providerId };
+  const other = profile.provider === "discord" ? "roblox" : "discord";
+  // Supabase merges what it is given: a key only goes away when it is set to null.
+  const meta: Record<string, unknown> = {
+    ...(user.user_metadata ?? {}),
+    ...metadataFor(profile),
+    [`${other}_id`]: links[other],
+    merged_into: null,
+  };
+  const { data, error } = await admin.auth.admin.updateUserById(user.id, {
+    user_metadata: meta,
+    app_metadata: linksInto(user.app_metadata, links, meta),
+    ...extra,
+  });
+  if (error) throw new Error("Your account could not be updated. Try again.");
+  await updateProfileRow(admin, user.id, profile);
+  await saveVerifiedLink(admin, user.id, meta);
+  return data.user ?? user;
+}
+
+function linksInto(app: unknown, links: Links, meta: Record<string, unknown>) {
+  return {
+    ...((app ?? {}) as Record<string, unknown>),
+    [LINKS_KEY]: { ...links, roblox_username: meta["roblox_username"] ?? null },
+  };
 }
 
 async function findUserByEmail(admin: Admin, email: string) {
@@ -427,22 +482,24 @@ async function updateProfileRow(admin: Admin, uid: string, profile: OAuthProfile
   }
 }
 
-async function findOrCreateUser(profile: OAuthProfile) {
+const PLACEHOLDER = "@login.mantra.invalid";
+
+async function findOrCreateUser(profile: OAuthProfile): Promise<AuthUser> {
   const admin = service();
-  const meta = metadataFor(profile);
-  let user = await findUserByMetadata(admin, `${profile.provider}_id`, profile.providerId);
-  if (!user) user = await findUserThroughOtherProvider(admin, profile);
-  if (!user && profile.email) user = await findUserByEmail(admin, profile.email);
+  const byEmail = profile.email ? await findUserByEmail(admin, profile.email) : null;
+  const user =
+    (await findUserByLogin(admin, profile.provider, profile.providerId)) ??
+    (await findUserThroughOtherProvider(admin, profile)) ??
+    // An address nobody confirmed may have been signed up by someone else.
+    (byEmail?.email_confirmed_at ? byEmail : null);
   if (user) {
-    const merged = { ...(user.user_metadata ?? {}), ...meta };
-    const { data, error } = await admin.auth.admin.updateUserById(user.id, {
-      user_metadata: merged,
-      ...(profile.email ? { email: profile.email, email_confirm: true } : {}),
-    });
-    if (error) throw new Error("Your account could not be updated. Try again.");
-    await updateProfileRow(admin, user.id, profile);
-    await saveVerifiedLink(admin, user.id, merged);
-    return data.user ?? user;
+    const fill = profile.email && !byEmail && (user.email ?? "").endsWith(PLACEHOLDER);
+    return saveLogin(
+      admin,
+      user,
+      profile,
+      fill ? { email: profile.email!, email_confirm: true } : {},
+    );
   }
   const { data: settings } = await admin
     .from("site_settings")
@@ -451,38 +508,27 @@ async function findOrCreateUser(profile: OAuthProfile) {
     .maybeSingle();
   if ((settings as { signups_enabled?: boolean } | null)?.signups_enabled === false)
     throw new Error("New accounts are paused right now. Check back soon.");
-  const email = profile.email ?? `${profile.provider}-${profile.providerId}@login.mantra.invalid`;
+  const email =
+    profile.email && !byEmail
+      ? profile.email
+      : `${profile.provider}-${profile.providerId}${PLACEHOLDER}`;
   const { data, error } = await admin.auth.admin.createUser({
     email,
     email_confirm: true,
-    user_metadata: meta,
+    user_metadata: metadataFor(profile),
   });
-  if (error || !data.user) {
-    const existing = await findUserByEmail(admin, email);
-    if (existing) {
-      const merged = { ...(existing.user_metadata ?? {}), ...meta };
-      await admin.auth.admin.updateUserById(existing.id, { user_metadata: merged });
-      await updateProfileRow(admin, existing.id, profile);
-      return existing;
-    }
+  if (error || !data.user)
     throw new Error(error?.message ?? "Your account could not be created. Try again.");
-  }
-  await updateProfileRow(admin, data.user.id, profile);
-  return data.user;
+  return saveLogin(admin, data.user, profile);
 }
 
 async function linkProviderToUser(uid: string, profile: OAuthProfile) {
   const admin = service();
   const { data, error } = await admin.auth.admin.getUserById(uid);
   if (error || !data.user) throw new Error("Please sign in again.");
-  const key = `${profile.provider}_id`;
-  const other = await findUserByMetadata(admin, key, profile.providerId);
-  if (other && other.id !== uid) await mergeAccountInto(admin, other, uid, profile.provider);
-  const merged = { ...(data.user.user_metadata ?? {}), ...metadataFor(profile) };
-  const { error: upError } = await admin.auth.admin.updateUserById(uid, { user_metadata: merged });
-  if (upError) throw new Error("Your account could not be updated. Try again.");
-  await updateProfileRow(admin, uid, profile);
-  await saveVerifiedLink(admin, uid, merged);
+  const other = await findUserByLogin(admin, profile.provider, profile.providerId, uid);
+  if (other) await mergeAccountInto(admin, other, uid, profile.provider);
+  await saveLogin(admin, data.user, profile);
 }
 
 /**
@@ -504,8 +550,8 @@ async function findUserThroughOtherProvider(admin: Admin, profile: OAuthProfile)
     if (byId?.user) return byId.user;
   }
   return profile.provider === "discord"
-    ? findUserByMetadata(admin, "roblox_id", String(link.roblox_user_id))
-    : findUserByMetadata(admin, "discord_id", link.discord_id);
+    ? findUserByLogin(admin, "roblox", String(link.roblox_user_id))
+    : findUserByLogin(admin, "discord", link.discord_id);
 }
 
 /** When an account has both Discord and Roblox, record the link so the bot treats it as verified. */
@@ -533,7 +579,7 @@ async function saveVerifiedLink(admin: Admin, uid: string, meta: Record<string, 
  */
 async function mergeAccountInto(
   admin: Admin,
-  other: { id: string; user_metadata?: Record<string, unknown> | null },
+  other: AuthUser,
   uid: string,
   provider: Provider,
 ) {
@@ -576,10 +622,21 @@ async function mergeAccountInto(
     await admin.from(table).delete().eq("user_id", other.id);
   }
   await admin.from("verified_accounts").update({ user_id: uid }).eq("user_id", other.id);
-  const meta = { ...(other.user_metadata ?? {}) };
-  for (const k of [`${provider}_id`, `${provider}_name`, "provider_id"]) delete meta[k];
-  meta["merged_into"] = uid;
-  await admin.auth.admin.updateUserById(other.id, { user_metadata: meta });
+  // Set to null, not left out: Supabase keeps every key it isn't told about.
+  const { error } = await admin.auth.admin.updateUserById(other.id, {
+    user_metadata: {
+      ...(other.user_metadata ?? {}),
+      [`${provider}_id`]: null,
+      [`${provider}_name`]: null,
+      provider_id: null,
+      merged_into: uid,
+    },
+    app_metadata: {
+      ...(other.app_metadata ?? {}),
+      [LINKS_KEY]: { ...readLinks(other.app_metadata), [provider]: null },
+    },
+  });
+  if (error) throw new Error("Your older account could not be moved over. Try again.");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -654,19 +711,18 @@ async function accountForPair(a: OAuthProfile, b: OAuthProfile) {
   const admin = service();
   const discord = a.provider === "discord" ? a : b;
   const roblox = a.provider === "roblox" ? a : b;
-  const byDiscord = await findUserByMetadata(admin, "discord_id", discord.providerId);
-  const byRoblox = await findUserByMetadata(admin, "roblox_id", roblox.providerId);
-  const metaOf = (u: { user_metadata?: Record<string, unknown> | null } | null) =>
-    (u?.user_metadata ?? {}) as Record<string, unknown>;
-  const linkedRoblox = metaOf(byDiscord)["roblox_id"];
-  if (byDiscord && linkedRoblox && String(linkedRoblox) !== roblox.providerId) {
+  const byDiscord = await findUserByLogin(admin, "discord", discord.providerId);
+  const byRoblox = await findUserByLogin(admin, "roblox", roblox.providerId);
+  const metaOf = (u: AuthUser | null) => (u?.user_metadata ?? {}) as Record<string, unknown>;
+  const linkedRoblox = trustedIds(byDiscord).roblox;
+  if (linkedRoblox && linkedRoblox !== roblox.providerId) {
     const who = metaOf(byDiscord)["roblox_username"];
     throw new Error(
       `That Discord account is linked to a different Roblox account${who ? ` (@${String(who)})` : ""}. Log in with that one.`,
     );
   }
-  const linkedDiscord = metaOf(byRoblox)["discord_id"];
-  if (byRoblox && linkedDiscord && String(linkedDiscord) !== discord.providerId) {
+  const linkedDiscord = trustedIds(byRoblox).discord;
+  if (linkedDiscord && linkedDiscord !== discord.providerId) {
     const who = metaOf(byRoblox)["discord_name"];
     throw new Error(
       `That Roblox account is linked to a different Discord account${who ? ` (${String(who)})` : ""}. Log in with that one.`,
@@ -677,20 +733,7 @@ async function accountForPair(a: OAuthProfile, b: OAuthProfile) {
   const other = start === discord ? roblox : discord;
   const user = await findOrCreateUser(start);
   await linkProviderToUser(user.id, other);
-  await saveLinks(admin, user.id, discord, roblox);
   return user.id;
-}
-
-/** Records that both logins were proven, where only the server can write. */
-async function saveLinks(admin: Admin, uid: string, discord: OAuthProfile, roblox: OAuthProfile) {
-  const { data } = await admin.auth.admin.getUserById(uid);
-  const { error } = await admin.auth.admin.updateUserById(uid, {
-    app_metadata: {
-      ...(data?.user?.app_metadata ?? {}),
-      [LINKS_KEY]: { discord: discord.providerId, roblox: roblox.providerId },
-    },
-  });
-  if (error) throw new Error("Your account could not be updated. Try again.");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -742,12 +785,10 @@ async function connectEmailAccount(uid: string, a: OAuthProfile, b: OAuthProfile
   ] as const;
   // Check everything first, so a refusal leaves every account as it was.
   for (const [p, partner] of pairs) {
-    const other = await findUserByMetadata(admin, `${p.provider}_id`, p.providerId, uid);
+    const other = await findUserByLogin(admin, p.provider, p.providerId, uid);
     if (!other) continue;
-    const linked = (other.user_metadata as Record<string, unknown> | null)?.[
-      `${partner.provider}_id`
-    ];
-    if (linked && String(linked) !== partner.providerId)
+    const linked = trustedIds(other)[partner.provider];
+    if (linked && linked !== partner.providerId)
       throw new Error(
         `That ${label(p.provider)} account is already linked to a different ${label(partner.provider)} account. Use the pair that belongs together.`,
       );
@@ -759,18 +800,21 @@ async function connectEmailAccount(uid: string, a: OAuthProfile, b: OAuthProfile
       );
   }
   for (const [p] of pairs) {
-    const other = await findUserByMetadata(admin, `${p.provider}_id`, p.providerId, uid);
+    const other = await findUserByLogin(admin, p.provider, p.providerId, uid);
     if (other) await mergeAccountInto(admin, other, uid, p.provider);
   }
   const meta = (mine.user.user_metadata ?? {}) as Record<string, unknown>;
   const name = typeof meta["full_name"] === "string" ? meta["full_name"].trim() : "";
   const shown = { ...roblox, displayName: name || roblox.displayName };
-  const merged = { ...meta, ...metadataFor(discord), ...metadataFor(shown) };
-  const { error: upError } = await admin.auth.admin.updateUserById(uid, { user_metadata: merged });
+  const merged = { ...meta, ...metadataFor(discord), ...metadataFor(shown), merged_into: null };
+  const links = { discord: discord.providerId, roblox: roblox.providerId };
+  const { error: upError } = await admin.auth.admin.updateUserById(uid, {
+    user_metadata: merged,
+    app_metadata: linksInto(mine.user.app_metadata, links, merged),
+  });
   if (upError) throw new Error("Your account could not be updated. Try again.");
   await updateProfileRow(admin, uid, shown);
   await saveVerifiedLink(admin, uid, merged);
-  await saveLinks(admin, uid, discord, roblox);
 }
 
 /** Adds a message for the connect screen to the page it sits on. */
@@ -960,8 +1004,7 @@ async function finishOAuth(request: Request, provider: Provider) {
   if (!linkUid && currentUid) {
     // Already signed in with the other provider: add this one to the same account.
     const { data: current } = await service().auth.admin.getUserById(currentUid);
-    const meta = (current?.user?.user_metadata ?? {}) as Record<string, unknown>;
-    const existing = meta[`${provider}_id`];
+    const existing = trustedIds(current?.user)[provider];
     if (current?.user && (!existing || existing === profile.providerId)) linkUid = currentUid;
   }
   try {
