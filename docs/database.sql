@@ -514,7 +514,8 @@ drop table if exists public.tickets;
 -- New job the dashboard can queue for the bot (managers and up).
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
-  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action'));
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 -- ---------------------------------------------------------------------
 -- RLS for workspace-scoped tables
@@ -1266,7 +1267,8 @@ create policy announcements_write on public.announcements for all to authenticat
 -- The bot can post announcements to Discord.
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
-  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post'));
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 alter table public.workspaces add column if not exists announce_channel_id text;
 
 -- ---------------------------------------------------------------------
@@ -1441,7 +1443,8 @@ create policy rank_roles_write on public.rank_roles for all to authenticated
 
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
-  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post', 'rank_roles'));
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 
 -- ---------------------------------------------------------------------
@@ -1903,7 +1906,7 @@ create policy custom_commands_read on public.custom_commands for select to authe
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 -- ---------------------------------------------------------------------
 -- Account PINs (optional). Only a salted PBKDF2 hash is stored, and only the website
@@ -2206,7 +2209,7 @@ create policy appeals_read on public.appeals for select to authenticated
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 -- Evidence files (screenshots, clips). Private: the website hands out short-lived links.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -2244,7 +2247,7 @@ create unique index if not exists staff_members_ws_discord_idx
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 commit;
 
