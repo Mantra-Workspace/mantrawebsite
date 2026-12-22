@@ -16,6 +16,7 @@ import { socialMeta } from "@/lib/seo";
 import { MaintenanceGate } from "@/components/mantra/maintenance";
 import { SuspendedGate } from "@/components/mantra/suspended";
 import { ConfirmHost } from "@/components/mantra/blocks";
+import { FieldCheck } from "@/components/mantra/field-check";
 import { TermsGate } from "@/components/mantra/terms-sheet";
 import { NotificationPopups } from "@/components/mantra/notification-popups";
 import { Toaster } from "sonner";
@@ -197,6 +198,7 @@ function RootComponent() {
           </SuspendedGate>
         </MaintenanceGate>
         <ConfirmHost />
+        <FieldCheck />
         <TermsGate />
         <NotificationPopups />
         <Toaster theme={theme.resolved} position="bottom-right" />

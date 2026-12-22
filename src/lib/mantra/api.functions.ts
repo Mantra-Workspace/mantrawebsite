@@ -22,6 +22,7 @@ import type {
   WorkspaceMember,
   WorkspaceSummary,
 } from "./types";
+import { onePerPerson } from "./roster";
 
 // ---------------------------------------------------------------------------------------------
 // Errors
@@ -747,10 +748,11 @@ export const syncRoster = createServerFn({ method: "POST" })
         }
       }
     }
-    if (rows.length) {
+    const people = onePerPerson(rows);
+    for (let i = 0; i < people.length; i += 500) {
       const up = await context.supabase
         .from("staff_members")
-        .upsert(rows, { onConflict: "workspace_id,roblox_user_id" });
+        .upsert(people.slice(i, i + 500), { onConflict: "workspace_id,roblox_user_id" });
       if (up.error) fail(up.error, "The roster could not be saved.");
     }
     // Everyone synced in this run carries this run's timestamp, so no ID lists go in the URL.
@@ -770,7 +772,7 @@ export const syncRoster = createServerFn({ method: "POST" })
         .lt("synced_at", now)
         .neq("status", "inactive");
     }
-    return { synced: rows.length, roles: staffRoles.length };
+    return { synced: people.length, roles: staffRoles.length };
   });
 
 // ---------------------------------------------------------------------------------------------

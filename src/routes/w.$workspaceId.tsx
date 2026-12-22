@@ -12,7 +12,7 @@ import {
   Menu,
   Pin,
   Plus,
-  Sparkles,
+  Tag,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
@@ -253,7 +253,7 @@ function WorkspaceLayout() {
                   : { to: "/pricing" as const })}
                 className="side-plan-card"
               >
-                <Sparkles size={17} />
+                <Tag size={17} />
                 <span>
                   <strong>{planName} plan</strong>
                   <small>
@@ -454,8 +454,8 @@ function WorkspaceSwitcher({ current }: { current: string }) {
                     </small>
                   </span>
                   {here ? (
-                    <span className="ws-menu-here">
-                      <Check size={13} /> Open
+                    <span className="ws-menu-here" aria-label="Open now">
+                      <Check size={16} />
                     </span>
                   ) : null}
                 </Link>

@@ -29,12 +29,13 @@ import { getPinStatus, verifyMyPin } from "@/lib/mantra/pin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { signInWith, type Provider } from "@/lib/mantra/oauth";
 import { getSetupStatus } from "@/lib/mantra/setup.functions";
-import { cancelLogin, getLoginState, localLogin, submitLoginPin } from "@/lib/mantra/session.functions";
 import {
-  isLocalDevClient,
-  LOCAL_ADMIN_EMAIL,
-  LOCAL_ADMIN_PASSWORD,
-} from "@/lib/mantra/local-dev";
+  cancelLogin,
+  getLoginState,
+  localLogin,
+  submitLoginPin,
+} from "@/lib/mantra/session.functions";
+import { isLocalDevClient, LOCAL_ADMIN_EMAIL, LOCAL_ADMIN_PASSWORD } from "@/lib/mantra/local-dev";
 
 /** Only same-site paths are safe to redirect to after login. */
 function safeNext(value: unknown): string | undefined {
@@ -529,7 +530,7 @@ function Auth() {
                       {busy === "local" ? "Signing in…" : "Local admin sign in (dev only)"}
                     </button>
                     <p className="auth__dev-hint">
-                      Localhost dev only · {LOCAL_ADMIN_EMAIL} / {LOCAL_ADMIN_PASSWORD}
+                      Localhost dev only: {LOCAL_ADMIN_EMAIL} / {LOCAL_ADMIN_PASSWORD}
                     </p>
                   </div>
                 )}

@@ -2078,3 +2078,62 @@ button.mp-sort:hover {
 .portal-main {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* ------------------------------------------------------------ field messages */
+.field-check {
+  position: fixed;
+  z-index: 10000;
+  max-width: 280px;
+  pointer-events: none;
+}
+.field-check.is-above {
+  transform: translateY(-100%);
+}
+.field-check > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 15px 11px 12px;
+  border: 1px solid #dcdcdc;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 14px 34px -14px rgb(0 0 0 / 0.35);
+  color: #000;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+  animation: field-check-in 320ms var(--blk-ease) backwards;
+}
+.field-check svg {
+  flex: none;
+  color: #d92d20;
+}
+@keyframes field-check-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+input[data-needs-fix],
+textarea[data-needs-fix],
+select[data-needs-fix] {
+  border-color: #d92d20 !important;
+  box-shadow: 0 0 0 3px rgb(217 45 32 / 0.12) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-check > span {
+    animation: none;
+  }
+}
+
+/* The workspace menu is as wide as the button that opens it, so the sidebar can't cut it. */
+.app .side .ws-menu {
+  min-width: 0;
+  border-radius: 16px;
+}
+.ws-menu-here {
+  flex: none;
+  padding: 0;
+  background: none;
+  color: var(--m-text);
+}

@@ -196,7 +196,7 @@ function Overview() {
     <div className="page mp-page ov-page">
       <ModHero
         icon={Gauge}
-        eyebrow={adminView ? `${ws.name} · Admin` : ws.name}
+        eyebrow={ws.name}
         title={adminView ? "Admin overview" : `Hi, ${name.split(" ")[0]}`}
         text={
           adminView
@@ -405,7 +405,7 @@ function Overview() {
               value: activity.data ? metCount : null,
               label: "Met the quota",
               sub: quota
-                ? `of ${people.length} active people · goal ${formatPoints(quota)} pts`
+                ? `of ${people.length} active people, goal ${formatPoints(quota)} pts`
                 : "No weekly goal set",
             },
             {
