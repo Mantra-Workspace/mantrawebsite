@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireMantraAuth, requireMantraAuthAllowSuspended } from "../mantra-auth.server";
 import { supabasePublishableKey, supabaseUrl } from "./public-env.server";
 import { isPushEndpoint } from "./safe-url";
-import { hasSiteRole, requireSiteRole } from "./access.server";
+import { hasSiteRole, requireSiteCan, requireSiteRole } from "./access.server";
 import { anonClient, serviceClient } from "./service.server";
 
 // Site-wide controls run by the Mantra team: maintenance mode, switches, prices, the official
@@ -397,7 +397,7 @@ export const reviewIcon = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireSiteRole(context.supabase, context.userId, "moderator");
+    await requireSiteCan(context.supabase, context.userId, "decide");
     const db = serviceClient();
     const { data: ws } = await db
       .from("workspaces")

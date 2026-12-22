@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { hasSiteRole, requireSiteRole } from "./access.server";
+import { requireSiteCan, requireSiteRole, siteRankOf } from "./access.server";
+import { siteCan } from "./site-ranks";
 import { serviceClient } from "./service.server";
 import type { Evidence } from "./types";
 
@@ -197,7 +198,7 @@ export const saveModBot = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireSiteRole(context.supabase, context.userId, "moderator");
+    await requireSiteCan(context.supabase, context.userId, "decide");
     const { guild_id, leave, enabled, ...values } = data;
     const now = new Date().toISOString();
     const multi = await context.supabase
@@ -227,7 +228,7 @@ export const saveModBot = createServerFn({ method: "POST" })
 export const listMantraUpdates = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    await requireSiteRole(context.supabase, context.userId, "moderator");
+    await requireSiteCan(context.supabase, context.userId, "decide");
     const { data, error } = await context.supabase
       .from("mantra_updates")
       .select("id, title, body, kind, status, message_url, error, created_at, posted_at")
@@ -251,7 +252,7 @@ export const saveMantraUpdate = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireSiteRole(context.supabase, context.userId, "moderator");
+    await requireSiteCan(context.supabase, context.userId, "decide");
     const q = context.supabase.from("mantra_updates");
     const { id, post, remove, ...values } = data;
     const status = post ? { status: "queued", error: null } : {};
@@ -425,16 +426,18 @@ export const updateMyModCase = createServerFn({ method: "POST" })
 // Reviewers are people with a reviewer role in that Discord server (the bot sends the
 // members of those roles), plus Mantra site moderators. Reviewers can also decide their own cases.
 
-async function reviewerOf(ctx: Ctx & { supabase: Parameters<typeof hasSiteRole>[0] }) {
-  const [discord, site, servers] = await Promise.all([
+async function reviewerOf(ctx: Ctx & { supabase: Parameters<typeof siteRankOf>[0] }) {
+  const [discord, rank, servers] = await Promise.all([
     myDiscordId(ctx),
-    hasSiteRole(ctx.supabase, ctx.userId, "moderator"),
+    siteRankOf(ctx.supabase, ctx.userId),
     serviceClient()
       .from("modbot_servers")
       .select("guild_id, name, reviewer_role_ids, discord_roles"),
   ]);
   const names = new Map<string, string>();
   const guilds = new Set<string>();
+  /** Servers where they can also approve and decline. Junior Moderators only look. */
+  const decides = new Set<string>();
   for (const row of (servers.data ?? []) as {
     guild_id: string;
     name: string | null;
@@ -446,12 +449,18 @@ async function reviewerOf(ctx: Ctx & { supabase: Parameters<typeof hasSiteRole>[
     const hit = (row.discord_roles ?? []).some(
       (r) => roles.has(r.id) && !!discord && (r.member_ids ?? []).includes(discord),
     );
-    if (hit || site) guilds.add(row.guild_id);
+    if (hit || siteCan(rank, "look")) guilds.add(row.guild_id);
+    if (hit || siteCan(rank, "decide")) decides.add(row.guild_id);
   }
-  return { discord, site, guilds, names };
+  return { discord, guilds, decides, names };
 }
 
-export type ReviewCase = ModBotCase & { server: string; mine: boolean };
+export type ReviewCase = ModBotCase & {
+  server: string;
+  mine: boolean;
+  /** Set in the review queue: this person may approve or decline it. */
+  can_decide?: boolean;
+};
 
 export const listReviewQueue = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
@@ -471,6 +480,7 @@ export const listReviewQueue = createServerFn({ method: "GET" })
       reviewer: true,
       cases: rows.map((c): ReviewCase => ({
         ...c,
+        can_decide: r.decides.has(c.guild_id ?? ""),
         server: r.names.get(c.guild_id ?? "") ?? "Server",
         mine: !!r.discord && (c as { moderator_id?: string }).moderator_id === r.discord,
       })),
@@ -501,7 +511,7 @@ export const reviewModCase = createServerFn({ method: "POST" })
       moderator_id: string | null;
       review_status: string;
     } | null;
-    if (!c || !c.guild_id || !r.guilds.has(c.guild_id))
+    if (!c || !c.guild_id || !r.decides.has(c.guild_id))
       throw new Error("You can't review this case.");
     if (c.review_status !== "pending")
       throw new Error("Someone already reviewed it, or it's waiting for changes.");

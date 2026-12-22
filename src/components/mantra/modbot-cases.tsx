@@ -1182,37 +1182,43 @@ function ReviewCard({ c, focused }: { c: ReviewCase; focused: boolean }) {
       )}
       {pending && (
         <div className="mp-card-foot">
-          <span className="mp-foot-hint">
-            {c.mine
-              ? "This is your own case. Approve keeps it. Decline undoes it in Discord."
-              : "Approve keeps it. Decline undoes it in Discord."}
-          </span>
-          <div className="mp-card-actions">
-            <button
-              type="button"
-              className="mp-btn is-outline is-danger"
-              disabled={act.isPending}
-              onClick={() => decide("decline")}
-            >
-              <X size={14} /> Decline
-            </button>
-            <button
-              type="button"
-              className="mp-btn is-outline"
-              disabled={act.isPending}
-              onClick={() => decide("changes")}
-            >
-              <MessageSquareWarning size={14} /> Changes
-            </button>
-            <button
-              type="button"
-              className="mp-btn is-primary"
-              disabled={act.isPending}
-              onClick={() => decide("approve")}
-            >
-              <BadgeCheck size={14} /> Approve
-            </button>
-          </div>
+          {!c.can_decide ? (
+            <span className="mp-foot-hint">Waiting for a Moderator to decide.</span>
+          ) : (
+            <span className="mp-foot-hint">
+              {c.mine
+                ? "This is your own case. Approve keeps it. Decline undoes it in Discord."
+                : "Approve keeps it. Decline undoes it in Discord."}
+            </span>
+          )}
+          {c.can_decide && (
+            <div className="mp-card-actions">
+              <button
+                type="button"
+                className="mp-btn is-outline is-danger"
+                disabled={act.isPending}
+                onClick={() => decide("decline")}
+              >
+                <X size={14} /> Decline
+              </button>
+              <button
+                type="button"
+                className="mp-btn is-outline"
+                disabled={act.isPending}
+                onClick={() => decide("changes")}
+              >
+                <MessageSquareWarning size={14} /> Changes
+              </button>
+              <button
+                type="button"
+                className="mp-btn is-primary"
+                disabled={act.isPending}
+                onClick={() => decide("approve")}
+              >
+                <BadgeCheck size={14} /> Approve
+              </button>
+            </div>
+          )}
         </div>
       )}
     </article>

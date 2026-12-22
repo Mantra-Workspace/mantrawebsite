@@ -3,7 +3,13 @@ import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { limit } from "./rate-limit.server";
 import { anonClient } from "./service.server";
-import { hasSiteRole, requireRole, requireSiteRole } from "./access.server";
+import {
+  hasSiteCan,
+  hasSiteRole,
+  requireRole,
+  requireSiteCan,
+  requireSiteRole,
+} from "./access.server";
 
 // Site-wide features: plans, announcements, the web moderation queue and feature requests.
 // Every write goes through a database rule or a SECURITY DEFINER function that checks the
@@ -375,7 +381,7 @@ export const getSiteAnnouncements = createServerFn({ method: "GET" }).handler(as
 export const adminListSiteAnnouncements = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    await requireSiteRole(context.supabase, context.userId, "admin");
+    await requireSiteCan(context.supabase, context.userId, "banners");
     const { data, error } = await context.supabase
       .from("site_announcements")
       .select("id, title, body, tone, active, created_at")
@@ -398,7 +404,7 @@ export const adminSaveSiteAnnouncement = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireSiteRole(context.supabase, context.userId, "admin");
+    await requireSiteCan(context.supabase, context.userId, "banners");
     const q = context.supabase.from("site_announcements");
     const { id, remove, ...values } = data;
     const { error } =
@@ -430,7 +436,7 @@ export interface PlanInquiry {
 export const adminListPlanInquiries = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    await requireSiteRole(context.supabase, context.userId, "admin");
+    await requireSiteCan(context.supabase, context.userId, "inquiries");
     const { data, error } = await context.supabase
       .from("plan_inquiries")
       .select("id, name, email, group_name, plan, message, status, created_at")
@@ -454,7 +460,7 @@ export const adminUpdatePlanInquiry = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireSiteRole(context.supabase, context.userId, "admin");
+    await requireSiteCan(context.supabase, context.userId, "inquiries");
     const { error } = await context.supabase
       .from("plan_inquiries")
       .update({ status: data.status })
@@ -525,7 +531,7 @@ export const reviewFlag = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!flag) throw new Error("Flag not found.");
     const f = flag as { scope: string; workspace_id: string | null };
-    if (!(await hasSiteRole(context.supabase, context.userId, "moderator"))) {
+    if (!(await hasSiteCan(context.supabase, context.userId, "decide"))) {
       if (f.scope !== "workspace" || !f.workspace_id)
         throw new Error("You don't have access to this page.");
       await requireRole(context.supabase, f.workspace_id, context.userId, "manager");
@@ -579,7 +585,7 @@ export const suspendWorkspace = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireSiteRole(context.supabase, context.userId, "moderator");
+    await requireSiteCan(context.supabase, context.userId, "decide");
     const { error } = await context.supabase.rpc("mantra_mod_suspend_workspace", {
       p_workspace: data.workspaceId,
       p_suspend: data.suspend,

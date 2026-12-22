@@ -6,22 +6,17 @@ import { toast } from "sonner";
 import { asked, confirmed } from "./blocks";
 import { Avatar, ErrorNote, Field, Modal, Spinner, timeAgo } from "./ui";
 import { Select } from "./controls";
+import { RankSelect, useSiteRank } from "./team-ranks";
 import {
   adminAccount,
   adminDeleteAccount,
   adminModerateAccount,
   type AccountDetail,
 } from "@/lib/mantra/accounts.functions";
-import { adminSetAccountPlan, adminSetSiteRole } from "@/lib/mantra/admin.functions";
+import { adminSetAccountPlan } from "@/lib/mantra/admin.functions";
 import { getPlanLimits, planLabel } from "@/lib/mantra/site.functions";
 import { adminResetPin } from "@/lib/mantra/pin.functions";
 
-const ROLES = [
-  { value: "none", label: "No site role" },
-  { value: "staff", label: "Staff", hint: "Answers support tickets" },
-  { value: "moderator", label: "Moderator", hint: "Reviews flags and moderates accounts" },
-  { value: "admin", label: "Admin", hint: "Everything" },
-] as const;
 const LENGTHS = [
   { value: "1", label: "1 day" },
   { value: "7", label: "7 days" },
@@ -84,7 +79,7 @@ function AccountBody({
   const client = useQueryClient();
   const moderate = useServerFn(adminModerateAccount);
   const remove = useServerFn(adminDeleteAccount);
-  const setRole = useServerFn(adminSetSiteRole);
+  const { can } = useSiteRank();
   const setPlan = useServerFn(adminSetAccountPlan);
   const resetPin = useServerFn(adminResetPin);
   const loadPlans = useServerFn(getPlanLimits);
@@ -111,7 +106,7 @@ function AccountBody({
     onError: (e) => toast.error(e.message),
   });
   const mine = a.id === myId;
-  const locked = mine || !!a.site_role;
+  const locked = mine || !!a.site_rank;
   const planOptions = (plans.data ?? []).map((p) => ({ value: p.plan, label: planLabel(p) }));
   if (!planOptions.some((p) => p.value === a.plan))
     planOptions.push({ value: a.plan, label: a.plan });
@@ -155,7 +150,7 @@ function AccountBody({
         <p className="field-hint">
           {mine
             ? "You can't warn or suspend your own account."
-            : "This person is on the Mantra team. Remove their site role before you moderate them."}
+            : "This person is on the Mantra team. They have to be removed from the team before you can moderate them."}
         </p>
       ) : mode ? (
         <form
@@ -222,7 +217,7 @@ function AccountBody({
           <button className="btn btn-outline" onClick={() => setMode("warn")}>
             <TriangleAlert size={15} /> Warn
           </button>
-          {a.suspension ? (
+          {!can("decide") ? null : a.suspension ? (
             <button
               className="btn btn-light"
               disabled={act.isPending}
@@ -253,31 +248,8 @@ function AccountBody({
 
       {isAdmin && (
         <div className="form-row">
-          <Field label="Site role" block>
-            <Select
-              label="Site role"
-              value={a.site_role ?? "none"}
-              disabled={mine || act.isPending}
-              options={[...ROLES]}
-              onChange={(v) => {
-                if (v === (a.site_role ?? "none")) return;
-                void (
-                  v === "admin"
-                    ? confirmed(`Make ${a.name} an admin?`, {
-                        body: "Admins can change every setting on Mantra, including other people's roles.",
-                        confirmLabel: "Make admin",
-                      })
-                    : Promise.resolve(true)
-                ).then(
-                  (ok) =>
-                    ok &&
-                    act.mutate({
-                      run: () => setRole({ data: { userId: a.id, role: v } }),
-                      done: "Role updated.",
-                    }),
-                );
-              }}
-            />
+          <Field label="Mantra team rank" block>
+            <RankSelect person={{ id: a.id, name: a.name, rank: a.site_rank }} size="md" />
           </Field>
           <Field label="Plan" block>
             <Select

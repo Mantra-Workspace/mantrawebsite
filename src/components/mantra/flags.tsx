@@ -7,6 +7,7 @@ import { Empty, ErrorNote, Spinner, Toggle, timeAgo } from "./ui";
 import { listFlags, reviewFlag, type Flag } from "@/lib/mantra/site.functions";
 import { useUpdateWorkspace } from "@/lib/mantra/hooks";
 import type { WorkspaceSummary } from "@/lib/mantra/types";
+import { useSiteRank } from "./team-ranks";
 import { asked, confirmed } from "./blocks";
 
 const kindLabel: Record<string, string> = {
@@ -31,6 +32,9 @@ export function FlagQueue({
   const load = useServerFn(listFlags);
   const review = useServerFn(reviewFlag);
   const client = useQueryClient();
+  const { can } = useSiteRank();
+  // Junior Moderators see Mantra's own flags, but a Moderator decides on them.
+  const decides = scope === "workspace" || can("decide");
   const [status, setStatus] = useState<"open" | "resolved" | "dismissed" | "all">("open");
   const key = ["flags", scope, workspaceId ?? "all", status];
   const q = useQuery({
@@ -113,7 +117,7 @@ export function FlagQueue({
                 {renderExtra?.(f)}
               </div>
               <small className="muted hide-sm">{timeAgo(f.created_at)}</small>
-              {f.status === "open" ? (
+              {!decides ? null : f.status === "open" ? (
                 <>
                   <button
                     className="btn btn-light btn-sm"

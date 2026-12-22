@@ -76,11 +76,9 @@ import {
   adminOverview,
   adminSetPlan,
   adminSetAccountPlan,
-  adminSetSiteRole,
   adminUsers,
   adminWorkspaces,
   getMe,
-  type SiteRole,
 } from "@/lib/mantra/admin.functions";
 import { PortalSwitch } from "@/components/mantra/portal-switch";
 import { listMyModCases } from "@/lib/mantra/modbot.functions";
@@ -114,6 +112,8 @@ import {
 } from "@/lib/mantra/site.functions";
 import { confirmed, asked } from "@/components/mantra/blocks";
 import { AccountSheet } from "@/components/mantra/account-sheet";
+import { TeamRanksTab, useSiteRank } from "@/components/mantra/team-ranks";
+import { siteCan, siteRankInfo, type SiteCan, type SiteRank } from "@/lib/mantra/site-ranks";
 import { SUPPORT_TOPICS, topicInfo, type SupportTopic } from "@/lib/mantra/support-topics";
 
 export const Route = createFileRoute("/admin")({
@@ -131,6 +131,7 @@ export const Route = createFileRoute("/admin")({
 type Tab =
   | "overview"
   | "adminhome"
+  | "ranks"
   | "staffhome"
   | "support"
   | "modhome"
@@ -164,6 +165,12 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
     hint: "Every page, explained",
     text: "What needs you, and where to change what.",
     icon: LayoutDashboard,
+  },
+  ranks: {
+    label: "Team ranks",
+    hint: "Add, promote or remove people",
+    text: "Who is on the Mantra team, and what each rank can do.",
+    icon: UsersRound,
   },
   staffhome: {
     label: "Home",
@@ -209,7 +216,7 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
   },
   people: {
     label: "Accounts & workspaces",
-    hint: "People and workspaces",
+    hint: "Warn, suspend, change plans",
     text: "",
     icon: UsersRound,
   },
@@ -314,36 +321,36 @@ const tabLabel = Object.fromEntries(Object.entries(TAB).map(([k, v]) => [k, v.la
   Tab,
   string
 >;
-// Which site role can open each page. Every action is checked again by the database.
-const minRole: Record<Tab, Exclude<SiteRole, null>> = {
-  overview: "staff",
+// What someone needs to open each page. Every action is checked again on the server.
+const needs: Record<Tab, SiteCan> = {
+  overview: "tickets",
+  staffhome: "tickets",
+  support: "tickets",
+  modactions: "tickets",
+  modhome: "look",
+  modreview: "look",
+  modhistory: "look",
+  modcases: "look",
+  people: "look",
+  moderation: "look",
+  pictures: "look",
+  accounts: "look",
+  workspaces: "look",
+  updates: "decide",
+  announcements: "banners",
+  inquiries: "inquiries",
+  ranks: "ranks",
   adminhome: "admin",
-  staffhome: "staff",
-  support: "staff",
-  modhome: "moderator",
-  modactions: "staff",
-  modreview: "moderator",
-  modhistory: "moderator",
-  modcases: "moderator",
-  people: "moderator",
-  moderation: "moderator",
-  updates: "moderator",
-  pictures: "moderator",
-  accounts: "moderator",
-  workspaces: "moderator",
   site: "admin",
   modbot: "admin",
   mantra: "admin",
   messages: "admin",
-  announcements: "admin",
   team: "admin",
   legal: "admin",
   plans: "admin",
   requests: "admin",
-  inquiries: "admin",
   configure: "admin",
 };
-const level = { staff: 1, moderator: 2, admin: 3 } as const;
 /** Pages laid out like a workspace's Moderation portal; they draw their own header. */
 const MOD_PAGES: Tab[] = [
   "staffhome",
@@ -412,8 +419,8 @@ const MOVED: Partial<Record<Tab, { to: Tab; view: string }>> = {
 
 type PortalId = "staff" | "moderation" | "admin";
 /**
- * Three portals, each with its own menu and front page. "My actions" sits in Moderation for
- * moderators, and in Staff for staff, who don't have the Moderation portal.
+ * Three portals, each with its own menu and front page. Some pages are listed in more than one:
+ * people find them in the highest portal they can open (see homeOf).
  */
 const PORTALS: {
   id: PortalId;
@@ -427,14 +434,24 @@ const PORTALS: {
     label: "Staff portal",
     text: "Answer support tickets",
     icon: LifeBuoy,
-    tabs: ["staffhome", "support", "modactions"],
+    tabs: ["staffhome", "support", "inquiries", "ranks", "modactions"],
   },
   {
     id: "moderation",
     label: "Moderation portal",
     text: "Cases, flags and accounts",
     icon: ShieldCheck,
-    tabs: ["modhome", "modactions", "modreview", "modhistory", "modcases", "people"],
+    tabs: [
+      "modhome",
+      "modactions",
+      "modreview",
+      "modhistory",
+      "modcases",
+      "people",
+      "updates",
+      "announcements",
+      "ranks",
+    ],
   },
   {
     id: "admin",
@@ -443,6 +460,7 @@ const PORTALS: {
     icon: Settings2,
     tabs: [
       "adminhome",
+      "ranks",
       "site",
       "modbot",
       "mantra",
@@ -458,6 +476,14 @@ const PORTALS: {
     ],
   },
 ];
+/** Pages that move: into Admin for admins, else into the person's own portal. */
+const MOVING: Tab[] = ["modactions", "inquiries", "ranks", "updates", "announcements"];
+function homeOf(t: Tab, rank: SiteRank): PortalId {
+  const { role } = siteRankInfo(rank);
+  if (role === "admin" && t !== "modactions") return "admin";
+  return role === "staff" ? "staff" : "moderation";
+}
+
 function PortalPage() {
   const { user, ready } = useMantraAuth();
   const navigate = useNavigate();
@@ -475,14 +501,15 @@ function PortalPage() {
   }, [ready, user, navigate]);
 
   const role = meQ.data?.siteRole ?? null;
-  const open = (t: Tab) => !!role && level[role] >= level[minRole[t]];
+  const rank = meQ.data?.siteRank ?? null;
+  const open = (t: Tab) => siteCan(rank, needs[t]);
   const isMod = open("modreview");
   const portals = PORTALS.map((p) => ({
     ...p,
     tabs: p.tabs.filter(
-      (t) => open(t) && (t !== "modactions" || p.id === (isMod ? "moderation" : "staff")),
+      (t) => !!rank && open(t) && (!MOVING.includes(t) || p.id === homeOf(t, rank)),
     ),
-  })).filter((p) => p.tabs.length);
+  })).filter((p) => p.tabs.length && (p.id !== "admin" || role === "admin"));
   // With one portal there's nothing to pick, so it opens right away.
   const front: Tab = portals.length === 1 ? portals[0]!.tabs[0]! : "overview";
   const current: Tab = open(tab) && tab !== "overview" ? tab : front;
@@ -500,7 +527,7 @@ function PortalPage() {
         </main>
       </div>
     );
-  if (!role)
+  if (!role || !rank)
     return (
       <div className="site">
         <SiteNav />
@@ -584,7 +611,7 @@ function PortalPage() {
                 {current === "modcases" && <CasesTab />}
               </div>
             ) : current === "overview" ? (
-              <PortalFront portals={portals} onOpen={setTab} />
+              <PortalFront portals={portals} onOpen={setTab} rank={rank} />
             ) : group && groupTabs.length > 1 ? (
               <>
                 <PageHeader
@@ -605,6 +632,7 @@ function PortalPage() {
             )}
             {current === "overview" && isMod && <Overview />}
             {current === "adminhome" && <AdminHomeTab onOpen={setTab} />}
+            {current === "ranks" && <TeamRanksTab />}
             {current === "support" && <SupportTab accounts={accounts} />}
             {current === "modbot" && <ModBotTab />}
             {current === "updates" && <UpdatesTab />}
@@ -715,7 +743,15 @@ function PeopleHub({
 }
 
 /** /admin itself: one card per portal, with what waits inside. */
-function PortalFront({ portals, onOpen }: { portals: typeof PORTALS; onOpen: (tab: Tab) => void }) {
+function PortalFront({
+  portals,
+  onOpen,
+  rank,
+}: {
+  portals: typeof PORTALS;
+  onOpen: (tab: Tab) => void;
+  rank: SiteRank;
+}) {
   const { name } = useDisplayName();
   const load = useServerFn(adminOverview);
   const q = useQuery({ queryKey: ["admin", "overview"], queryFn: () => load() });
@@ -733,7 +769,7 @@ function PortalFront({ portals, onOpen }: { portals: typeof PORTALS; onOpen: (ta
   return (
     <section className="front">
       <h1>Hey, {name.split(" ")[0]}</h1>
-      <p>Pick a portal.</p>
+      <p>Your rank is {siteRankInfo(rank).label}. Pick a portal.</p>
       <div className="front-grid">
         {portals.map((p) => (
           <button key={p.id} className="front-card" onClick={() => onOpen(p.tabs[0]!)}>
@@ -771,7 +807,12 @@ function StaffHomeTab({
     queryFn: () => load({ data: { scope: "all" } }),
     refetchInterval: 15000,
   });
-  const guests = useQuery({ queryKey: ["support-guests"], queryFn: () => loadGuests() });
+  const { can, rank } = useSiteRank();
+  const guests = useQuery({
+    queryKey: ["support-guests"],
+    queryFn: () => loadGuests(),
+    enabled: can("solve"),
+  });
   const mine = useQuery({
     queryKey: ["my-mod-cases"],
     queryFn: () => loadMine(),
@@ -789,7 +830,7 @@ function StaffHomeTab({
         icon={LifeBuoy}
         eyebrow="Staff portal"
         title={`Hi, ${name.split(" ")[0]}`}
-        text="Here's who is waiting for an answer."
+        text={`${rank ? `Your rank is ${siteRankInfo(rank).label}. ` : ""}Here's who is waiting for an answer.`}
       />
       {failed ? (
         <ErrorNote error={failed} />
@@ -805,14 +846,18 @@ function StaffHomeTab({
               value: open?.length,
               onPick: () => onOpen("support"),
             },
-            {
-              key: "guests",
-              icon: InboxIcon,
-              label: "Guest messages",
-              text: "From people who aren't logged in",
-              value: guests.data?.filter((g) => g.status === "new").length,
-              onPick: () => onOpen("support"),
-            },
+            ...(can("solve")
+              ? [
+                  {
+                    key: "guests",
+                    icon: InboxIcon,
+                    label: "Messages to answer by email",
+                    text: "From people who aren't logged in",
+                    value: guests.data?.filter((g) => g.status === "new").length,
+                    onPick: () => onOpen("support"),
+                  },
+                ]
+              : []),
             // Moderators have this one on their own portal's home.
             ...(accounts
               ? []
@@ -887,7 +932,7 @@ function AdminHomeTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
         />
       )}
       <div className="admin-tasks">
-        {GROUPS.map((g) => (
+        {[{ label: "People", tabs: ["ranks", "people"] as Tab[] }, ...GROUPS].map((g) => (
           <section key={g.label} className="card">
             <h2>{g.label}</h2>
             {g.tabs.map((t) => (
@@ -959,6 +1004,7 @@ type SupportView = "open" | "email" | "answered" | "closed";
 function SupportTab({ accounts }: { accounts: AccountAccess }) {
   const load = useServerFn(listSupportTickets);
   const loadGuests = useServerFn(listGuestSupport);
+  const { can } = useSiteRank();
   const [view, setView] = useState<SupportView>("open");
   const [openId, setOpenId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -971,6 +1017,7 @@ function SupportTab({ accounts }: { accounts: AccountAccess }) {
   const guests = useQuery({
     queryKey: ["support-guests"],
     queryFn: () => loadGuests(),
+    enabled: can("solve"),
     refetchInterval: 30000,
   });
   if (openId)
@@ -998,11 +1045,17 @@ function SupportTab({ accounts }: { accounts: AccountAccess }) {
           onChange={setView}
           options={[
             { key: "open", label: "Needs a reply", count: q.data ? count("open") : null },
-            {
-              key: "email",
-              label: "Reply by email",
-              count: guests.data ? guests.data.filter((g) => g.status === "new").length : null,
-            },
+            ...(can("solve")
+              ? [
+                  {
+                    key: "email" as const,
+                    label: "Reply by email",
+                    count: guests.data
+                      ? guests.data.filter((g) => g.status === "new").length
+                      : null,
+                  },
+                ]
+              : []),
             { key: "answered", label: "Replied", count: q.data ? count("answered") : null },
             { key: "closed", label: "Solved", count: q.data ? count("closed") : null },
           ]}
@@ -1152,7 +1205,7 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
     all: () => true,
     suspended: (u) => u.suspended,
     warned: (u) => u.warnings > 0,
-    team: (u) => !!u.site_role,
+    team: (u) => !!u.site_rank,
     email: (u) => !u.providers.length,
   };
   const shown = all.filter(is[filter]);
@@ -1228,7 +1281,9 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
                       {u.warnings === 1 ? "1 warning" : `${u.warnings} warnings`}
                     </span>
                   )}
-                  {u.site_role && <span className="chip chip-active">{u.site_role}</span>}
+                  {u.site_rank && (
+                    <span className="chip chip-active">{siteRankInfo(u.site_rank).label}</span>
+                  )}
                   <span className="chip">{(u.plan ?? "free").replace(/-/g, " ")}</span>
                 </span>
                 <ChevronRight size={16} className="acct-go" />
@@ -1239,7 +1294,7 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
       )}
       <p className="field-hint">
         Open an account to warn or suspend it
-        {isAdmin ? ", change its role or plan, reset its PIN or delete it" : ""}. Suspended people
+        {isAdmin ? ", change its rank or plan, reset its PIN or delete it" : ""}. Suspended people
         can still open a support ticket to appeal.
       </p>
       <AccountSheet userId={openId} myId={myId} isAdmin={isAdmin} onClose={() => setOpenId(null)} />
@@ -1249,6 +1304,7 @@ function AccountsTab({ myId, isAdmin }: { myId: string; isAdmin: boolean }) {
 
 // --------------------------------------------------------------------------- workspaces
 function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
+  const { can } = useSiteRank();
   const [search, setSearch] = useState("");
   const load = useServerFn(adminWorkspaces);
   const setPlan = useServerFn(adminSetPlan);
@@ -1374,7 +1430,7 @@ function WorkspacesTab({ isAdmin }: { isAdmin: boolean }) {
                   </td>
                   <td>
                     <div className="row-actions">
-                      {w.suspended_at ? (
+                      {!can("decide") ? null : w.suspended_at ? (
                         <button
                           className="btn btn-outline btn-sm"
                           onClick={() => sus.mutate({ workspaceId: w.id, suspend: false })}

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth, requireMantraAuthAllowSuspended } from "../mantra-auth.server";
 import { SUPPORT_TOPICS, type SupportTopic } from "./support-topics";
-import { hasSiteRole, requireSiteRole } from "./access.server";
+import { hasSiteRole, requireSiteCan, requireSiteRole } from "./access.server";
 import { limit } from "./rate-limit.server";
 import { serviceClient } from "./service.server";
 
@@ -204,7 +204,7 @@ export const setSupportTicketStatus = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!own) throw new Error("Ticket not found.");
     if ((own as { user_id: string }).user_id !== context.userId)
-      await requireSiteRole(context.supabase, context.userId, "staff");
+      await requireSiteCan(context.supabase, context.userId, "solve");
     const now = new Date().toISOString();
     const { error } = await context.supabase
       .from("support_tickets")
@@ -267,7 +267,7 @@ export const submitGuestSupport = createServerFn({ method: "POST" })
 export const listGuestSupport = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    await requireSiteRole(context.supabase, context.userId, "staff");
+    await requireSiteCan(context.supabase, context.userId, "solve");
     const { data, error } = await serviceClient()
       .from("support_requests")
       .select("id, name, email, topic, subject, message, status, created_at")
@@ -286,7 +286,7 @@ export const updateGuestSupport = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireSiteRole(context.supabase, context.userId, "staff");
+    await requireSiteCan(context.supabase, context.userId, "solve");
     const { error } = await serviceClient()
       .from("support_requests")
       .update({ status: data.status })

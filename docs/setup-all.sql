@@ -2624,4 +2624,15 @@ alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
     'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles'));
 
+-- =====================================================================
+-- v13: Mantra team ranks (Junior Staff to Staffing Lead, Junior Moderator to Moderation Lead).
+-- "role" stays the wide role every older check uses. "rank" is the exact rank; empty means plain
+-- Staff or Moderator, so everyone already on the team keeps what they had.
+-- =====================================================================
+alter table public.site_staff add column if not exists rank text;
+alter table public.site_staff drop constraint if exists site_staff_rank_check;
+alter table public.site_staff add constraint site_staff_rank_check
+  check (rank in ('junior_staff', 'staff', 'senior_staff', 'staffing_lead',
+    'junior_moderator', 'moderator', 'senior_moderator', 'moderation_lead'));
+
 commit;

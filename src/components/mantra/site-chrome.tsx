@@ -13,7 +13,7 @@ import { getMe, type SiteRole } from "@/lib/mantra/admin.functions";
 type Portal = {
   label: string;
   text: string;
-  tab?: "staffhome" | "modhome" | "site";
+  tab?: "staffhome" | "modhome" | "adminhome";
   icon: typeof LifeBuoy;
 };
 /** The Mantra team portals this person can open: staff, then moderation, then admin. */
@@ -31,7 +31,7 @@ function portalsFor(role: SiteRole): Portal[] {
     {
       label: "Admin portal",
       text: "Site controls, team and plans",
-      tab: "site",
+      tab: "adminhome",
       icon: ShieldCheck,
       min: 3,
     },

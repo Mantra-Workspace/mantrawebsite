@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { hasSiteRole, isPlatformAdmin, siteRoleOf } from "./access.server";
+import { hasSiteRole, isPlatformAdmin, siteRankOf, siteRoleOf } from "./access.server";
+import { rankFromRow, siteRankInfo, type SiteRank } from "./site-ranks";
 import { activeSuspension, readModeration } from "./account-mod";
 import { serviceClient } from "./service.server";
 
@@ -24,35 +25,12 @@ function notAdmin(): never {
 
 export type SiteRole = "admin" | "moderator" | "staff" | null;
 
-async function cookieSiteRole(
-  db: Parameters<typeof isPlatformAdmin>[0],
-  userId: string,
-): Promise<SiteRole> {
-  const { data: admin } = await db
-    .from("platform_admins")
-    .select("user_id")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (admin) return "admin";
-  const { data: staff } = await db
-    .from("site_staff")
-    .select("role")
-    .eq("user_id", userId)
-    .maybeSingle();
-  const role = (staff as { role?: string } | null)?.role;
-  return role === "moderator" || role === "staff" ? role : null;
-}
-
 export const getMe = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
-    if (context.session === "cookie") {
-      const role = await cookieSiteRole(context.supabase, context.userId);
-      return { userId: context.userId, isAdmin: role === "admin", siteRole: role };
-    }
-    const { data, error } = await context.supabase.rpc("mantra_site_role");
-    const role = (error ? null : (data as SiteRole)) ?? null;
-    return { userId: context.userId, isAdmin: role === "admin", siteRole: role };
+    const rank = await siteRankOf(context.supabase, context.userId);
+    const role: SiteRole = rank && siteRankInfo(rank).role;
+    return { userId: context.userId, isAdmin: role === "admin", siteRole: role, siteRank: rank };
   });
 
 export type AdminOverview = {
@@ -76,7 +54,7 @@ export type AdminUser = {
   providers: string[];
   created_at: string;
   last_sign_in_at: string | null;
-  site_role: SiteRole;
+  site_rank: SiteRank | null;
   email: string | null;
   suspended: boolean;
   warnings: number;
@@ -98,7 +76,7 @@ export const adminOverview = createServerFn({ method: "GET" })
   .middleware([requireMantraAuth])
   .handler(async ({ context }) => {
     if (context.session === "cookie") {
-      if (!(await cookieSiteRole(context.supabase, context.userId))) notAdmin();
+      if (!(await siteRoleOf(context.supabase, context.userId))) notAdmin();
       const db = context.supabase;
       const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
       const [
@@ -179,7 +157,7 @@ export const adminUsers = createServerFn({ method: "GET" })
       db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       db.from("profiles").select("*"),
       db.from("platform_admins").select("user_id"),
-      db.from("site_staff").select("user_id, role"),
+      db.from("site_staff").select("*"),
     ]);
     const profiles = new Map(
       (
@@ -193,10 +171,9 @@ export const adminUsers = createServerFn({ method: "GET" })
     );
     const admins = new Set(((adminsRes.data ?? []) as { user_id: string }[]).map((a) => a.user_id));
     const staff = new Map(
-      ((staffRes.data ?? []) as { user_id: string; role: "moderator" | "staff" }[]).map((s) => [
-        s.user_id,
-        s.role,
-      ]),
+      ((staffRes.data ?? []) as { user_id: string; role: string; rank?: string | null }[]).map(
+        (s) => [s.user_id, rankFromRow(s)],
+      ),
     );
     const users = (usersRes.data?.users ?? []) as {
       id: string;
@@ -217,7 +194,7 @@ export const adminUsers = createServerFn({ method: "GET" })
         const providers: string[] = [];
         if (m["discord_id"]) providers.push("discord");
         if (m["roblox_id"]) providers.push("roblox");
-        const siteRole: SiteRole = admins.has(u.id) ? "admin" : (staff.get(u.id) ?? null);
+        const siteRank: SiteRank | null = admins.has(u.id) ? "admin" : (staff.get(u.id) ?? null);
         return {
           id: u.id,
           display_name:
@@ -232,7 +209,7 @@ export const adminUsers = createServerFn({ method: "GET" })
           providers,
           created_at: u.created_at,
           last_sign_in_at: u.last_sign_in_at ?? null,
-          site_role: siteRole,
+          site_rank: siteRank,
           // Email accounts often have no name, so admins need the address to tell them apart.
           email: viewer === "admin" ? (u.email ?? null) : null,
           suspended: !!activeSuspension(mod),
@@ -391,53 +368,6 @@ export const adminDeleteWorkspace = createServerFn({ method: "POST" })
     }
     const { error } = await context.supabase.rpc("mantra_admin_delete_workspace", {
       p_workspace: data.workspaceId,
-    });
-    if (error) fail(error);
-    return { ok: true };
-  });
-
-export const adminSetSiteRole = createServerFn({ method: "POST" })
-  .middleware([requireMantraAuth])
-  .inputValidator(
-    z.object({
-      userId: z.string().uuid(),
-      role: z.enum(["admin", "moderator", "staff", "none"]),
-    }),
-  )
-  .handler(async ({ context, data }) => {
-    if (context.session === "cookie") {
-      if (!(await isPlatformAdmin(context.supabase, context.userId))) notAdmin();
-      if (data.userId === context.userId && data.role !== "admin") {
-        throw new Error("You cannot change your own role");
-      }
-      const db = context.supabase;
-      if (data.role === "admin") {
-        const { error } = await db
-          .from("platform_admins")
-          .upsert(
-            { user_id: data.userId, added_by: context.userId },
-            { onConflict: "user_id", ignoreDuplicates: true },
-          );
-        if (error) fail(error);
-        await db.from("site_staff").delete().eq("user_id", data.userId);
-      } else if (data.role === "moderator" || data.role === "staff") {
-        await db.from("platform_admins").delete().eq("user_id", data.userId);
-        const { error } = await db
-          .from("site_staff")
-          .upsert(
-            { user_id: data.userId, role: data.role, added_by: context.userId },
-            { onConflict: "user_id" },
-          );
-        if (error) fail(error);
-      } else {
-        await db.from("platform_admins").delete().eq("user_id", data.userId);
-        await db.from("site_staff").delete().eq("user_id", data.userId);
-      }
-      return { ok: true };
-    }
-    const { error } = await context.supabase.rpc("mantra_admin_set_site_role", {
-      p_user: data.userId,
-      p_role: data.role,
     });
     if (error) fail(error);
     return { ok: true };

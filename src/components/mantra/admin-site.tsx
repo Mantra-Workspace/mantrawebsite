@@ -33,6 +33,7 @@ import {
   type TeamMember,
 } from "@/lib/mantra/platform.functions";
 import { Checkbox, SaveBar, asked, confirmed } from "./blocks";
+import { useSiteRank } from "./team-ranks";
 import { LEGAL_DEFAULTS } from "@/lib/mantra/legal-defaults";
 
 // Admin portal sections for running the site itself: switches, the team page and legal pages.
@@ -656,6 +657,7 @@ export function LegalTab() {
 export function PicturesTab() {
   const load = useServerFn(listIconReviews);
   const review = useServerFn(reviewIcon);
+  const { can } = useSiteRank();
   const client = useQueryClient();
   const q = useQuery({ queryKey: ["icon-reviews"], queryFn: () => load(), refetchInterval: 30000 });
   const m = useMutation({
@@ -703,40 +705,43 @@ export function PicturesTab() {
               .filter(Boolean)
               .join(", ")}
           </small>
-          <div className="blk-actions">
-            <button
-              className="blk-btn blk-btn-soft blk-btn-sm"
-              disabled={m.isPending}
-              onClick={() =>
-                void asked("Decline this picture?", {
-                  body: "The old picture stays. The owner sees your reason.",
-                  kind: "decline",
-                  danger: true,
-                  about: { label: "Workspace", text: r.name },
-                  confirmLabel: "Decline",
-                  input: { placeholder: "Why? (optional)", multiline: true, maxLength: 300 },
-                }).then(
-                  (note) => note !== null && m.mutate({ workspaceId: r.id, approve: false, note }),
-                )
-              }
-            >
-              <X size={15} /> Decline
-            </button>
-            <button
-              className="blk-btn blk-btn-sm"
-              disabled={m.isPending}
-              onClick={() =>
-                void confirmed("Approve this picture?", {
-                  body: "Everyone in the workspace sees it right away.",
-                  kind: "approve",
-                  about: { label: "Workspace", text: r.name },
-                  confirmLabel: "Approve",
-                }).then((ok) => ok && m.mutate({ workspaceId: r.id, approve: true }))
-              }
-            >
-              <Check size={15} /> Approve
-            </button>
-          </div>
+          {can("decide") && (
+            <div className="blk-actions">
+              <button
+                className="blk-btn blk-btn-soft blk-btn-sm"
+                disabled={m.isPending}
+                onClick={() =>
+                  void asked("Decline this picture?", {
+                    body: "The old picture stays. The owner sees your reason.",
+                    kind: "decline",
+                    danger: true,
+                    about: { label: "Workspace", text: r.name },
+                    confirmLabel: "Decline",
+                    input: { placeholder: "Why? (optional)", multiline: true, maxLength: 300 },
+                  }).then(
+                    (note) =>
+                      note !== null && m.mutate({ workspaceId: r.id, approve: false, note }),
+                  )
+                }
+              >
+                <X size={15} /> Decline
+              </button>
+              <button
+                className="blk-btn blk-btn-sm"
+                disabled={m.isPending}
+                onClick={() =>
+                  void confirmed("Approve this picture?", {
+                    body: "Everyone in the workspace sees it right away.",
+                    kind: "approve",
+                    about: { label: "Workspace", text: r.name },
+                    confirmLabel: "Approve",
+                  }).then((ok) => ok && m.mutate({ workspaceId: r.id, approve: true }))
+                }
+              >
+                <Check size={15} /> Approve
+              </button>
+            </div>
+          )}
         </article>
       ))}
     </div>

@@ -358,6 +358,97 @@
   color: var(--m-dim);
 }
 
+/* the portal menu is a row you can swipe on small screens */
+@media (max-width: 960px) {
+  .portal-side .portal-group > .side-item {
+    flex: none;
+    width: auto;
+    white-space: nowrap;
+  }
+  .portal-side .side-item-text {
+    overflow: visible;
+  }
+  .portal-side .side-item-text small {
+    display: none;
+  }
+  .portal-side .side-item svg {
+    flex: none;
+  }
+}
+
+/* Mantra team ranks */
+.team-ranks {
+  display: grid;
+  gap: 16px;
+}
+.portal .team-ranks > .card {
+  padding: 22px 24px;
+}
+.team-ranks h2 {
+  font-size: 18px;
+}
+.rank-add {
+  display: grid;
+  gap: 14px;
+}
+.rank-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 8px 28px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--m-line);
+}
+.rank-row:first-of-type {
+  margin-top: 14px;
+}
+.rank-row > div:first-child,
+.rank-person .list-grow {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.rank-row small,
+.rank-person small {
+  color: var(--m-muted);
+  font-size: 13px;
+}
+.rank-row .muted {
+  font-size: 14px;
+}
+.rank-pick > :not(.chip) {
+  flex: 1;
+}
+.rank-person {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 5px 0;
+}
+.rank-person strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+.rank-pick {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  width: 230px;
+}
+@media (max-width: 700px) {
+  .rank-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rank-person {
+    flex-wrap: wrap;
+  }
+  .rank-pick {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}
+
 /* support */
 .help-page {
   display: grid;

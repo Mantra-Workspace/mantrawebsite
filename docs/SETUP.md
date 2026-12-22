@@ -7,7 +7,7 @@ Everything that has to be switched on outside the code. Your Supabase project is
 
 Supabase → **SQL Editor** → paste all of `docs/setup-all.sql` → **Run**.
 
-`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v12,
+`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v13,
 plan inquiries, support requests, bucket seeds, functions, triggers, policies and seed rows.
 `docs/database.sql` is kept as the history of each block.
 
@@ -70,10 +70,20 @@ Redeploy after changing these.
 Log in, open the account menu → **Set up admin portal** (or go to `/setup`) → **Create admin
 account**. From then on the account menu shows **Admin portal**.
 
-In the portal → **Accounts**, give other people a site role:
-- **Staff**: answers Support Central tickets
-- **Moderator**: also reviews flags and reports, can view every workspace, suspend and restore
-- **Admin**: everything, including plans, limits, roles and deleting workspaces
+In the portal → **Team ranks**, search for someone and give them a rank. Each rank can do
+everything the one above it in this list can, plus a bit more:
+- **Junior Staff**: answers Support Central tickets
+- **Staff**: marks tickets solved, answers people by email
+- **Senior Staff**: answers people asking about Pro and Ultra
+- **Staffing Lead**: adds, promotes and removes staff below them
+
+The moderation ranks also have everything Staff has:
+- **Junior Moderator**: sees cases, reports, accounts and workspaces, and warns accounts
+- **Moderator**: approves and declines, suspends and restores, posts Mantra updates
+- **Senior Moderator**: puts banners on everyone's dashboard
+- **Moderation Lead**: adds, promotes and removes moderators below them
+
+**Admin** can do everything, including plans, limits, every rank and deleting workspaces.
 
 ## 5. Discord bot
 
