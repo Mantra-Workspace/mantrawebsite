@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, MessageSquareText, Send, UserRound } from "lucide-react";
+import { ArrowLeft, Check, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, ErrorNote, Spinner, timeAgo } from "./ui";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/lib/mantra/support.functions";
 import { AccountSheet } from "./account-sheet";
 import { useSiteRanks } from "./team-ranks";
+import { ClaimBar, QuickReplies, RateTicket, StaffNotes } from "./ticket-tools";
 import { topicInfo } from "@/lib/mantra/support-topics";
 
 /** The same three states, in the words that fit who is reading. */
@@ -50,6 +51,10 @@ export function TicketList({
             <small>
               #{t.number}, {topicInfo[t.topic]?.label ?? t.topic}
               {showOpener ? `, ${t.opener_name}` : ""}
+              {showOpener && t.claimed_name && t.status !== "closed"
+                ? `, handled by ${t.claimed_name}`
+                : ""}
+              {showOpener && t.rating ? (t.rating > 0 ? ", it helped" : ", it didn't help") : ""}
             </small>
           </div>
           <span className={`chip chip-${statusTone[t.status]}`}>
@@ -124,7 +129,7 @@ export function TicketThread({
   accounts?: { myId: string; isAdmin: boolean } | undefined;
 }) {
   const [account, setAccount] = useState<string | null>(null);
-  const { can } = useSiteRanks();
+  const { can, myId } = useSiteRanks();
   // Junior Staff answer tickets; Staff and up close them.
   const maySolve = !asStaff || can("solve");
   const load = useServerFn(getSupportTicket);
@@ -172,6 +177,11 @@ export function TicketThread({
   if (!q.data) return <Spinner />;
   const { ticket, messages } = q.data;
   const closed = ticket.status === "closed";
+  // Staff can write first; then nobody "opened" it.
+  const wroteFirst = !!messages[0]?.from_staff;
+  // Missing before the v16 database update, and on your own ticket.
+  const teamTools = asStaff && ticket.claimed_by !== undefined && ticket.user_id !== myId;
+  const taken = teamTools && !!ticket.claimed_by && ticket.claimed_by !== myId;
 
   return (
     <div className="page page-narrow ticket-view">
@@ -186,7 +196,12 @@ export function TicketThread({
           <h1>{ticket.subject}</h1>
           <p className="muted ticket-opener">
             <Avatar name={ticket.opener_name} src={ticket.opener_avatar_url} size={22} />
-            Opened by {ticket.opener_name} {timeAgo(ticket.created_at)}
+            {!wroteFirst
+              ? `Opened by ${ticket.opener_name}`
+              : asStaff
+                ? `Mantra staff wrote to ${ticket.opener_name}`
+                : "Mantra staff wrote to you"}{" "}
+            {timeAgo(ticket.created_at)}
           </p>
         </div>
         <div className="page-actions">
@@ -206,7 +221,9 @@ export function TicketThread({
           )}
         </div>
       </div>
-      {!asStaff && <TicketSteps status={ticket.status} />}
+      {!asStaff && !wroteFirst && <TicketSteps status={ticket.status} />}
+
+      {teamTools && !closed && <ClaimBar ticket={ticket} />}
 
       <div className="card chat">
         {messages.map((m, i) => {
@@ -240,7 +257,13 @@ export function TicketThread({
       </div>
 
       {closed && !asStaff ? (
-        <p className="muted">This ticket is solved. Reopen it if you still need help.</p>
+        <RateTicket ticket={ticket} />
+      ) : taken ? (
+        <p className="muted">
+          {closed
+            ? `${ticket.claimed_name ?? "Someone"} solved this one.`
+            : "Take it over to reply."}
+        </p>
       ) : (
         <form
           className="card composer"
@@ -250,18 +273,10 @@ export function TicketThread({
           }}
         >
           {asStaff && (
-            <div className="quick-replies" role="group" aria-label="Quick replies">
-              <MessageSquareText size={15} aria-hidden="true" />
-              {QUICK_REPLIES.map(([label, body]) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${body}` : body))}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <QuickReplies
+              builtIn={QUICK_REPLIES}
+              onPick={(body) => setText((t) => (t.trim() ? `${t.trimEnd()}\n\n${body}` : body))}
+            />
           )}
           <textarea
             value={text}
@@ -292,6 +307,13 @@ export function TicketThread({
         </form>
       )}
       {send.error ? <ErrorNote error={send.error} /> : null}
+      {teamTools && (
+        <section className="card ticket-notes">
+          <h2>Private notes</h2>
+          <p className="muted">Only the Mantra team sees these.</p>
+          <StaffNotes about={{ ticketId: ticket.id }} />
+        </section>
+      )}
       {accounts && <AccountSheet userId={account} {...accounts} onClose={() => setAccount(null)} />}
     </div>
   );

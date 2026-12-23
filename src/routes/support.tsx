@@ -33,10 +33,12 @@ import {
 import { canonicalLink, socialMeta } from "@/lib/seo";
 
 export const Route = createFileRoute("/support")({
-  validateSearch: (search: Record<string, unknown>): { topic?: SupportTopic } =>
+  validateSearch: (search: Record<string, unknown>): { topic?: SupportTopic; ticket?: string } =>
     SUPPORT_TOPICS.includes(search["topic"] as SupportTopic)
       ? { topic: search["topic"] as SupportTopic }
-      : {},
+      : typeof search["ticket"] === "string" && /^[0-9a-f-]{36}$/i.test(search["ticket"])
+        ? { ticket: search["ticket"] }
+        : {},
   head: () => ({
     links: [canonicalLink("/support")],
     meta: [
@@ -59,7 +61,7 @@ const topicIcons: Record<SupportTopic, typeof KeyRound> = {
 
 function SupportPage() {
   const { user, ready } = useMantraAuth();
-  const topic = Route.useSearch().topic ?? null;
+  const { topic = null, ticket: linked } = Route.useSearch();
   const navigate = Route.useNavigate();
   const load = useServerFn(listSupportTickets);
   const list = useQuery({
@@ -68,7 +70,9 @@ function SupportPage() {
     enabled: !!user,
     refetchInterval: 20000,
   });
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [picked, setOpenId] = useState<string | null>(null);
+  // Notifications link straight to a ticket.
+  const openId = picked ?? (user && linked ? linked : null);
   const active = (list.data ?? []).filter((t) => t.status !== "closed");
   const solved = (list.data ?? []).filter((t) => t.status === "closed");
 
@@ -77,7 +81,14 @@ function SupportPage() {
       <SiteNav />
       <main className="dash-main">
         {openId ? (
-          <TicketThread id={openId} onBack={() => setOpenId(null)} />
+          <TicketThread
+            key={openId}
+            id={openId}
+            onBack={() => {
+              setOpenId(null);
+              if (linked) void navigate({ search: {}, replace: true });
+            }}
+          />
         ) : topic ? (
           <TopicHelp
             key={topic}

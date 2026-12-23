@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { asked, confirmed } from "./blocks";
 import { Avatar, ErrorNote, Field, Modal, Spinner, timeAgo } from "./ui";
 import { Select } from "./controls";
+import { ContactForm } from "./contact";
 import { PersonRanks, useSiteRanks } from "./team-ranks";
+import { StaffNotes } from "./ticket-tools";
 import {
   adminAccount,
   adminDeleteAccount,
@@ -91,6 +93,7 @@ function AccountBody({
   const [mode, setMode] = useState<"warn" | "suspend" | null>(null);
   const [reason, setReason] = useState("");
   const [days, setDays] = useState("7");
+  const [writing, setWriting] = useState(false);
 
   const act = useMutation({
     mutationFn: async (v: { run: () => Promise<unknown>; done: string }) => {
@@ -246,6 +249,23 @@ function AccountBody({
         </div>
       )}
 
+      {!mine &&
+        can("solve") &&
+        (writing ? (
+          <ContactForm
+            to={a}
+            onCancel={() => setWriting(false)}
+            onSent={() => {
+              setWriting(false);
+              void client.invalidateQueries({ queryKey: ["admin", "account", a.id] });
+            }}
+          />
+        ) : (
+          <button className="btn btn-outline acct-write" onClick={() => setWriting(true)}>
+            Send a message
+          </button>
+        ))}
+
       {isAdmin && (
         <div className="acct-ranks">
           <Field label="Mantra team ranks" block>
@@ -314,6 +334,13 @@ function AccountBody({
           </li>
         ))}
       </Section>
+      {!mine && (
+        <section className="acct-section">
+          <h4>Private notes</h4>
+          <p className="muted">Only the Mantra team sees these.</p>
+          <StaffNotes about={{ userId: a.id }} />
+        </section>
+      )}
       <Section title="Support tickets" count={a.tickets.length} none="No tickets.">
         {a.tickets.map((t) => (
           <li key={t.id}>

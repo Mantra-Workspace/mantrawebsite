@@ -2661,3 +2661,43 @@ alter table public.bot_jobs add constraint bot_jobs_kind_check
     'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
 
 commit;
+
+-- =====================================================================
+-- v16: Working on tickets together. Who is handling a ticket, private staff notes on a ticket or an
+-- account, quick answers the team writes itself, and a thumbs up or down once a ticket is solved.
+-- =====================================================================
+begin;
+
+alter table public.support_tickets
+  add column if not exists claimed_by uuid references auth.users(id) on delete set null,
+  add column if not exists claimed_name text,
+  add column if not exists rating smallint check (rating in (-1, 1));
+
+create table if not exists public.staff_notes (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid references public.support_tickets(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete cascade,
+  author_id uuid references auth.users(id) on delete set null,
+  author_name text not null,
+  content text not null check (char_length(content) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  -- A note is about a ticket or about an account, never both.
+  check (num_nonnulls(ticket_id, user_id) = 1)
+);
+create index if not exists staff_notes_ticket_idx on public.staff_notes(ticket_id, created_at);
+create index if not exists staff_notes_user_idx on public.staff_notes(user_id, created_at);
+
+create table if not exists public.saved_replies (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(title) between 1 and 40),
+  content text not null check (char_length(content) between 1 and 2000),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.staff_notes enable row level security;
+alter table public.saved_replies enable row level security;
+revoke all on public.staff_notes, public.saved_replies from anon, authenticated;
+grant all on public.staff_notes, public.saved_replies to service_role;
+
+commit;

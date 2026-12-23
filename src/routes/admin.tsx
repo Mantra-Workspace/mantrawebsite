@@ -70,6 +70,7 @@ import {
   ReviewQueueTab,
   needsMe,
 } from "@/components/mantra/modbot-cases";
+import { ContactButton } from "@/components/mantra/contact";
 import { TicketList, TicketThread } from "@/components/mantra/support";
 import {
   adminDeleteWorkspace,
@@ -88,6 +89,7 @@ import {
   listSupportTickets,
   updateGuestSupport,
   type GuestSupportRequest,
+  type SupportTicket,
 } from "@/lib/mantra/support.functions";
 import {
   adminListSiteAnnouncements,
@@ -832,6 +834,15 @@ function StaffHomeTab({
         title={`Hi, ${name.split(" ")[0]}`}
         text={`${ranks.length ? `You're ${rankNames(ranks)}. ` : ""}Here's who is waiting for an answer.`}
       />
+      {can("solve") && (
+        <div className="card contact-bar">
+          <div>
+            <strong>Need to reach someone?</strong>
+            <small>Write to anyone with a Mantra account. They can answer you here.</small>
+          </div>
+          <ContactButton onSent={setOpenId} />
+        </div>
+      )}
       {failed ? (
         <ErrorNote error={failed} />
       ) : (
@@ -999,12 +1010,12 @@ function SearchBox({
 }
 
 // ------------------------------------------------------------------------------ support
-type SupportView = "open" | "email" | "answered" | "closed";
+type SupportView = "open" | "mine" | "email" | "answered" | "closed";
 
 function SupportTab({ accounts }: { accounts: AccountAccess }) {
   const load = useServerFn(listSupportTickets);
   const loadGuests = useServerFn(listGuestSupport);
-  const { can } = useSiteRanks();
+  const { can, myId } = useSiteRanks();
   const [view, setView] = useState<SupportView>("open");
   const [openId, setOpenId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -1023,12 +1034,18 @@ function SupportTab({ accounts }: { accounts: AccountAccess }) {
   if (openId)
     return <TicketThread id={openId} onBack={() => setOpenId(null)} asStaff accounts={accounts} />;
   const all = q.data ?? [];
-  const count = (s: SupportView) => all.filter((t) => t.status === s).length;
+  const inView = (t: SupportTicket, v: SupportView) =>
+    v === "mine"
+      ? !!t.claimed_by && t.claimed_by === myId && t.status !== "closed"
+      : t.status === v;
+  const count = (v: SupportView) => all.filter((t) => inView(t, v)).length;
+  const rated = all.filter((t) => t.rating);
+  const helped = rated.filter((t) => t.rating === 1).length;
   const needle = search.trim().toLowerCase();
   const wanted = (t: { topic: SupportTopic }, words: string) =>
     (topic === "all" || t.topic === topic) && (!needle || words.toLowerCase().includes(needle));
   const shown = all
-    .filter((t) => t.status === view && wanted(t, `#${t.number} ${t.subject} ${t.opener_name}`))
+    .filter((t) => inView(t, view) && wanted(t, `#${t.number} ${t.subject} ${t.opener_name}`))
     // Whoever has waited longest comes first; everything else is newest first.
     .sort((a, b) =>
       view === "open"
@@ -1045,6 +1062,7 @@ function SupportTab({ accounts }: { accounts: AccountAccess }) {
           onChange={setView}
           options={[
             { key: "open", label: "Needs a reply", count: q.data ? count("open") : null },
+            { key: "mine", label: "Yours", count: q.data ? count("mine") : null },
             ...(can("solve")
               ? [
                   {
@@ -1081,7 +1099,14 @@ function SupportTab({ accounts }: { accounts: AccountAccess }) {
             ]}
           />
         </div>
+        {can("solve") && <ContactButton onSent={setOpenId} />}
       </div>
+      {view === "closed" && rated.length > 0 && (
+        <p className="muted rate-total">
+          {helped} of {rated.length} {rated.length === 1 ? "person" : "people"} who answered said we
+          helped.
+        </p>
+      )}
       {source.error ? (
         <ErrorNote error={source.error} />
       ) : !source.data ? (
@@ -1101,7 +1126,9 @@ function SupportTab({ accounts }: { accounts: AccountAccess }) {
               ? "Messages from people who aren't logged in show up here. You answer them by email."
               : view === "open"
                 ? "New tickets show up here, longest waiting first."
-                : "Tickets move here by themselves."
+                : view === "mine"
+                  ? "Tickets you take or answer show up here."
+                  : "Tickets move here by themselves."
           }
         />
       ) : view === "email" ? (

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth, requireMantraAuthAllowSuspended } from "../mantra-auth.server";
 import { SUPPORT_TOPICS, type SupportTopic } from "./support-topics";
-import { hasSiteRole, requireSiteCan, requireSiteRole } from "./access.server";
+import { requireSiteCan, siteRoleOf, requireSiteRole } from "./access.server";
 import { limit } from "./rate-limit.server";
 import { serviceClient } from "./service.server";
 
@@ -22,6 +22,11 @@ export interface SupportTicket {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
+  /** Staff only, and missing before the v16 database update. */
+  claimed_by?: string | null;
+  claimed_name?: string | null;
+  /** 1 is thumbs up, -1 is thumbs down. */
+  rating?: 1 | -1 | null;
 }
 export interface SupportMessage {
   id: string;
@@ -31,6 +36,12 @@ export interface SupportMessage {
   from_staff: boolean;
   content: string;
   created_at: string;
+}
+
+/** Who handles a ticket is for the team, not for the person who opened it. */
+function forOpener(t: SupportTicket): SupportTicket {
+  const { claimed_by: _by, claimed_name: _name, ...rest } = t;
+  return rest;
 }
 
 type PgError = { code?: string; message?: string } | null;
@@ -100,7 +111,8 @@ export const listSupportTickets = createServerFn({ method: "GET" })
     if (data.scope === "mine") q = q.eq("user_id", context.userId);
     const { data: rows, error } = await q;
     if (error) fail(error, "Tickets could not be loaded.");
-    return rows as SupportTicket[];
+    const list = rows as SupportTicket[];
+    return data.scope === "mine" ? list.map(forOpener) : list;
   });
 
 export const openSupportTicket = createServerFn({ method: "POST" })
@@ -139,6 +151,122 @@ export const openSupportTicket = createServerFn({ method: "POST" })
     return { id };
   });
 
+// -------------------------------------------------------- staff write first
+export type ContactPerson = {
+  id: string;
+  name: string;
+  roblox: string | null;
+  avatar_url: string | null;
+};
+
+/** People staff can write to, by name or Roblox username. Never shows emails. */
+export const findToContact = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ search: z.string().trim().min(2).max(40) }))
+  .handler(async ({ context, data }) => {
+    await requireSiteCan(context.supabase, context.userId, "solve");
+    const like = `%${data.search.replace(/^@/, "").replace(/[\\%_]/g, "\\$&")}%`;
+    const find = (column: string) =>
+      context.supabase
+        .from("profiles")
+        .select("id, display_name, roblox_username, avatar_url")
+        .ilike(column, like)
+        .limit(10);
+    const [a, b] = await Promise.all([find("display_name"), find("roblox_username")]);
+    if (a.error || b.error) throw new Error("The search didn't work. Try again.");
+    type Profile = {
+      id: string;
+      display_name: string | null;
+      roblox_username: string | null;
+      avatar_url: string | null;
+    };
+    const found = new Map(
+      [...((a.data ?? []) as Profile[]), ...((b.data ?? []) as Profile[])].map((p) => [p.id, p]),
+    );
+    found.delete(context.userId);
+    return [...found.values()].slice(0, 10).map((p): ContactPerson => ({
+      id: p.id,
+      name: p.display_name || p.roblox_username || "No name yet",
+      roblox: p.roblox_username,
+      avatar_url: p.avatar_url,
+    }));
+  });
+
+/** Staff start a conversation. It is a ticket, so the person answers it on the Support page. */
+export const contactPerson = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      userId: z.string().uuid(),
+      topic: z.enum(SUPPORT_TOPICS),
+      subject: z.string().trim().min(2, "Add a short subject.").max(120),
+      message: z.string().trim().min(5, "Write a little more.").max(4000),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const db = context.supabase;
+    await requireSiteCan(db, context.userId, "solve");
+    if (data.userId === context.userId) throw new Error("You can't write to yourself.");
+    limit("contact", 30, 60, context.userId);
+    const { data: row } = await db
+      .from("profiles")
+      .select("display_name, roblox_username, avatar_url")
+      .eq("id", data.userId)
+      .maybeSingle();
+    const to = row as {
+      display_name: string | null;
+      roblox_username: string | null;
+      avatar_url: string | null;
+    } | null;
+    if (!to) throw new Error("That account doesn't exist any more.");
+    const me = whoAmI(context.user);
+    const id = crypto.randomUUID();
+    const t = await db.from("support_tickets").insert({
+      id,
+      user_id: data.userId,
+      opener_name: (to.display_name || to.roblox_username || "Someone").slice(0, 60),
+      opener_avatar_url: to.avatar_url,
+      topic: data.topic,
+      subject: data.subject,
+      status: "answered",
+      updated_at: new Date().toISOString(),
+    });
+    if (t.error) fail(t.error, "Your message could not be sent.");
+    const m = await db.from("support_messages").insert({
+      ticket_id: id,
+      author_id: context.userId,
+      author_name: me.name,
+      author_avatar_url: me.avatar,
+      from_staff: true,
+      content: data.message,
+    });
+    if (m.error) {
+      // Don't leave an empty conversation behind.
+      await db.from("support_tickets").delete().eq("id", id);
+      fail(m.error, "Your message could not be sent.");
+    }
+    // They write to you, so the answer is yours. Does nothing before the v16 update.
+    await db
+      .from("support_tickets")
+      .update({ claimed_by: context.userId, claimed_name: me.name })
+      .eq("id", id);
+    // The database already told them "Support replied to ticket #12". This wasn't a reply.
+    const { data: made } = await db
+      .from("support_tickets")
+      .select("number")
+      .eq("id", id)
+      .maybeSingle();
+    const number = (made as { number: number } | null)?.number;
+    if (number)
+      await db
+        .from("notifications")
+        .update({ title: `Mantra staff wrote to you: ${data.subject}` })
+        .eq("user_id", data.userId)
+        .eq("kind", "support")
+        .eq("title", `Support replied to ticket #${number}`);
+    return { id };
+  });
+
 export const getSupportTicket = createServerFn({ method: "GET" })
   .middleware([requireMantraAuthAllowSuspended])
   .inputValidator(z.object({ id: z.string().uuid() }))
@@ -153,10 +281,14 @@ export const getSupportTicket = createServerFn({ method: "GET" })
     ]);
     if (t.error) fail(t.error, "The ticket could not be loaded.");
     if (!t.data) throw new Error("Ticket not found.");
-    if ((t.data as SupportTicket).user_id !== context.userId)
-      await requireSiteRole(context.supabase, context.userId, "staff");
+    const ticket = t.data as SupportTicket;
+    const mine = ticket.user_id === context.userId;
+    if (!mine) await requireSiteRole(context.supabase, context.userId, "staff");
     if (m.error) fail(m.error, "Messages could not be loaded.");
-    return { ticket: t.data as SupportTicket, messages: m.data as SupportMessage[] };
+    return {
+      ticket: mine ? forOpener(ticket) : ticket,
+      messages: m.data as SupportMessage[],
+    };
   });
 
 export const replySupportTicket = createServerFn({ method: "POST" })
@@ -165,18 +297,34 @@ export const replySupportTicket = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { data: t } = await context.supabase
       .from("support_tickets")
-      .select("user_id, status")
+      .select("*")
       .eq("id", data.id)
       .maybeSingle();
     if (!t) throw new Error("Ticket not found.");
-    const ticket = t as { user_id: string; status: string };
+    const ticket = t as SupportTicket;
     const mine = ticket.user_id === context.userId;
     // Admins answering someone else's ticket reply as staff. Your own ticket is always you.
-    const staff = !mine && (await hasSiteRole(context.supabase, context.userId, "staff"));
+    const staff = !mine && !!(await siteRoleOf(context.supabase, context.userId));
     if (!mine && !staff) throw new Error("You don't have permission to do that.");
     if (ticket.status === "closed" && !staff)
       throw new Error("This ticket is solved. Reopen it to reply.");
     const me = whoAmI(context.user);
+    // Answering a ticket nobody has takes it, so two people never answer the same one.
+    if (staff && ticket.claimed_by !== undefined && ticket.claimed_by !== context.userId) {
+      const free = ticket.claimed_by === null;
+      const { data: got } = free
+        ? await context.supabase
+            .from("support_tickets")
+            .update({ claimed_by: context.userId, claimed_name: me.name })
+            .eq("id", data.id)
+            .is("claimed_by", null)
+            .select("id")
+        : { data: null };
+      if (!got?.length)
+        throw new Error(
+          `${(!free && ticket.claimed_name) || "Someone else"} is handling this ticket. Take it over to reply.`,
+        );
+    }
     const ins = await context.supabase.from("support_messages").insert({
       ticket_id: data.id,
       author_id: context.userId,
@@ -199,12 +347,13 @@ export const setSupportTicketStatus = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { data: own } = await context.supabase
       .from("support_tickets")
-      .select("user_id")
+      .select("user_id, number, status")
       .eq("id", data.id)
       .maybeSingle();
     if (!own) throw new Error("Ticket not found.");
-    if ((own as { user_id: string }).user_id !== context.userId)
-      await requireSiteCan(context.supabase, context.userId, "solve");
+    const before = own as Pick<SupportTicket, "user_id" | "number" | "status">;
+    const byStaff = before.user_id !== context.userId;
+    if (byStaff) await requireSiteCan(context.supabase, context.userId, "solve");
     const now = new Date().toISOString();
     const { error } = await context.supabase
       .from("support_tickets")
@@ -215,9 +364,17 @@ export const setSupportTicketStatus = createServerFn({ method: "POST" })
       })
       .eq("id", data.id);
     if (error) fail(error, "The ticket could not be updated.");
+    if (byStaff && data.status === "closed" && before.status !== "closed")
+      // Nice to have: the ticket is solved even if this doesn't arrive.
+      await context.supabase.from("notifications").insert({
+        user_id: before.user_id,
+        kind: "support",
+        title: `Ticket #${before.number} is solved`,
+        body: "Did we help? Tell us with a thumbs up or down, or reopen it if you still need us.",
+        link: `/support?ticket=${data.id}`,
+      });
     return { ok: true };
   });
-
 
 // ------------------------------------------------------- guest support (no login)
 /** Messages from people who cannot log in. Saved by the server, read by staff. */
@@ -244,15 +401,13 @@ export const submitGuestSupport = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     limit("guest-form", 5, 60);
-    const { error } = await serviceClient()
-      .from("support_requests")
-      .insert({
-        name: data.name,
-        email: data.email,
-        topic: data.topic,
-        subject: data.subject,
-        message: data.message,
-      });
+    const { error } = await serviceClient().from("support_requests").insert({
+      name: data.name,
+      email: data.email,
+      topic: data.topic,
+      subject: data.subject,
+      message: data.message,
+    });
     if (error) {
       const code = error.code ?? "";
       if (code === "42P01" || code === "PGRST205" || code === "PGRST204" || code === "42703")

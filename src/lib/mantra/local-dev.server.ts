@@ -404,9 +404,12 @@ function seed(): Db {
   ];
 
   const support_tickets = [
-    { id: "14141414-1414-4414-8414-141414141411", number: 1, user_id: M2, opener_name: "Sam Carter", opener_avatar_url: null, topic: "report", subject: "Player evading a ban", status: "open", created_at: iso(-60 * 10), updated_at: iso(-60 * 10), closed_at: null },
-    { id: "14141414-1414-4414-8414-141414141412", number: 2, user_id: M3, opener_name: "Jordan Lee", opener_avatar_url: null, topic: "account", subject: "Cannot change my email", status: "answered", created_at: iso(-60 * 24), updated_at: iso(-60 * 20), closed_at: null },
+    { id: "14141414-1414-4414-8414-141414141411", number: 1, user_id: M2, opener_name: "Sam Carter", opener_avatar_url: null, topic: "report", subject: "Player evading a ban", status: "open", created_at: iso(-60 * 10), updated_at: iso(-60 * 10), closed_at: null, claimed_by: null, claimed_name: null, rating: null },
+    { id: "14141414-1414-4414-8414-141414141412", number: 2, user_id: M3, opener_name: "Jordan Lee", opener_avatar_url: null, topic: "account", subject: "Cannot change my email", status: "answered", created_at: iso(-60 * 24), updated_at: iso(-60 * 20), closed_at: null, claimed_by: M1, claimed_name: "Alex Rivera", rating: null },
+    { id: "14141414-1414-4414-8414-141414141413", number: 3, user_id: U, opener_name: "Local Admin", opener_avatar_url: null, topic: "bot", subject: "Bot went offline", status: "closed", created_at: iso(-60 * 50), updated_at: iso(-60 * 40), closed_at: iso(-60 * 40), claimed_by: M1, claimed_name: "Alex Rivera", rating: null },
   ];
+  const staff_notes = [];
+  const saved_replies = [];
   const support_messages = [
     { id: "15151515-1515-4515-8515-151515151511", ticket_id: "14141414-1414-4414-8414-141414141411", author_id: M2, author_name: "Sam Carter", author_avatar_url: null, from_staff: false, content: "This player keeps joining on new accounts.", created_at: iso(-60 * 10) },
     { id: "15151515-1515-4515-8515-151515151512", ticket_id: "14141414-1414-4414-8414-141414141411", author_id: U, author_name: "Local Admin", author_avatar_url: null, from_staff: true, content: "Thanks, we are looking into it.", created_at: iso(-60 * 9) },
@@ -600,6 +603,8 @@ function seed(): Db {
     feature_requests,
     support_tickets,
     support_messages,
+    staff_notes,
+    saved_replies,
     support_requests,
     plan_inquiries,
     site_announcements,

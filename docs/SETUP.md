@@ -7,7 +7,7 @@ Everything that has to be switched on outside the code. Your Supabase project is
 
 Supabase → **SQL Editor** → paste all of `docs/setup-all.sql` → **Run**.
 
-`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v15,
+`docs/setup-all.sql` is the complete schema in one file: the base schema plus v2 to v16,
 plan inquiries, support requests, bucket seeds, functions, triggers, policies and seed rows.
 `docs/database.sql` is kept as the history of each block.
 
