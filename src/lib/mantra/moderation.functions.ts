@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { memberPerms } from "./access.server";
 import { fetchHeadshots, fetchUserByName } from "./roblox.server";
+import { signEvidence, storeProof } from "./proof.server";
 import { serviceClient } from "./service.server";
 import type { Perm } from "./perms";
 import type { AdonisLog, Appeal, Evidence, ModCase } from "./types";
@@ -53,18 +54,6 @@ async function need(ctx: Ctx, ws: string, perm: Perm) {
 async function planHas(db: Db, ws: string, feature: "appeals" | "player_history") {
   const { data } = await db.rpc("mantra_plan_has", { ws, feature });
   return data === true;
-}
-
-/** Swaps stored file paths for short-lived links the browser can open. */
-async function signEvidence<T extends { evidence?: Evidence[] | null }>(rows: T[]): Promise<T[]> {
-  const paths = rows.flatMap((r) => (r.evidence ?? []).filter((e) => e.path).map((e) => e.path!));
-  if (!paths.length) return rows;
-  const { data } = await serviceClient().storage.from("evidence").createSignedUrls(paths, 3600);
-  const urls = new Map((data ?? []).map((d) => [d.path, d.signedUrl]));
-  return rows.map((r) => ({
-    ...r,
-    evidence: (r.evidence ?? []).map((e) => (e.path ? { ...e, url: urls.get(e.path) ?? "" } : e)),
-  }));
 }
 
 // ------------------------------------------------------------------ undoing actions
@@ -147,7 +136,12 @@ export const moderationSummary = createServerFn({ method: "GET" })
         .from("adonis_logs")
         .select("id", { count: "exact", head: true })
         .eq("workspace_id", data.id);
-    const [mine, pending, appeals] = await Promise.all([
+    const tasks = () =>
+      db
+        .from("staff_tasks")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", data.id);
+    const [mine, pending, appeals, todo, toCheck] = await Promise.all([
       rid ? logs().eq("roblox_user_id", rid).eq("review_status", "needs_evidence") : null,
       perms.review ? logs().eq("review_status", "pending") : null,
       perms.review
@@ -157,8 +151,12 @@ export const moderationSummary = createServerFn({ method: "GET" })
             .eq("workspace_id", data.id)
             .eq("status", "pending")
         : null,
+      tasks().eq("assignee_id", context.userId).in("status", ["open", "returned"]),
+      perms.tasks ? tasks().eq("status", "review") : null,
     ]);
     return {
+      myTasks: todo.count ?? 0,
+      tasksToCheck: toCheck?.count ?? 0,
       needsEvidence: mine?.count ?? 0,
       pendingReview: pending?.count ?? 0,
       pendingAppeals: appeals?.count ?? 0,
@@ -340,15 +338,6 @@ export const listMyActions = createServerFn({ method: "GET" })
     return { linked: true as const, actions: await signEvidence(rows as AdonisLog[]) };
   });
 
-const FILE_TYPES: Record<string, { ext: string; max: number }> = {
-  "image/png": { ext: "png", max: 8 },
-  "image/jpeg": { ext: "jpg", max: 8 },
-  "image/webp": { ext: "webp", max: 8 },
-  "image/gif": { ext: "gif", max: 8 },
-  "video/mp4": { ext: "mp4", max: 8 },
-  "video/webm": { ext: "webm", max: 8 },
-};
-
 /** The action, if this person may add or remove its evidence (its moderator, or a reviewer). */
 async function editableLog(ctx: Ctx, ws: string, logId: number) {
   const r = await memberPerms(ctx.supabase, ws, ctx.userId);
@@ -405,25 +394,12 @@ export const addEvidence = createServerFn({ method: "POST" })
       });
     }
     if (data.file) {
-      const m = /^data:([\w/+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(data.file.dataUrl);
-      const type = m ? FILE_TYPES[m[1]!] : undefined;
-      if (!m || !type)
-        throw new Error("Use a picture (PNG, JPG, WEBP, GIF) or a clip (MP4, WEBM).");
-      const bytes = Uint8Array.from(atob(m[2]!), (c) => c.charCodeAt(0));
-      if (bytes.length > type.max * 1_048_576) throw new Error(`Pick a file under ${type.max} MB.`);
-      const path = `${data.id}/${log.id}/${crypto.randomUUID()}.${type.ext}`;
-      const up = await db.storage
-        .from("evidence")
-        .upload(path, bytes, { contentType: m[1]!, upsert: false });
-      if (up.error)
-        throw new Error(
-          "The file could not be uploaded. Apply docs/database.sql if this keeps happening.",
-        );
+      const { path, type } = await storeProof(`${data.id}/${log.id}`, data.file.dataUrl);
       list.push({
         kind: "file",
         name: data.file.name,
         path,
-        type: m[1]!,
+        type,
         url: "",
         added_by: by,
         added_at: at,

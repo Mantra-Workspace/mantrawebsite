@@ -41,6 +41,7 @@ import {
 } from "@/components/mantra/mod-kit";
 import { getMe } from "@/lib/mantra/admin.functions";
 import { PERMS, type Perm } from "@/lib/mantra/perms";
+import { GettingStartedCard } from "@/components/mantra/onboarding";
 import { activitySummary } from "@/lib/mantra/api.functions";
 import { moderationSummary } from "@/lib/mantra/moderation.functions";
 import { formatPoints } from "@/lib/mantra/points";
@@ -77,6 +78,10 @@ const PERM_PAGE: Partial<Record<Perm, string>> = {
   documents: "documents",
   wall: "wall",
   activity: "activity",
+  trainings: "trainings",
+  tasks: "tasks",
+  message: "chat",
+  channels: "chat",
   admin: "settings",
 };
 const ROLE_TEXT = {
@@ -175,6 +180,16 @@ function Overview() {
     ? [
         { n: s.needsEvidence, label: "of your punishments need evidence", to: "my-actions" },
         {
+          n: s.myTasks,
+          label: `${s.myTasks === 1 ? "task" : "tasks"} for you to do`,
+          to: "tasks",
+        },
+        {
+          n: s.tasksToCheck,
+          label: `${s.tasksToCheck === 1 ? "task" : "tasks"} to check`,
+          to: "tasks",
+        },
+        {
           n: s.pendingReview,
           label: `${s.pendingReview === 1 ? "punishment" : "punishments"} waiting for review`,
           to: "review",
@@ -201,6 +216,16 @@ function Overview() {
           to: "notices",
         },
         {
+          n: s.myTasks,
+          label: `${s.myTasks === 1 ? "task" : "tasks"} for you to do`,
+          to: "tasks",
+        },
+        {
+          n: s.tasksToCheck,
+          label: `${s.tasksToCheck === 1 ? "task" : "tasks"} to check`,
+          to: "tasks",
+        },
+        {
           n: s.pendingReview,
           label: `${s.pendingReview === 1 ? "punishment" : "punishments"} waiting for review`,
           to: "review",
@@ -215,6 +240,7 @@ function Overview() {
 
   return (
     <div className="page mp-page ov-page">
+      <GettingStartedCard workspaceId={workspaceId} />
       <ModHero
         icon={Gauge}
         eyebrow={ws.name}

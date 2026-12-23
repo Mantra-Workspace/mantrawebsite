@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   CalendarDays,
   CalendarPlus,
+  ClipboardCheck,
   Clock,
   Crown,
   Megaphone,
@@ -38,6 +39,7 @@ import type {
 } from "@/lib/mantra/types";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { confirmed } from "@/components/mantra/blocks";
+import { AttendanceModal } from "@/components/mantra/attendance";
 
 export const Route = createFileRoute("/w/$workspaceId/sessions")({
   head: () => ({ meta: [{ title: "Mantra Sessions" }, { name: "robots", content: "noindex" }] }),
@@ -354,6 +356,12 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
   const client = useQueryClient();
   const planner = !!ws?.my_perms.sessions;
   const canAttend = !!ws?.my_perms.attend;
+  // From half an hour before it starts, for the host and everyone who plans sessions.
+  const canTake =
+    (planner || s.host_user_id === user?.id) &&
+    s.status !== "cancelled" &&
+    Date.parse(s.starts_at) - 1800000 < Date.now();
+  const [taking, setTaking] = useState(false);
   const slot = useMutation({
     mutationFn: (v: {
       index: number;
@@ -485,6 +493,11 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
         >
           <CalendarPlus size={14} /> Add to calendar
         </button>
+        {canTake && (
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => setTaking(true)}>
+            <ClipboardCheck size={14} /> Attendance
+          </button>
+        )}
         {planner && (
           <>
             <Select
@@ -528,6 +541,7 @@ function SessionCard({ s, ws }: { s: Session; ws: WorkspaceSummary | undefined }
           </>
         )}
       </div>
+      {taking && <AttendanceModal session={s} onClose={() => setTaking(false)} />}
     </article>
   );
 }

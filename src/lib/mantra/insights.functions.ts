@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { requirePerm } from "./access.server";
+import { loadActivity, readAll } from "./activity.server";
 import { POINTS_PER_MESSAGE, POINTS_PER_MINUTE } from "./points";
 import type { QuotaMode, StaffMember } from "./types";
 
@@ -9,8 +10,6 @@ import type { QuotaMode, StaffMember } from "./types";
 
 const DAY = 86400000;
 const WEEKS = 4;
-const PAGE = 1000;
-const MAX_ROWS = 20000;
 
 export interface InsightPerson {
   key: string;
@@ -33,21 +32,6 @@ export interface Insights {
   /** Points by weekday, Sunday first. */
   weekdays: number[];
   people: InsightPerson[];
-}
-
-type Page = PromiseLike<{ data: unknown; error: { message?: string } | null }>;
-
-/** Reads every row in pages, because the database returns at most 1,000 at a time. */
-async function readAll<T>(page: (from: number, to: number) => Page): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; from < MAX_ROWS; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error("Insights could not be loaded. Try again.");
-    const rows = (data ?? []) as T[];
-    out.push(...rows);
-    if (rows.length < PAGE) break;
-  }
-  return out;
 }
 
 export const getInsights = createServerFn({ method: "GET" })
@@ -76,40 +60,8 @@ export const getInsights = createServerFn({ method: "GET" })
     const now = Date.now();
     const start = now - WEEKS * 7 * DAY;
     const since = new Date(start).toISOString();
-    const [logs, messages, staff] = await Promise.all([
-      mode === "discord"
-        ? []
-        : readAll<{
-            roblox_user_id: number;
-            roblox_username: string;
-            started_at: string;
-            minutes: number;
-          }>((from, to) =>
-            context.supabase
-              .from("activity_logs")
-              .select("roblox_user_id, roblox_username, started_at, minutes")
-              .eq("workspace_id", data.id)
-              .gte("started_at", since)
-              .order("started_at", { ascending: true })
-              .range(from, to),
-          ),
-      mode === "game"
-        ? []
-        : readAll<{
-            discord_id: string;
-            roblox_user_id: number | null;
-            roblox_username: string | null;
-            day: string;
-            messages: number;
-          }>((from, to) =>
-            context.supabase
-              .from("message_activity")
-              .select("discord_id, roblox_user_id, roblox_username, day, messages")
-              .eq("workspace_id", data.id)
-              .gte("day", since.slice(0, 10))
-              .order("day", { ascending: true })
-              .range(from, to),
-          ),
+    const [{ logs, messages }, staff] = await Promise.all([
+      loadActivity(context.supabase, data.id, mode, since),
       readAll<StaffMember>((from, to) =>
         context.supabase
           .from("staff_members")

@@ -9,6 +9,7 @@ import { Empty, ErrorNote, Field, PageHeader, Spinner, timeAgo } from "@/compone
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { MantraDocument, Session, StaffMember } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
+import { DocBody } from "@/components/mantra/agree-sheet";
 
 export const Route = createFileRoute("/w/$workspaceId/documents")({
   head: () => ({ meta: [{ title: "Mantra Documents" }, { name: "robots", content: "noindex" }] }),
@@ -64,11 +65,7 @@ function DocumentsPage() {
   const needle = search.trim().toLowerCase();
   const groups = new Map<string, MantraDocument[]>();
   for (const d of docs.data ?? []) {
-    if (
-      needle &&
-      !`${d.title} ${d.category} ${d.content}`.toLowerCase().includes(needle)
-    )
-      continue;
+    if (needle && !`${d.title} ${d.category} ${d.content}`.toLowerCase().includes(needle)) continue;
     groups.set(d.category, [...(groups.get(d.category) ?? []), d]);
   }
 
@@ -241,42 +238,7 @@ function DocumentsPage() {
                   </div>
                 )}
               </div>
-              <div className="doc-body">
-                {(() => {
-                  const text = live ? fillLive(current.content) : current.content;
-                  const out: React.ReactNode[] = [];
-                  let list: string[] = [];
-                  const flush = (key: string) => {
-                    if (!list.length) return;
-                    out.push(
-                      <ul key={key}>
-                        {list.map((li, j) => (
-                          <li key={j}>{li}</li>
-                        ))}
-                      </ul>,
-                    );
-                    list = [];
-                  };
-                  text.split(/\n/).forEach((raw, i) => {
-                    const line = raw.trimEnd();
-                    if (!line.trim()) {
-                      flush(`ul-${i}`);
-                      return;
-                    }
-                    if (line.startsWith("#")) {
-                      flush(`ul-${i}`);
-                      out.push(<h3 key={`h-${i}`}>{line.replace(/^#+\s*/, "")}</h3>);
-                    } else if (/^\s*[-*]\s+/.test(line)) {
-                      list.push(line.replace(/^\s*[-*]\s+/, ""));
-                    } else {
-                      flush(`ul-${i}`);
-                      out.push(<p key={`p-${i}`}>{line}</p>);
-                    }
-                  });
-                  flush("ul-end");
-                  return out;
-                })()}
-              </div>
+              <DocBody text={live ? fillLive(current.content) : current.content} />
             </article>
           )}
         </div>

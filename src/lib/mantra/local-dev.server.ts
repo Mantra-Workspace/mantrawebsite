@@ -573,7 +573,64 @@ function seed(): Db {
     { id: "25252525-2525-4525-8525-252525252512", title: "Draft: faster moderation review", body: "A draft update that has not been posted yet.", kind: "improved", status: "draft", message_url: null, error: null, created_by: U, created_at: iso(-60 * 4), posted_at: null, posted_count: 0 },
   ];
 
+  // Running the team: trainings, attendance, tasks, channels, rules and the checklist.
+  const T1 = "31313131-3131-4131-8131-313131313131";
+  const T2 = "31313131-3131-4131-8131-313131313132";
+  const S4 = "77777777-7777-4777-8777-777777777774";
+  const C1 = "32323232-3232-4232-8232-323232323231";
+  const C2 = "32323232-3232-4232-8232-323232323232";
+  const C3 = "32323232-3232-4232-8232-323232323233";
+  const C4 = "32323232-3232-4232-8232-323232323234";
+  const trainings = [
+    { id: T1, workspace_id: W, name: "Basic Training", description: "Commands, rules and how to talk to players.", required: true, created_at: iso(-60 * 24 * 9) },
+    { id: T2, workspace_id: W, name: "Moderation Training", description: null, required: true, created_at: iso(-60 * 24 * 8) },
+  ];
+  const mark = (training_id: string, person: string, name: string, status: string) => ({ training_id, workspace_id: W, person, name, status, marked_by_name: "Local Admin", marked_at: iso(-60 * 24 * 2) });
+  const training_results = [mark(T1, "r1001", "AlexRivera", "passed"), mark(T2, "r1001", "AlexRivera", "passed"), mark(T1, "r1002", "SamCarter", "passed"), mark(T1, "r1004", "TaylorKim", "failed")];
+  const here = (person: string, name: string, status: string, source = "web") => ({ session_id: S4, workspace_id: W, person, name, status, source, marked_by_name: "AlexRivera", marked_at: iso(-60 * 24 * 3) });
+  const session_attendance = [here("r1001", "AlexRivera", "present"), here("r1002", "SamCarter", "late", "game"), here("r1003", "JordanLee", "absent")];
+  const chan = (id: string, kind: string, name: string, more: Row = {}) => ({ id, workspace_id: W, kind, name, topic: null, min_role: "staff", read_only: false, user_limit: 0, dm_key: null, dm_users: [], dm_names: [], last_at: iso(-30), created_by: U, created_at: iso(-60 * 24 * 4), ...more });
+  const channels = [
+    chan(C1, "text", "general", { topic: "Anything about the team" }),
+    chan(C2, "text", "leadership", { min_role: "manager" }),
+    chan(C3, "voice", "Staff lounge"),
+    chan(C4, "dm", "Private message", { dm_key: `${M1}:${M2}`, dm_users: [M1, M2], dm_names: ["AlexRivera", "SamCarter"] }),
+  ];
+  const says = (channel_id: string, author_id: string, author_name: string, content: string, at: number, mentions: string[] = []) => ({ id: crypto.randomUUID(), channel_id, workspace_id: W, author_id, author_name, content, mentions, reply_to: null, reply_name: null, reply_text: null, created_at: iso(at), edited_at: null });
+  const channel_messages = [
+    says(C1, M1, "AlexRivera", "Training starts at 6 tonight. The plan is here: https://example.com/plan.", -60 * 26),
+    says(C1, M2, "SamCarter", "I can co-host.", -95),
+    says(C1, M2, "SamCarter", "Who else is coming?", -94),
+    says(C1, M3, "JordanLee", "@LocalAdmin can you open the voice channel?", -40, [U]),
+    says(C4, M1, "AlexRivera", "Can you take my shift on Friday?", -200),
+    says(C4, M2, "SamCarter", "Sure, no problem.", -190),
+  ];
+  const staff_tasks = [
+    { id: "34343434-3434-4434-8434-343434343431", workspace_id: W, title: "Host two shifts this week", details: "Send a screenshot of each one.", assignee_id: U, assignee_name: "LocalAdmin", due_at: iso(60 * 24 * 3), status: "open", proof: [], proof_note: null, sent_at: null, review_note: null, reviewed_by_name: null, reviewed_at: null, created_by: M1, created_by_name: "AlexRivera", created_at: iso(-60 * 5) },
+    { id: "34343434-3434-4434-8434-343434343432", workspace_id: W, title: "Update the moderation guide", details: null, assignee_id: M2, assignee_name: "SamCarter", due_at: iso(-60 * 24), status: "review", proof: [{ kind: "link", name: "example.com/guide", url: "https://example.com/guide" }], proof_note: "I rewrote the part about appeals.", sent_at: iso(-60), review_note: null, reviewed_by_name: null, reviewed_at: null, created_by: U, created_by_name: "LocalAdmin", created_at: iso(-60 * 30) },
+  ];
+  const checklist_steps = [
+    { id: "35353535-3535-4535-8535-353535353531", workspace_id: W, kind: "guide", title: "Read the handbook", body: null, document_id: "cccccccc-cccc-4ccc-8ccc-ccccccccccc1", training_id: null, position: 0, created_at: iso(-60 * 24) },
+    { id: "35353535-3535-4535-8535-353535353532", workspace_id: W, kind: "training", title: "Pass Basic Training", body: null, document_id: null, training_id: T1, position: 1, created_at: iso(-60 * 24) },
+    { id: "35353535-3535-4535-8535-353535353533", workspace_id: W, kind: "session", title: "Join your first session", body: null, document_id: null, training_id: null, position: 2, created_at: iso(-60 * 24) },
+  ];
+
   return {
+    trainings,
+    training_results,
+    session_attendance,
+    promotion_rules: [],
+    promotion_decisions: [],
+    staff_tasks,
+    channels,
+    channel_messages,
+    channel_reads: [],
+    voice_presence: [],
+    poll_votes: [],
+    staff_of_week: [],
+    rules_agreements: [],
+    checklist_steps,
+    checklist_done: [],
     // auth directory (not a public table, used by the mock auth.admin)
     __users: users,
     profiles,

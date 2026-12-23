@@ -304,6 +304,9 @@ export interface WallPost {
   author_name: string;
   content: string;
   pinned: boolean;
+  /** Set on polls: the answers to pick from. */
+  poll_options?: string[] | null;
+  poll_closes_at?: string | null;
   created_at: string;
 }
 

@@ -33,6 +33,8 @@ import { useAutoSync, usePlanFor, useWorkspace } from "@/lib/mantra/hooks";
 import { planLabel } from "@/lib/mantra/site.functions";
 import { PortalSwitch } from "@/components/mantra/portal-switch";
 import { WorkspaceSearchButton } from "@/components/mantra/workspace-search";
+import { ChatProvider, useChat, VoiceBar } from "@/components/mantra/chat-context";
+import { RulesGate } from "@/components/mantra/onboarding";
 
 export const Route = createFileRoute("/w/$workspaceId")({
   head: () => ({
@@ -47,6 +49,22 @@ export const Route = createFileRoute("/w/$workspaceId")({
 
 function WorkspaceLayout() {
   const { workspaceId } = Route.useParams();
+  const ws = useWorkspace(workspaceId);
+  return (
+    // One per workspace: switching to another one leaves its voice channel.
+    <ChatProvider
+      key={workspaceId}
+      workspaceId={workspaceId}
+      enabled={!!ws.data && !ws.data.suspended_at}
+    >
+      <WorkspaceFrame />
+    </ChatProvider>
+  );
+}
+
+function WorkspaceFrame() {
+  const { workspaceId } = Route.useParams();
+  const { unread } = useChat();
   const { user, ready } = useMantraAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -63,6 +81,8 @@ function WorkspaceLayout() {
     enabled: !!user && !!ws.data,
     refetchInterval: 60000,
   });
+  const waiting = { ...summary.data, unread };
+  const badgeOf = (pg: PortalPage) => (pg.badge ? (waiting[pg.badge] ?? 0) : 0);
   const [mobile, setMobile] = useState(false);
 
   useEffect(() => {
@@ -98,8 +118,7 @@ function WorkspaceLayout() {
     current?.pages.find(
       (pg) => pg.to === sub && (pg.search?.["tab"] ?? null) === (search["tab"] ?? null),
     ) ?? current?.pages.find((pg) => pg.to === sub);
-  const waitingIn = (p: (typeof portals)[number]) =>
-    p.pages.reduce((n, pg) => n + (pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0), 0);
+  const waitingIn = (p: (typeof portals)[number]) => p.pages.reduce((n, pg) => n + badgeOf(pg), 0);
   // Straight to the portal's first page, no landing page in between.
   const openPortal = (id: PortalId) => {
     setPortal(id);
@@ -135,9 +154,7 @@ function WorkspaceLayout() {
             <span>{item.label}</span>
             <small>{item.hint}</small>
           </span>
-          {item.badge && (summary.data?.[item.badge] ?? 0) > 0 && (
-            <span className="side-badge">{summary.data?.[item.badge]}</span>
-          )}
+          {badgeOf(item) > 0 && <span className="side-badge">{badgeOf(item)}</span>}
         </Link>
         <button
           type="button"
@@ -167,7 +184,7 @@ function WorkspaceLayout() {
           label: pg.tab ?? pg.label,
           icon: pg.icon,
           ...(pg.search ? { search: pg.search } : {}),
-          badge: pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0,
+          badge: badgeOf(pg),
         })),
       ]
     : !current || current.id === homePortal
@@ -178,6 +195,7 @@ function WorkspaceLayout() {
             label: pg.tab ?? pg.label,
             icon: pg.icon,
             ...(pg.search ? { search: pg.search } : {}),
+            badge: badgeOf(pg),
           })),
         ]
       : current.pages.slice(0, 4).map((pg) => ({
@@ -185,7 +203,7 @@ function WorkspaceLayout() {
           label: pg.tab ?? pg.label,
           icon: pg.icon,
           ...(pg.search ? { search: pg.search } : {}),
-          badge: pg.badge ? (summary.data?.[pg.badge] ?? 0) : 0,
+          badge: badgeOf(pg),
         }));
 
   return (
@@ -251,6 +269,7 @@ function WorkspaceLayout() {
           </nav>
           {ws.data && (
             <div className="side-foot">
+              <VoiceBar />
               <Link
                 {...(workspaceAdmin
                   ? {
@@ -321,11 +340,13 @@ function WorkspaceLayout() {
                     <span>You can see it because you're a Mantra moderator.</span>
                   </div>
                 )}
+                {!siteMod && <RulesGate ws={ws.data} />}
                 <Outlet />
               </>
             )}
           </main>
         </div>
+        <VoiceBar phone />
         <nav className="tabbar glass" aria-label="Quick navigation">
           {tabItems.map((t) => (
             <Link

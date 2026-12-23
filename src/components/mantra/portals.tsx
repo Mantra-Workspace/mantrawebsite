@@ -6,21 +6,26 @@ import {
   ClipboardCheck,
   FileText,
   Gavel,
+  GraduationCap,
+  Hash,
   History,
   KeyRound,
   LayoutDashboard,
   LayoutGrid,
   ListChecks,
+  ListTodo,
   Megaphone,
   MessagesSquare,
   Plane,
   Plug,
   Scale,
+  ScrollText,
   Settings,
   ShieldAlert,
   ShieldCheck,
   Terminal,
   TrendingUp,
+  Trophy,
   Upload,
   UserCog,
   UserSearch,
@@ -35,7 +40,8 @@ import type { Perm, PermSet } from "@/lib/mantra/perms";
 // leadership in Management, and admins set things up in Admin.
 
 export type PortalId = "staff" | "moderation" | "management" | "admin";
-export type BadgeKey = "pendingReview" | "needsEvidence" | "pendingAppeals";
+export type BadgeKey =
+  "pendingReview" | "needsEvidence" | "pendingAppeals" | "myTasks" | "tasksToCheck" | "unread";
 
 export interface PortalPage {
   to: string;
@@ -82,6 +88,22 @@ export const PORTALS: Portal[] = [
         icon: CalendarDays,
       },
       {
+        to: "chat",
+        label: "Channels",
+        hint: "Talk, voice, messages",
+        about: "Text channels, voice channels and private messages with your team.",
+        icon: Hash,
+        badge: "unread",
+      },
+      {
+        to: "tasks",
+        label: "Tasks",
+        hint: "What you've been asked to do",
+        about: "Jobs someone gave you. Add proof and send them in.",
+        icon: ListTodo,
+        badge: "myTasks",
+      },
+      {
         to: "activity",
         label: "Activity",
         hint: "Points and quota",
@@ -94,6 +116,13 @@ export const PORTALS: Portal[] = [
         hint: "Ask for time off",
         about: "Ask for time off so nobody counts you as inactive while you're away.",
         icon: Plane,
+      },
+      {
+        to: "trainings",
+        label: "Trainings",
+        hint: "What you've passed",
+        about: "Which trainings you've passed, what's missing and how often you show up.",
+        icon: GraduationCap,
       },
       {
         to: "staff",
@@ -123,6 +152,14 @@ export const PORTALS: Portal[] = [
         hint: "Handbooks and guides",
         about: "Handbooks, rules and guides you can come back to any time.",
         icon: FileText,
+      },
+      {
+        to: "getting-started",
+        label: "Getting started",
+        tab: "Start",
+        hint: "Rules and first steps",
+        about: "The workspace's rules, and the steps for new staff.",
+        icon: ScrollText,
       },
     ],
   },
@@ -204,7 +241,7 @@ export const PORTALS: Portal[] = [
     short: "Management",
     text: "Leadership tools: promotions and warnings, approving time off, and a record of every change.",
     icon: UserCog,
-    visible: (p) => p.records || p.leave_review || p.admin,
+    visible: (p) => p.records || p.leave_review || p.tasks || p.trainings || p.admin,
     pages: [
       {
         to: "actions",
@@ -214,6 +251,34 @@ export const PORTALS: Portal[] = [
         about: "Promote, demote, warn and note things on a staff member's record.",
         icon: Gavel,
         perm: "records",
+      },
+      {
+        to: "promotions",
+        label: "Ready for promotion",
+        tab: "Promote",
+        hint: "Who meets your rules",
+        about: "Set what a promotion takes. Mantra shows who's ready and you decide.",
+        icon: Trophy,
+        perm: "records",
+      },
+      {
+        to: "tasks",
+        label: "Tasks to check",
+        tab: "Tasks",
+        hint: "Give tasks, review proof",
+        about: "Give people jobs and check the proof they send in.",
+        icon: ListTodo,
+        perm: "tasks",
+        badge: "tasksToCheck",
+      },
+      {
+        to: "trainings",
+        label: "Trainings & attendance",
+        tab: "Trainings",
+        hint: "Who passed, who shows up",
+        about: "Mark trainings, and see who signs up for sessions and never comes.",
+        icon: GraduationCap,
+        perm: "trainings",
       },
       {
         to: "notices",
@@ -304,6 +369,15 @@ export const PORTALS: Portal[] = [
         hint: "Make roles, sync to Discord",
         about: "Make roles like Trainer or Event Host. The bot gives them out in Discord.",
         icon: KeyRound,
+        group: "People",
+      },
+      {
+        to: "welcome",
+        label: "Rules & new staff",
+        tab: "Rules",
+        hint: "What people agree to on joining",
+        about: "Write your workspace's rules and the steps new staff go through.",
+        icon: ScrollText,
         group: "People",
       },
       {

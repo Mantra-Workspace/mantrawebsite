@@ -36,7 +36,9 @@ import { Route as WWorkspaceIdAnnouncementsRouteImport } from './routes/w.$works
 import { Route as WWorkspaceIdAppealsRouteImport } from './routes/w.$workspaceId.appeals'
 import { Route as WWorkspaceIdAuditRouteImport } from './routes/w.$workspaceId.audit'
 import { Route as WWorkspaceIdBotRouteImport } from './routes/w.$workspaceId.bot'
+import { Route as WWorkspaceIdChatRouteImport } from './routes/w.$workspaceId.chat'
 import { Route as WWorkspaceIdDocumentsRouteImport } from './routes/w.$workspaceId.documents'
+import { Route as WWorkspaceIdGettingStartedRouteImport } from './routes/w.$workspaceId.getting-started'
 import { Route as WWorkspaceIdInsightsRouteImport } from './routes/w.$workspaceId.insights'
 import { Route as WWorkspaceIdIntegrationsRouteImport } from './routes/w.$workspaceId.integrations'
 import { Route as WWorkspaceIdModHomeRouteImport } from './routes/w.$workspaceId.mod-home'
@@ -44,12 +46,16 @@ import { Route as WWorkspaceIdModerationRouteImport } from './routes/w.$workspac
 import { Route as WWorkspaceIdMyActionsRouteImport } from './routes/w.$workspaceId.my-actions'
 import { Route as WWorkspaceIdNoticesRouteImport } from './routes/w.$workspaceId.notices'
 import { Route as WWorkspaceIdPlayersRouteImport } from './routes/w.$workspaceId.players'
+import { Route as WWorkspaceIdPromotionsRouteImport } from './routes/w.$workspaceId.promotions'
 import { Route as WWorkspaceIdReviewRouteImport } from './routes/w.$workspaceId.review'
 import { Route as WWorkspaceIdRolesRouteImport } from './routes/w.$workspaceId.roles'
 import { Route as WWorkspaceIdSessionsRouteImport } from './routes/w.$workspaceId.sessions'
 import { Route as WWorkspaceIdSettingsRouteImport } from './routes/w.$workspaceId.settings'
 import { Route as WWorkspaceIdStaffRouteImport } from './routes/w.$workspaceId.staff'
+import { Route as WWorkspaceIdTasksRouteImport } from './routes/w.$workspaceId.tasks'
+import { Route as WWorkspaceIdTrainingsRouteImport } from './routes/w.$workspaceId.trainings'
 import { Route as WWorkspaceIdWallRouteImport } from './routes/w.$workspaceId.wall'
+import { Route as WWorkspaceIdWelcomeRouteImport } from './routes/w.$workspaceId.welcome'
 import { Route as WWorkspaceIdPortalPortalRouteImport } from './routes/w.$workspaceId.portal.$portal'
 
 const IndexRoute = IndexRouteImport.update({
@@ -188,11 +194,22 @@ const WWorkspaceIdBotRoute = WWorkspaceIdBotRouteImport.update({
   path: '/bot',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdChatRoute = WWorkspaceIdChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdDocumentsRoute = WWorkspaceIdDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdGettingStartedRoute =
+  WWorkspaceIdGettingStartedRouteImport.update({
+    id: '/getting-started',
+    path: '/getting-started',
+    getParentRoute: () => WWorkspaceIdRoute,
+  } as any)
 const WWorkspaceIdInsightsRoute = WWorkspaceIdInsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
@@ -229,6 +246,11 @@ const WWorkspaceIdPlayersRoute = WWorkspaceIdPlayersRouteImport.update({
   path: '/players',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdPromotionsRoute = WWorkspaceIdPromotionsRouteImport.update({
+  id: '/promotions',
+  path: '/promotions',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdReviewRoute = WWorkspaceIdReviewRouteImport.update({
   id: '/review',
   path: '/review',
@@ -254,9 +276,24 @@ const WWorkspaceIdStaffRoute = WWorkspaceIdStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdTasksRoute = WWorkspaceIdTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdTrainingsRoute = WWorkspaceIdTrainingsRouteImport.update({
+  id: '/trainings',
+  path: '/trainings',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdWallRoute = WWorkspaceIdWallRouteImport.update({
   id: '/wall',
   path: '/wall',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
+const WWorkspaceIdWelcomeRoute = WWorkspaceIdWelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
 const WWorkspaceIdPortalPortalRoute =
@@ -293,7 +330,9 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/appeals': typeof WWorkspaceIdAppealsRoute
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
+  '/w/$workspaceId/chat': typeof WWorkspaceIdChatRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/getting-started': typeof WWorkspaceIdGettingStartedRoute
   '/w/$workspaceId/insights': typeof WWorkspaceIdInsightsRoute
   '/w/$workspaceId/integrations': typeof WWorkspaceIdIntegrationsRoute
   '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
@@ -301,12 +340,16 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/my-actions': typeof WWorkspaceIdMyActionsRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/players': typeof WWorkspaceIdPlayersRoute
+  '/w/$workspaceId/promotions': typeof WWorkspaceIdPromotionsRoute
   '/w/$workspaceId/review': typeof WWorkspaceIdReviewRoute
   '/w/$workspaceId/roles': typeof WWorkspaceIdRolesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/tasks': typeof WWorkspaceIdTasksRoute
+  '/w/$workspaceId/trainings': typeof WWorkspaceIdTrainingsRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
+  '/w/$workspaceId/welcome': typeof WWorkspaceIdWelcomeRoute
   '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
   '/w/$workspaceId/portal/$portal': typeof WWorkspaceIdPortalPortalRoute
 }
@@ -336,7 +379,9 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/appeals': typeof WWorkspaceIdAppealsRoute
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
+  '/w/$workspaceId/chat': typeof WWorkspaceIdChatRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/getting-started': typeof WWorkspaceIdGettingStartedRoute
   '/w/$workspaceId/insights': typeof WWorkspaceIdInsightsRoute
   '/w/$workspaceId/integrations': typeof WWorkspaceIdIntegrationsRoute
   '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
@@ -344,12 +389,16 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/my-actions': typeof WWorkspaceIdMyActionsRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/players': typeof WWorkspaceIdPlayersRoute
+  '/w/$workspaceId/promotions': typeof WWorkspaceIdPromotionsRoute
   '/w/$workspaceId/review': typeof WWorkspaceIdReviewRoute
   '/w/$workspaceId/roles': typeof WWorkspaceIdRolesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/tasks': typeof WWorkspaceIdTasksRoute
+  '/w/$workspaceId/trainings': typeof WWorkspaceIdTrainingsRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
+  '/w/$workspaceId/welcome': typeof WWorkspaceIdWelcomeRoute
   '/w/$workspaceId': typeof WWorkspaceIdIndexRoute
   '/w/$workspaceId/portal/$portal': typeof WWorkspaceIdPortalPortalRoute
 }
@@ -381,7 +430,9 @@ export interface FileRoutesById {
   '/w/$workspaceId/appeals': typeof WWorkspaceIdAppealsRoute
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
+  '/w/$workspaceId/chat': typeof WWorkspaceIdChatRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
+  '/w/$workspaceId/getting-started': typeof WWorkspaceIdGettingStartedRoute
   '/w/$workspaceId/insights': typeof WWorkspaceIdInsightsRoute
   '/w/$workspaceId/integrations': typeof WWorkspaceIdIntegrationsRoute
   '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
@@ -389,12 +440,16 @@ export interface FileRoutesById {
   '/w/$workspaceId/my-actions': typeof WWorkspaceIdMyActionsRoute
   '/w/$workspaceId/notices': typeof WWorkspaceIdNoticesRoute
   '/w/$workspaceId/players': typeof WWorkspaceIdPlayersRoute
+  '/w/$workspaceId/promotions': typeof WWorkspaceIdPromotionsRoute
   '/w/$workspaceId/review': typeof WWorkspaceIdReviewRoute
   '/w/$workspaceId/roles': typeof WWorkspaceIdRolesRoute
   '/w/$workspaceId/sessions': typeof WWorkspaceIdSessionsRoute
   '/w/$workspaceId/settings': typeof WWorkspaceIdSettingsRoute
   '/w/$workspaceId/staff': typeof WWorkspaceIdStaffRoute
+  '/w/$workspaceId/tasks': typeof WWorkspaceIdTasksRoute
+  '/w/$workspaceId/trainings': typeof WWorkspaceIdTrainingsRoute
   '/w/$workspaceId/wall': typeof WWorkspaceIdWallRoute
+  '/w/$workspaceId/welcome': typeof WWorkspaceIdWelcomeRoute
   '/w/$workspaceId/': typeof WWorkspaceIdIndexRoute
   '/w/$workspaceId/portal/$portal': typeof WWorkspaceIdPortalPortalRoute
 }
@@ -427,7 +482,9 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/appeals'
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
+    | '/w/$workspaceId/chat'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/getting-started'
     | '/w/$workspaceId/insights'
     | '/w/$workspaceId/integrations'
     | '/w/$workspaceId/mod-home'
@@ -435,12 +492,16 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/my-actions'
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/players'
+    | '/w/$workspaceId/promotions'
     | '/w/$workspaceId/review'
     | '/w/$workspaceId/roles'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/tasks'
+    | '/w/$workspaceId/trainings'
     | '/w/$workspaceId/wall'
+    | '/w/$workspaceId/welcome'
     | '/w/$workspaceId/'
     | '/w/$workspaceId/portal/$portal'
   fileRoutesByTo: FileRoutesByTo
@@ -470,7 +531,9 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/appeals'
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
+    | '/w/$workspaceId/chat'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/getting-started'
     | '/w/$workspaceId/insights'
     | '/w/$workspaceId/integrations'
     | '/w/$workspaceId/mod-home'
@@ -478,12 +541,16 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/my-actions'
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/players'
+    | '/w/$workspaceId/promotions'
     | '/w/$workspaceId/review'
     | '/w/$workspaceId/roles'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/tasks'
+    | '/w/$workspaceId/trainings'
     | '/w/$workspaceId/wall'
+    | '/w/$workspaceId/welcome'
     | '/w/$workspaceId'
     | '/w/$workspaceId/portal/$portal'
   id:
@@ -514,7 +581,9 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/appeals'
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
+    | '/w/$workspaceId/chat'
     | '/w/$workspaceId/documents'
+    | '/w/$workspaceId/getting-started'
     | '/w/$workspaceId/insights'
     | '/w/$workspaceId/integrations'
     | '/w/$workspaceId/mod-home'
@@ -522,12 +591,16 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/my-actions'
     | '/w/$workspaceId/notices'
     | '/w/$workspaceId/players'
+    | '/w/$workspaceId/promotions'
     | '/w/$workspaceId/review'
     | '/w/$workspaceId/roles'
     | '/w/$workspaceId/sessions'
     | '/w/$workspaceId/settings'
     | '/w/$workspaceId/staff'
+    | '/w/$workspaceId/tasks'
+    | '/w/$workspaceId/trainings'
     | '/w/$workspaceId/wall'
+    | '/w/$workspaceId/welcome'
     | '/w/$workspaceId/'
     | '/w/$workspaceId/portal/$portal'
   fileRoutesById: FileRoutesById
@@ -745,11 +818,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdBotRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/chat': {
+      id: '/w/$workspaceId/chat'
+      path: '/chat'
+      fullPath: '/w/$workspaceId/chat'
+      preLoaderRoute: typeof WWorkspaceIdChatRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/documents': {
       id: '/w/$workspaceId/documents'
       path: '/documents'
       fullPath: '/w/$workspaceId/documents'
       preLoaderRoute: typeof WWorkspaceIdDocumentsRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/getting-started': {
+      id: '/w/$workspaceId/getting-started'
+      path: '/getting-started'
+      fullPath: '/w/$workspaceId/getting-started'
+      preLoaderRoute: typeof WWorkspaceIdGettingStartedRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
     '/w/$workspaceId/insights': {
@@ -801,6 +888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdPlayersRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/promotions': {
+      id: '/w/$workspaceId/promotions'
+      path: '/promotions'
+      fullPath: '/w/$workspaceId/promotions'
+      preLoaderRoute: typeof WWorkspaceIdPromotionsRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/review': {
       id: '/w/$workspaceId/review'
       path: '/review'
@@ -836,11 +930,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdStaffRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/tasks': {
+      id: '/w/$workspaceId/tasks'
+      path: '/tasks'
+      fullPath: '/w/$workspaceId/tasks'
+      preLoaderRoute: typeof WWorkspaceIdTasksRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/trainings': {
+      id: '/w/$workspaceId/trainings'
+      path: '/trainings'
+      fullPath: '/w/$workspaceId/trainings'
+      preLoaderRoute: typeof WWorkspaceIdTrainingsRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/wall': {
       id: '/w/$workspaceId/wall'
       path: '/wall'
       fullPath: '/w/$workspaceId/wall'
       preLoaderRoute: typeof WWorkspaceIdWallRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/welcome': {
+      id: '/w/$workspaceId/welcome'
+      path: '/welcome'
+      fullPath: '/w/$workspaceId/welcome'
+      preLoaderRoute: typeof WWorkspaceIdWelcomeRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
     '/w/$workspaceId/portal/$portal': {
@@ -861,7 +976,9 @@ interface WWorkspaceIdRouteChildren {
   WWorkspaceIdAppealsRoute: typeof WWorkspaceIdAppealsRoute
   WWorkspaceIdAuditRoute: typeof WWorkspaceIdAuditRoute
   WWorkspaceIdBotRoute: typeof WWorkspaceIdBotRoute
+  WWorkspaceIdChatRoute: typeof WWorkspaceIdChatRoute
   WWorkspaceIdDocumentsRoute: typeof WWorkspaceIdDocumentsRoute
+  WWorkspaceIdGettingStartedRoute: typeof WWorkspaceIdGettingStartedRoute
   WWorkspaceIdInsightsRoute: typeof WWorkspaceIdInsightsRoute
   WWorkspaceIdIntegrationsRoute: typeof WWorkspaceIdIntegrationsRoute
   WWorkspaceIdModHomeRoute: typeof WWorkspaceIdModHomeRoute
@@ -869,12 +986,16 @@ interface WWorkspaceIdRouteChildren {
   WWorkspaceIdMyActionsRoute: typeof WWorkspaceIdMyActionsRoute
   WWorkspaceIdNoticesRoute: typeof WWorkspaceIdNoticesRoute
   WWorkspaceIdPlayersRoute: typeof WWorkspaceIdPlayersRoute
+  WWorkspaceIdPromotionsRoute: typeof WWorkspaceIdPromotionsRoute
   WWorkspaceIdReviewRoute: typeof WWorkspaceIdReviewRoute
   WWorkspaceIdRolesRoute: typeof WWorkspaceIdRolesRoute
   WWorkspaceIdSessionsRoute: typeof WWorkspaceIdSessionsRoute
   WWorkspaceIdSettingsRoute: typeof WWorkspaceIdSettingsRoute
   WWorkspaceIdStaffRoute: typeof WWorkspaceIdStaffRoute
+  WWorkspaceIdTasksRoute: typeof WWorkspaceIdTasksRoute
+  WWorkspaceIdTrainingsRoute: typeof WWorkspaceIdTrainingsRoute
   WWorkspaceIdWallRoute: typeof WWorkspaceIdWallRoute
+  WWorkspaceIdWelcomeRoute: typeof WWorkspaceIdWelcomeRoute
   WWorkspaceIdIndexRoute: typeof WWorkspaceIdIndexRoute
   WWorkspaceIdPortalPortalRoute: typeof WWorkspaceIdPortalPortalRoute
 }
@@ -887,7 +1008,9 @@ const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdAppealsRoute: WWorkspaceIdAppealsRoute,
   WWorkspaceIdAuditRoute: WWorkspaceIdAuditRoute,
   WWorkspaceIdBotRoute: WWorkspaceIdBotRoute,
+  WWorkspaceIdChatRoute: WWorkspaceIdChatRoute,
   WWorkspaceIdDocumentsRoute: WWorkspaceIdDocumentsRoute,
+  WWorkspaceIdGettingStartedRoute: WWorkspaceIdGettingStartedRoute,
   WWorkspaceIdInsightsRoute: WWorkspaceIdInsightsRoute,
   WWorkspaceIdIntegrationsRoute: WWorkspaceIdIntegrationsRoute,
   WWorkspaceIdModHomeRoute: WWorkspaceIdModHomeRoute,
@@ -895,12 +1018,16 @@ const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdMyActionsRoute: WWorkspaceIdMyActionsRoute,
   WWorkspaceIdNoticesRoute: WWorkspaceIdNoticesRoute,
   WWorkspaceIdPlayersRoute: WWorkspaceIdPlayersRoute,
+  WWorkspaceIdPromotionsRoute: WWorkspaceIdPromotionsRoute,
   WWorkspaceIdReviewRoute: WWorkspaceIdReviewRoute,
   WWorkspaceIdRolesRoute: WWorkspaceIdRolesRoute,
   WWorkspaceIdSessionsRoute: WWorkspaceIdSessionsRoute,
   WWorkspaceIdSettingsRoute: WWorkspaceIdSettingsRoute,
   WWorkspaceIdStaffRoute: WWorkspaceIdStaffRoute,
+  WWorkspaceIdTasksRoute: WWorkspaceIdTasksRoute,
+  WWorkspaceIdTrainingsRoute: WWorkspaceIdTrainingsRoute,
   WWorkspaceIdWallRoute: WWorkspaceIdWallRoute,
+  WWorkspaceIdWelcomeRoute: WWorkspaceIdWelcomeRoute,
   WWorkspaceIdIndexRoute: WWorkspaceIdIndexRoute,
   WWorkspaceIdPortalPortalRoute: WWorkspaceIdPortalPortalRoute,
 }

@@ -11,16 +11,17 @@ import { card, Color, msg } from './ui.js';
 // ------------------------------------------------------------------ activity scores
 
 /** Everyone's points over the last `days` days, highest first. Staff with nothing show as 0. */
-export async function scores(ws, days = 7) {
-  const since = new Date(Date.now() - days * 86400000);
+export async function scores(ws, days = 7, until = Date.now()) {
+  const since = new Date(until - days * 86400000);
+  const end = new Date(until);
   const mode = ws.quota_mode ?? 'game';
   const [logs, msgs, staff] = await Promise.all([
     mode === 'discord'
       ? { data: [] }
-      : db.from('activity_logs').select('roblox_user_id, roblox_username, minutes').eq('workspace_id', ws.id).gte('started_at', since.toISOString()),
+      : db.from('activity_logs').select('roblox_user_id, roblox_username, minutes').eq('workspace_id', ws.id).gte('started_at', since.toISOString()).lt('started_at', end.toISOString()),
     mode === 'game'
       ? { data: [] }
-      : db.from('message_activity').select('discord_id, roblox_user_id, roblox_username, messages').eq('workspace_id', ws.id).gte('day', since.toISOString().slice(0, 10)),
+      : db.from('message_activity').select('discord_id, roblox_user_id, roblox_username, messages').eq('workspace_id', ws.id).gte('day', since.toISOString().slice(0, 10)).lte('day', end.toISOString().slice(0, 10)),
     db.from('staff_members').select('*').eq('workspace_id', ws.id),
   ]);
   const people = new Map(); // key -> { name, minutes, messages }
@@ -32,7 +33,7 @@ export async function scores(ws, days = 7) {
     // Staff who never linked Roblox are matched by Discord; inactive staff have left the team.
     if (s.status === 'inactive') continue;
     const key = s.roblox_user_id ? `r${s.roblox_user_id}` : s.discord_id ? `d${s.discord_id}` : null;
-    if (key) get(key, s.roblox_username).loa = s.status === 'loa';
+    if (key) Object.assign(get(key, s.roblox_username), { loa: s.status === 'loa', active: s.status === 'active' });
   }
   for (const l of logs.data ?? []) get(`r${l.roblox_user_id}`, l.roblox_username).minutes += l.minutes;
   for (const m of msgs.data ?? []) {
@@ -340,6 +341,53 @@ async function sendActivityReports(clientFor) {
   }
 }
 
+// ------------------------------------------------------------------ staff of the week
+
+/** The last full week, Monday to Sunday in UTC. Same as src/lib/mantra/week.ts on the website. */
+export function lastWeek(now = Date.now()) {
+  const d = new Date(now);
+  const monday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return { week: new Date(monday - 7 * 86400000).toISOString().slice(0, 10), end: monday };
+}
+
+export function staffOfWeekCard(ws, row) {
+  return card({
+    eyebrow: 'Staff of the week',
+    title: row.name,
+    size: 'lg',
+    thumbnail: ws.icon_url ?? ws.roblox_group_icon,
+    body: row.note || (row.points > 0 ? `${row.points.toLocaleString('en-US')} points last week. Great work!` : 'Great work last week!'),
+    footer: ws.name,
+    color: Color.good,
+  });
+}
+
+/** Picks last week's winner when nobody opened the wall yet, then posts it. The website does the same. */
+async function pickStaffOfWeek(clientFor) {
+  const { week, end } = lastWeek();
+  const { data, error } = await db.from('workspaces').select('*').eq('staff_week_enabled', true).limit(500);
+  if (error) return; // the database update hasn't been run yet
+  for (const ws of data ?? []) {
+    if (ws.suspended_at || !(await ownsServer(ws.id, ws.discord_server_id))) continue;
+    const { data: there } = await db.from('staff_of_week').select('week').eq('workspace_id', ws.id).eq('week', week).maybeSingle();
+    if (there) continue;
+    const top = (await scores(ws, 7, end - 1)).find((p) => p.active && p.points > 0);
+    if (!top) continue;
+    // One winner a week: if the website saved one a moment ago, this insert fails and nothing is posted.
+    const row = { workspace_id: ws.id, week, person: top.key, name: top.name, points: top.points };
+    const { error: taken } = await db.from('staff_of_week').insert(row);
+    if (taken) continue;
+    const { data: post } = await db
+      .from('wall_posts')
+      .insert({ workspace_id: ws.id, author_id: null, author_name: 'Mantra', content: `Staff of the week: ${top.name}!\n${top.points.toLocaleString('en-US')} points last week. Great work.` })
+      .select('id')
+      .single();
+    if (post) await db.from('staff_of_week').update({ post_id: post.id }).eq('workspace_id', ws.id).eq('week', week);
+    const channel = clientFor(ws.discord_server_id)?.guilds.cache.get(ws.discord_server_id ?? '')?.channels.cache.get(ws.announce_channel_id ?? '');
+    if (channel?.isTextBased()) await channel.send(msg(staffOfWeekCard(ws, row))).catch(() => {});
+  }
+}
+
 export function startAutomations(clientFor) {
   const tick = () => sendReminders(clientFor).catch((e) => console.error('reminders', e));
   setInterval(tick, 60_000);
@@ -350,6 +398,9 @@ export function startAutomations(clientFor) {
   const reports = () => sendActivityReports(clientFor).catch((e) => console.error('activity report', e));
   setInterval(reports, 15 * 60_000);
   reports();
+  const best = () => pickStaffOfWeek(clientFor).catch((e) => console.error('staff of the week', e));
+  setInterval(best, 30 * 60_000);
+  best();
 }
 
 // ------------------------------------------------------------------ Adonis (in-game) commands

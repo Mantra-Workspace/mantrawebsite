@@ -24,6 +24,7 @@
 @import "./workspace.css";
 @import "./refresh.css";
 @import "./roles.css";
+@import "./team.css";
 
 @custom-variant dark (&:is(.dark *));
 

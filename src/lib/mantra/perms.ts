@@ -16,6 +16,10 @@ export type Perm =
   | "documents"
   | "wall"
   | "activity"
+  | "trainings"
+  | "tasks"
+  | "message"
+  | "channels"
   | "admin";
 
 export const PERMS: { key: Perm; label: string; text: string }[] = [
@@ -42,6 +46,14 @@ export const PERMS: { key: Perm; label: string; text: string }[] = [
     label: "See everyone's activity",
     text: "Not just their own minutes and points",
   },
+  { key: "trainings", label: "Trainings", text: "Add trainings and mark who passed or failed" },
+  { key: "tasks", label: "Give out tasks", text: "Give people tasks and check their proof" },
+  { key: "message", label: "Message staff", text: "Write privately to one person on the team" },
+  {
+    key: "channels",
+    label: "Channels",
+    text: "Make text and voice channels, and tidy up messages",
+  },
   { key: "admin", label: "Admin", text: "Full control: settings, bot, roles and plan" },
 ];
 
@@ -63,6 +75,10 @@ const MANAGER: Perm[] = [
   "announce",
   "documents",
   "activity",
+  "trainings",
+  "tasks",
+  "message",
+  "channels",
 ];
 export const ROLE_DEFAULTS: Record<"staff" | "manager" | "admin", Perm[]> = {
   staff: STAFF,

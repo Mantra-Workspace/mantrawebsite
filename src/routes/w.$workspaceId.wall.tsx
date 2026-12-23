@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { MessagesSquare, Pin, Send, Trash2 } from "lucide-react";
+import { ChartNoAxesColumn, MessagesSquare, Pin, Send, Trash2 } from "lucide-react";
 import { Avatar, Empty, ErrorNote, PageHeader, Spinner, timeAgo } from "@/components/mantra/ui";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { can, useDeleteRecord, useRecords, useSaveRecord, useWorkspace } from "@/lib/mantra/hooks";
 import type { WallPost } from "@/lib/mantra/types";
 import { confirmed } from "@/components/mantra/blocks";
+import { Poll, PollForm, StaffOfWeek, usePollResults } from "@/components/mantra/wall-extras";
 
 export const Route = createFileRoute("/w/$workspaceId/wall")({
   head: () => ({ meta: [{ title: "Mantra Wall" }, { name: "robots", content: "noindex" }] }),
@@ -22,6 +23,8 @@ function WallPage() {
   const remove = useDeleteRecord("wall_posts", workspaceId);
   const { name, avatar } = useDisplayName();
   const [text, setText] = useState("");
+  const [asking, setAsking] = useState(false);
+  const polls = usePollResults(workspaceId, !!posts.data?.some((p) => p.poll_options));
   const manager = !!ws?.my_perms.announce;
   const sorted = [...(posts.data ?? [])].sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
@@ -32,6 +35,7 @@ function WallPage() {
         title="Team wall"
         text="A relaxed space for your staff to post updates, wins and questions. For official news, use Announcements."
       />
+      <StaffOfWeek workspaceId={workspaceId} admin={!!ws?.my_perms.admin} />
       <form
         className="card composer"
         onSubmit={(e) => {
@@ -55,10 +59,14 @@ function WallPage() {
               e.currentTarget.form?.requestSubmit();
           }}
         />
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => setAsking(true)}>
+          <ChartNoAxesColumn size={14} /> Poll
+        </button>
         <button className="btn btn-light btn-sm" disabled={!text.trim() || save.isPending}>
           <Send size={14} /> Post
         </button>
       </form>
+      {asking && <PollForm workspaceId={workspaceId} onClose={() => setAsking(false)} />}
 
       {posts.error ? (
         <ErrorNote error={posts.error} />
@@ -111,6 +119,7 @@ function WallPage() {
                 </span>
               </div>
               <p className="post-body">{p.content}</p>
+              {p.poll_options && <Poll post={p} result={polls.data?.[p.id]} />}
             </article>
           ))}
         </div>

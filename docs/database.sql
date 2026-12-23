@@ -515,7 +515,8 @@ drop table if exists public.tickets;
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
 
 -- ---------------------------------------------------------------------
 -- RLS for workspace-scoped tables
@@ -1268,7 +1269,8 @@ create policy announcements_write on public.announcements for all to authenticat
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
 alter table public.workspaces add column if not exists announce_channel_id text;
 
 -- ---------------------------------------------------------------------
@@ -1444,7 +1446,8 @@ create policy rank_roles_write on public.rank_roles for all to authenticated
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
 
 
 -- ---------------------------------------------------------------------
@@ -1906,7 +1909,8 @@ create policy custom_commands_read on public.custom_commands for select to authe
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
 
 -- ---------------------------------------------------------------------
 -- Account PINs (optional). Only a salted PBKDF2 hash is stored, and only the website
@@ -2209,7 +2213,8 @@ create policy appeals_read on public.appeals for select to authenticated
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
 
 -- Evidence files (screenshots, clips). Private: the website hands out short-lived links.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -2247,7 +2252,8 @@ create unique index if not exists staff_members_ws_discord_idx
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
 
 commit;
 
@@ -2593,7 +2599,8 @@ grant all on public.workspace_roles, public.workspace_role_members to service_ro
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
 
 commit;
 
@@ -2658,7 +2665,8 @@ grant all on public.workspace_role_holders to service_role;
 alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
 alter table public.bot_jobs add constraint bot_jobs_kind_check
   check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
-    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles'));
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
 
 commit;
 
@@ -2699,5 +2707,343 @@ alter table public.staff_notes enable row level security;
 alter table public.saved_replies enable row level security;
 revoke all on public.staff_notes, public.saved_replies from anon, authenticated;
 grant all on public.staff_notes, public.saved_replies to service_role;
+
+commit;
+
+-- =====================================================================
+-- v17: Running the team. Trainings, attendance (also from inside the game), promotion suggestions,
+-- tasks with proof, channels, voice and private messages, polls, staff of the week, the
+-- workspace's own rules and a checklist for new staff.
+-- =====================================================================
+begin;
+
+alter table public.workspaces
+  add column if not exists rules_text text,
+  add column if not exists rules_version int not null default 0,
+  add column if not exists rules_updated_at timestamptz,
+  add column if not exists staff_week_enabled boolean not null default false;
+
+-- People are stored by "person": r<Roblox id>, d<Discord id> or u<Mantra account id>, because staff
+-- can be on the team without ever having signed in to the website.
+create table if not exists public.trainings (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  name text not null check (char_length(name) between 2 and 60),
+  description text check (char_length(description) <= 500),
+  required boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists trainings_ws_idx on public.trainings(workspace_id, created_at);
+
+create table if not exists public.training_results (
+  training_id uuid not null references public.trainings(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  person text not null,
+  name text not null,
+  status text not null check (status in ('passed', 'failed')),
+  marked_by_name text,
+  marked_at timestamptz not null default now(),
+  primary key (training_id, person)
+);
+create index if not exists training_results_ws_idx on public.training_results(workspace_id);
+
+create table if not exists public.session_attendance (
+  session_id uuid not null references public.sessions(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  person text not null,
+  name text not null,
+  status text not null check (status in ('present', 'late', 'absent', 'excused')),
+  -- 'self' is someone's own /here in the game. A host's mark always wins over it.
+  source text not null default 'web' check (source in ('web', 'game', 'self')),
+  marked_by_name text,
+  marked_at timestamptz not null default now(),
+  primary key (session_id, person)
+);
+create index if not exists session_attendance_ws_idx on public.session_attendance(workspace_id, marked_at);
+
+create table if not exists public.promotion_rules (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  name text not null check (char_length(name) between 2 and 60),
+  from_rank text,
+  to_rank text,
+  weeks int not null default 0 check (weeks between 0 and 12),
+  clean_days int not null default 0 check (clean_days between 0 and 365),
+  training_ids uuid[] not null default '{}',
+  min_attended int not null default 0 check (min_attended between 0 and 100),
+  created_at timestamptz not null default now()
+);
+create index if not exists promotion_rules_ws_idx on public.promotion_rules(workspace_id, created_at);
+
+create table if not exists public.promotion_decisions (
+  rule_id uuid not null references public.promotion_rules(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  person text not null,
+  decision text not null check (decision in ('approved', 'later')),
+  decided_by_name text,
+  decided_at timestamptz not null default now(),
+  primary key (rule_id, person)
+);
+
+-- Tasks are finished with proof, and somebody else approves it.
+create table if not exists public.staff_tasks (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 120),
+  details text check (char_length(details) <= 2000),
+  assignee_id uuid not null references auth.users(id) on delete cascade,
+  assignee_name text not null,
+  due_at timestamptz,
+  status text not null default 'open' check (status in ('open', 'review', 'done', 'returned')),
+  proof jsonb not null default '[]',
+  proof_note text check (char_length(proof_note) <= 1000),
+  sent_at timestamptz,
+  review_note text check (char_length(review_note) <= 1000),
+  reviewed_by_name text,
+  reviewed_at timestamptz,
+  created_by uuid references auth.users(id) on delete set null,
+  created_by_name text,
+  created_at timestamptz not null default now()
+);
+create index if not exists staff_tasks_ws_idx on public.staff_tasks(workspace_id, status, created_at);
+create index if not exists staff_tasks_person_idx on public.staff_tasks(assignee_id, status);
+
+-- Text channels, voice channels and private messages. A private message is a channel for two.
+create table if not exists public.channels (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  kind text not null check (kind in ('text', 'voice', 'dm')),
+  name text not null check (char_length(name) between 1 and 40),
+  topic text check (char_length(topic) <= 200),
+  min_role text not null default 'staff' check (min_role in ('staff', 'manager', 'admin')),
+  read_only boolean not null default false,
+  user_limit int not null default 0 check (user_limit between 0 and 99),
+  dm_key text,
+  dm_users uuid[] not null default '{}',
+  dm_names text[] not null default '{}',
+  last_at timestamptz,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  check (kind <> 'dm' or (dm_key is not null and cardinality(dm_users) = 2))
+);
+create index if not exists channels_ws_idx on public.channels(workspace_id, created_at);
+create unique index if not exists channels_dm_idx on public.channels(workspace_id, dm_key) where dm_key is not null;
+
+create table if not exists public.channel_messages (
+  id uuid primary key default gen_random_uuid(),
+  channel_id uuid not null references public.channels(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  author_id uuid references auth.users(id) on delete set null,
+  author_name text not null,
+  content text not null check (char_length(content) between 1 and 2000),
+  mentions uuid[] not null default '{}',
+  reply_to uuid,
+  reply_name text,
+  reply_text text,
+  created_at timestamptz not null default now(),
+  edited_at timestamptz
+);
+create index if not exists channel_messages_idx on public.channel_messages(channel_id, created_at desc);
+create index if not exists channel_messages_ws_idx on public.channel_messages(workspace_id, created_at desc);
+
+create table if not exists public.channel_reads (
+  channel_id uuid not null references public.channels(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  read_at timestamptz not null default now(),
+  notify text not null default 'all' check (notify in ('all', 'mentions', 'none')),
+  primary key (channel_id, user_id)
+);
+
+create table if not exists public.voice_presence (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  channel_id uuid not null references public.channels(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  name text not null,
+  avatar_url text,
+  muted boolean not null default false,
+  joined_at timestamptz not null default now(),
+  seen_at timestamptz not null default now()
+);
+create index if not exists voice_presence_ws_idx on public.voice_presence(workspace_id, seen_at);
+
+-- Polls on the team wall. The answers are part of the post, votes are one per person.
+alter table public.wall_posts
+  add column if not exists poll_options jsonb,
+  add column if not exists poll_closes_at timestamptz;
+create table if not exists public.poll_votes (
+  post_id uuid not null references public.wall_posts(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  choice int not null check (choice between 0 and 9),
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id)
+);
+
+create table if not exists public.staff_of_week (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  week date not null,
+  person text not null,
+  name text not null,
+  points int not null default 0,
+  note text check (char_length(note) <= 300),
+  -- Empty when Mantra picked the person with the most points.
+  picked_by_name text,
+  post_id uuid references public.wall_posts(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (workspace_id, week)
+);
+
+-- The workspace's own rules (not Mantra's terms): who agreed, and to which version.
+create table if not exists public.rules_agreements (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  version int not null,
+  name text not null,
+  agreed_at timestamptz not null default now(),
+  primary key (workspace_id, user_id)
+);
+
+create table if not exists public.checklist_steps (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  kind text not null check (kind in ('guide', 'training', 'session')),
+  title text not null check (char_length(title) between 2 and 80),
+  body text check (char_length(body) <= 5000),
+  document_id uuid references public.documents(id) on delete cascade,
+  training_id uuid references public.trainings(id) on delete cascade,
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists checklist_steps_ws_idx on public.checklist_steps(workspace_id, position);
+
+create table if not exists public.checklist_done (
+  step_id uuid not null references public.checklist_steps(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  done_at timestamptz not null default now(),
+  primary key (step_id, user_id)
+);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['trainings', 'training_results', 'session_attendance', 'promotion_rules',
+    'promotion_decisions', 'staff_tasks', 'channels', 'channel_messages', 'channel_reads',
+    'voice_presence', 'poll_votes', 'staff_of_week', 'rules_agreements', 'checklist_steps',
+    'checklist_done']
+  loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+  end loop;
+end $$;
+
+alter table public.bot_jobs drop constraint if exists bot_jobs_kind_check;
+alter table public.bot_jobs add constraint bot_jobs_kind_check
+  check (kind in ('sync_all', 'announce_session', 'refresh_guild', 'mod_action', 'announce_post',
+    'rank_roles', 'sync_commands', 'reverse_case', 'sync_staff', 'workspace_roles', 'import_roles',
+    'staff_of_week'));
+
+-- Attendance from inside the game. The script proves itself with the workspace's game key; who may
+-- mark other people is decided here, never by the script.
+create or replace function public.mantra_game_attendance(
+  p_key text, p_caller bigint, p_caller_name text, p_action text, p_players jsonb default '[]'
+) returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  w public.workspaces; m public.workspace_members; s public.sessions;
+  can_mark boolean := false; is_host boolean := false; n int := 0; skipped int := 0;
+  p record; people json;
+begin
+  select * into w from public.workspaces
+    where game_key_hash = encode(extensions.digest(p_key, 'sha256'), 'hex');
+  if w.id is null then raise exception 'Invalid game key'; end if;
+  if w.suspended_at is not null then
+    return json_build_object('ok', false, 'message', 'This workspace is suspended.');
+  end if;
+  if p_action not in ('here', 'present', 'late', 'absent', 'excused', 'list') then
+    raise exception 'Unknown action';
+  end if;
+
+  select * into m from public.workspace_members
+    where workspace_id = w.id and roblox_user_id = p_caller limit 1;
+
+  -- The session that is on now. A session the caller hosts goes first.
+  select * into s from public.sessions x
+    where x.workspace_id = w.id and x.status in ('scheduled', 'live', 'completed')
+      and x.starts_at < now() + interval '30 minutes'
+      and (x.status = 'live' or x.starts_at + make_interval(mins => x.duration_minutes + 60) > now())
+      and x.starts_at > now() - interval '24 hours'
+    order by (m.user_id is not null and x.host_user_id = m.user_id) desc nulls last,
+      (x.status = 'live') desc, abs(extract(epoch from (x.starts_at - now())))
+    limit 1;
+  if s.id is null then
+    return json_build_object('ok', false, 'message', 'There is no session on right now.');
+  end if;
+
+  if p_action = 'here' then
+    if m.user_id is null and not exists (select 1 from public.staff_members
+        where workspace_id = w.id and roblox_user_id = p_caller and status <> 'inactive') then
+      return json_build_object('ok', false, 'message', 'You are not on the staff team.');
+    end if;
+    insert into public.session_attendance as a
+      (session_id, workspace_id, person, name, status, source, marked_by_name)
+      values (s.id, w.id, 'r' || p_caller, left(p_caller_name, 60), 'present', 'self', left(p_caller_name, 60))
+      on conflict (session_id, person) do update set status = 'present', marked_at = now()
+        where a.source = 'self';
+    if not found then
+      return json_build_object('ok', true, 'message', 'The host already marked you for ' || s.title || '.');
+    end if;
+    return json_build_object('ok', true, 'message', 'You are checked in for ' || s.title || '.');
+  end if;
+
+  -- Same rules as "Plan sessions" on the website, and the host of the session can always mark.
+  if m.user_id is not null then
+    is_host := s.host_user_id is not distinct from m.user_id;
+    can_mark := is_host or m.role in ('owner', 'admin') or w.owner_id = m.user_id
+      or coalesce((w.rank_access -> m.roblox_rank::text -> 'perms' ->> 'admin')::boolean, false)
+      or coalesce((w.rank_access -> m.roblox_rank::text -> 'perms' ->> 'sessions')::boolean, m.role = 'manager')
+      or exists (select 1 from public.workspace_roles r
+          where r.workspace_id = w.id and r.perms && array['sessions', 'admin']
+            and (m.roblox_rank = any(r.ranks)
+              or exists (select 1 from public.workspace_role_members rm
+                where rm.role_id = r.id and rm.user_id = m.user_id)));
+  end if;
+  if not coalesce(can_mark, false) then
+    return json_build_object('ok', false, 'message', 'Only the host can do that. Say /here to check in.');
+  end if;
+
+  if p_action = 'list' then
+    select coalesce(json_agg(json_build_object('name', name, 'status', status) order by name), '[]'::json)
+      into people from public.session_attendance where session_id = s.id;
+    return json_build_object('ok', true, 'message', s.title, 'people', people);
+  end if;
+
+  if jsonb_typeof(p_players) <> 'array' or jsonb_array_length(p_players) > 100 then
+    raise exception 'Too many players';
+  end if;
+  for p in select (e ->> 'id')::bigint as id, left(e ->> 'name', 60) as name
+      from jsonb_array_elements(p_players) e loop
+    if p.id is null or p.name is null or not (
+      exists (select 1 from public.staff_members
+        where workspace_id = w.id and roblox_user_id = p.id and status <> 'inactive')
+      or exists (select 1 from public.workspace_members
+        where workspace_id = w.id and roblox_user_id = p.id)) then
+      skipped := skipped + 1;
+      continue;
+    end if;
+    insert into public.session_attendance
+      (session_id, workspace_id, person, name, status, source, marked_by_name)
+      values (s.id, w.id, 'r' || p.id, p.name, p_action, 'game', left(p_caller_name, 60))
+      on conflict (session_id, person) do update set status = excluded.status, source = 'game',
+        marked_by_name = excluded.marked_by_name, marked_at = now();
+    n := n + 1;
+  end loop;
+  return json_build_object('ok', true, 'marked', n, 'skipped', skipped,
+    'message', n || ' marked ' || p_action || ' for ' || s.title || '.'
+      || case when skipped > 0 then ' ' || skipped || ' not on the staff team.' else '' end);
+end $$;
+revoke execute on function public.mantra_game_attendance(text, bigint, text, text, jsonb) from public;
+grant execute on function public.mantra_game_attendance(text, bigint, text, text, jsonb) to anon, authenticated, service_role;
 
 commit;

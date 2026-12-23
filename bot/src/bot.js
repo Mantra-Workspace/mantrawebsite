@@ -12,7 +12,7 @@ import { buildRankRoles } from './rankroles.js';
 import { startPush } from './push.js';
 import { startPlanRefresh } from './plans.js';
 import { syncDiscordStaff } from './staff.js';
-import { sessionPost, startAdonisLogs, startAutomations } from './automations.js';
+import { sessionPost, staffOfWeekCard, startAdonisLogs, startAutomations } from './automations.js';
 
 // One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
 // A workspace's own bot only handles that workspace's server; the main bot stays out of it.
@@ -263,6 +263,14 @@ async function runJob(job, ws, guild, client) {
       const result = await reverseCase(guild, c);
       await logTo(guild, ws, `Case #${c.number}: appeal accepted for <@${c.target_discord_id}>`, [['Result', result]]);
       return result;
+    }
+    case 'staff_of_week': {
+      const { data: row } = await db.from('staff_of_week').select('*').eq('week', job.payload.week).eq('workspace_id', ws.id).single();
+      const channel = guild.channels.cache.get(ws.announce_channel_id ?? '');
+      if (!row) throw new Error('Nobody was picked for that week.');
+      if (!channel?.isTextBased()) throw new Error('Pick an announcement channel on the Bot page first.');
+      await channel.send(msg(staffOfWeekCard(ws, row)));
+      return `Posted in #${channel.name}.`;
     }
     case 'sync_staff':
       return syncDiscordStaff(guild, ws);
