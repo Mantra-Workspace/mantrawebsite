@@ -493,6 +493,10 @@ function GameTracking({ ws }: { ws: WorkspaceSummary }) {
               its CONFIG block with this one, and turn on <em>Allow HTTP Requests</em> in Game
               Settings → Security.
             </p>
+            <p>
+              Do the same in your training center and application center, with the same CONFIG. Then{" "}
+              <strong>In game</strong> shows which staff are in each one.
+            </p>
           </div>
         </li>
       </ol>

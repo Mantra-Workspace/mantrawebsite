@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, LayoutGrid, Tag, UsersRound } from "lucide-re
 import { SiteFooter, SiteNav } from "@/components/mantra/site-chrome";
 import { FlowAnimation } from "@/components/mantra/flow";
 import { CtaSection, useCases, usePlanList } from "@/components/mantra/marketing";
+import { HomeReviews } from "@/components/mantra/reviews";
 import { useReveal } from "@/components/mantra/ui";
 import { canonicalLink, SITE_URL, socialMeta } from "@/lib/seo";
 
@@ -129,6 +130,8 @@ function Landing() {
           ))}
         </div>
       </section>
+
+      <HomeReviews />
 
       <CtaSection />
       <SiteFooter />

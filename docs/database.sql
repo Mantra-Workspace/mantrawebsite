@@ -3096,3 +3096,123 @@ begin
 end $$;
 
 commit;
+
+-- v19: Reviews on the home page, the workspace's games with who is in them, and "Coming up".
+begin;
+
+-- What people say about Mantra. Only shown once the person themselves said yes.
+create table if not exists public.site_reviews (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  avatar_url text,
+  title text check (char_length(title) <= 80),
+  body text not null default '' check (char_length(body) <= 400),
+  status text not null default 'asked' check (status in ('asked', 'live', 'hidden', 'declined')),
+  position int not null default 0,
+  asked_by uuid references auth.users(id) on delete set null,
+  answered_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists site_reviews_user_idx on public.site_reviews(user_id);
+
+-- A workspace's Roblox games: the main game, the training center, the application center.
+create table if not exists public.game_places (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  universe_id bigint not null,
+  place_id bigint not null,
+  name text not null check (char_length(name) between 1 and 100),
+  kind text not null default 'other' check (kind in ('main', 'training', 'application', 'other')),
+  script_seen_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (workspace_id, universe_id)
+);
+
+-- One row per running game server. Only staff are kept by name; everyone else is just a number.
+create table if not exists public.game_servers (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  server_id text not null check (char_length(server_id) between 1 and 64),
+  universe_id bigint not null,
+  place_id bigint not null,
+  total int not null default 0,
+  staff bigint[] not null default '{}',
+  is_private boolean not null default false,
+  seen_at timestamptz not null default now(),
+  primary key (workspace_id, server_id)
+);
+create index if not exists game_servers_seen_idx on public.game_servers(workspace_id, seen_at);
+
+create table if not exists public.coming_up (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 80),
+  body text check (char_length(body) <= 300),
+  at timestamptz,
+  all_day boolean not null default true,
+  created_by uuid references auth.users(id) on delete set null,
+  created_by_name text,
+  created_at timestamptz not null default now()
+);
+create index if not exists coming_up_ws_idx on public.coming_up(workspace_id, at);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['site_reviews', 'game_places', 'game_servers', 'coming_up'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+  end loop;
+end $$;
+
+-- Called by the activity script in each game server, about once a minute. The game key proves
+-- which workspace it is. Names of people who aren't on the staff team are never stored.
+create or replace function public.mantra_game_presence(
+  p_key text, p_universe bigint, p_place bigint, p_name text, p_server text,
+  p_total int, p_players jsonb default '[]', p_private boolean default false
+) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare ws uuid; ids bigint[];
+begin
+  select id into ws from public.workspaces
+    where game_key_hash = encode(extensions.digest(p_key, 'sha256'), 'hex') and suspended_at is null;
+  if ws is null then raise exception 'Invalid game key'; end if;
+  if coalesce(p_universe, 0) <= 0 or coalesce(p_place, 0) <= 0
+    or char_length(coalesce(p_server, '')) not between 1 and 64 then return false; end if;
+
+  update public.game_places set script_seen_at = now()
+    where workspace_id = ws and universe_id = p_universe;
+  if not found then
+    if (select count(*) from public.game_places where workspace_id = ws) >= 30 then return false; end if;
+    insert into public.game_places (workspace_id, universe_id, place_id, name, script_seen_at)
+      values (ws, p_universe, p_place, left(coalesce(nullif(trim(p_name), ''), 'Roblox game'), 100), now())
+      on conflict do nothing;
+  end if;
+
+  delete from public.game_servers
+    where workspace_id = ws and (seen_at < now() - interval '10 minutes'
+      or (server_id = p_server and coalesce(p_total, 0) <= 0));
+  if coalesce(p_total, 0) <= 0 then return true; end if;
+  if not exists (select 1 from public.game_servers where workspace_id = ws and server_id = p_server)
+    and (select count(*) from public.game_servers where workspace_id = ws) >= 500 then return false; end if;
+
+  if jsonb_typeof(p_players) = 'array' and jsonb_array_length(p_players) <= 200 then
+    select array_agg(distinct x.id) into ids from (
+      select (e #>> '{}')::bigint as id from jsonb_array_elements(p_players) e
+      where (e #>> '{}') ~ '^[0-9]{1,15}$'
+    ) x where exists (select 1 from public.staff_members s
+        where s.workspace_id = ws and s.roblox_user_id = x.id and s.status <> 'inactive')
+      or exists (select 1 from public.workspace_members m
+        where m.workspace_id = ws and m.roblox_user_id = x.id);
+  end if;
+  insert into public.game_servers as g
+      (workspace_id, server_id, universe_id, place_id, total, staff, is_private)
+    values (ws, p_server, p_universe, p_place, least(p_total, 1000), coalesce(ids, '{}'), coalesce(p_private, false))
+    on conflict (workspace_id, server_id) do update set total = excluded.total,
+      staff = excluded.staff, place_id = excluded.place_id, is_private = excluded.is_private, seen_at = now();
+  return true;
+end $$;
+revoke execute on function public.mantra_game_presence(text, bigint, bigint, text, text, int, jsonb, boolean) from public;
+grant execute on function public.mantra_game_presence(text, bigint, bigint, text, text, int, jsonb, boolean) to anon, authenticated, service_role;
+
+commit;

@@ -34,6 +34,7 @@ import {
   UserSearch,
   UsersRound,
   LayoutDashboard,
+  MessageSquareQuote,
 } from "lucide-react";
 import {
   LegalTab,
@@ -43,6 +44,7 @@ import {
   SiteTab,
   TeamTab,
 } from "@/components/mantra/admin-site";
+import { ReviewsTab } from "@/components/mantra/reviews";
 import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
@@ -153,6 +155,7 @@ type Tab =
   | "messages"
   | "announcements"
   | "team"
+  | "reviews"
   | "legal"
   | "plans"
   | "requests"
@@ -288,6 +291,12 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
     text: "The people shown on the Mantra page under the team section. Founders come first.",
     icon: UsersRound,
   },
+  reviews: {
+    label: "Reviews",
+    hint: "What people say, on the home page",
+    text: "Reviews on the home page. Pick an account, and it goes live when that person says yes.",
+    icon: MessageSquareQuote,
+  },
   legal: {
     label: "Legal pages",
     hint: "Terms and privacy",
@@ -348,6 +357,7 @@ const needs: Record<Tab, SiteCan> = {
   mantra: "admin",
   messages: "admin",
   team: "admin",
+  reviews: "admin",
   legal: "admin",
   plans: "admin",
   requests: "admin",
@@ -404,10 +414,10 @@ const GROUPS: {
   },
   {
     label: "Website pages",
-    hint: "Team section, terms, privacy",
+    hint: "Reviews, team section, terms",
     icon: Scale,
-    text: "The team section and the legal pages.",
-    tabs: ["team", "legal"],
+    text: "Home page reviews, the team section and the legal pages.",
+    tabs: ["reviews", "team", "legal"],
   },
 ];
 const groupOf = (t: Tab) => GROUPS.find((g) => g.tabs.includes(t)) ?? null;
@@ -469,6 +479,7 @@ const PORTALS: {
       "updates",
       "messages",
       "announcements",
+      "reviews",
       "team",
       "legal",
       "plans",
@@ -645,6 +656,7 @@ function PortalPage() {
             {current === "configure" && <ConfigureTab />}
             {current === "site" && <SiteTab />}
             {current === "team" && <TeamTab />}
+            {current === "reviews" && <ReviewsTab />}
             {current === "legal" && <LegalTab />}
             {current === "mantra" && <MantraWorkspaceTab />}
             {current === "messages" && <MessagesTab />}

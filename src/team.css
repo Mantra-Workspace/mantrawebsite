@@ -1184,3 +1184,359 @@
 .mod-line .mod-detail {
   color: var(--m-text);
 }
+
+/* ------------------------------------------------- overview, coming up, in game */
+.ov-hello h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+.ov-hello p {
+  margin: 4px 0 0;
+  color: var(--m-muted);
+}
+.ov-page {
+  display: grid;
+  gap: 16px;
+}
+.ov-page > * {
+  min-width: 0;
+  margin: 0;
+}
+.now-card {
+  min-width: 0;
+  padding: 20px 22px;
+  border: 1px solid var(--m-line);
+  border-radius: 14px;
+  background: var(--m-panel);
+}
+.now-card + .now-card {
+  margin-top: 16px;
+}
+.ov-page .now-card + .now-card,
+.now-two .now-card + .now-card {
+  margin-top: 0;
+}
+.now-card > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.now-card > header > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.now-card h2 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.now-card header small {
+  color: var(--m-muted);
+  font-size: 13.5px;
+}
+.now-card header .link {
+  flex: none;
+  font-size: 14px;
+}
+.now-none {
+  margin: 0;
+  color: var(--m-muted);
+  font-size: 14.5px;
+}
+.now-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .now-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.need-list,
+.play-list,
+.play-short,
+.play-others,
+.ahead ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.need-list li + li,
+.play-list li + li,
+.play-short li + li {
+  border-top: 1px solid var(--m-line);
+}
+.need-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  color: var(--m-text);
+  text-decoration: none;
+}
+.need-row b {
+  min-width: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.need-row span {
+  flex: 1;
+  min-width: 0;
+}
+.need-row svg {
+  flex: none;
+  color: var(--m-dim);
+}
+.need-row:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ov-week {
+  display: grid;
+  gap: 10px;
+}
+.ov-week p {
+  margin: 0;
+}
+.ov-week small {
+  color: var(--m-muted);
+}
+.ahead {
+  display: grid;
+  gap: 18px;
+}
+.ahead-day h3 {
+  margin: 0 0 2px;
+  color: var(--m-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ahead li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ahead li + li {
+  border-top: 1px solid var(--m-line);
+}
+.ahead li > .btn,
+.ahead li > .icon-btn {
+  flex: none;
+}
+.ahead-row {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+  padding: 11px 0;
+  color: var(--m-text);
+  text-decoration: none;
+}
+a.ahead-row:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ahead-time {
+  flex: none;
+  width: 70px;
+  color: var(--m-muted);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.ahead-what {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.ahead-what strong {
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ahead-what em {
+  margin-left: 8px;
+  color: var(--m-green);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+}
+.ahead-what small {
+  color: var(--m-muted);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.play-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--m-line);
+}
+.play-dot.is-on {
+  background: var(--m-green);
+}
+.play-short li,
+.play-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+}
+.play-short .list-grow,
+.play-row .list-grow {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.play-short small,
+.play-row small {
+  color: var(--m-muted);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.play-short b {
+  flex: none;
+  color: var(--m-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.play-row > .btn {
+  flex: none;
+}
+.play-staff {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+}
+.play-staff > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.play-link {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--m-line);
+}
+.play-link-row {
+  display: flex;
+  gap: 10px;
+}
+.play-link-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.play-others li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.play-others .list-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------ reviews */
+.home-reviews h2 {
+  font-size: clamp(28px, 3.6vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  margin-bottom: 28px;
+  text-align: center;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.review-grid.is-few {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 420px));
+  justify-content: center;
+}
+.review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin: 0;
+  padding: 26px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: var(--m-panel);
+  box-shadow: var(--mk-shadow);
+}
+.review-card blockquote {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.review-card figcaption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.review-card figcaption > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.review-card figcaption small {
+  color: var(--m-muted);
+  font-size: 13.5px;
+}
+@media (max-width: 860px) {
+  .review-grid,
+  .review-grid.is-few {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.review-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 0;
+  border-top: 1px solid var(--m-line);
+}
+.review-line .list-grow {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.review-line small {
+  color: var(--m-muted);
+}
+.review-line p {
+  margin: 6px 0 8px;
+  overflow-wrap: anywhere;
+}
+button.review-ask {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.review-ask .list-grow {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.review-ask small {
+  color: var(--m-muted);
+}
+.review-line .row-actions {
+  justify-content: flex-start;
+}

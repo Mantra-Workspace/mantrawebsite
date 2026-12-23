@@ -80,8 +80,8 @@ function Help() {
               invite link or code.
             </li>
             <li>
-              Add the Discord bot from <strong>Admin portal → Discord bot</strong>, then run <code>/setup code:YOURCODE</code>{" "}
-              in your server.
+              Add the Discord bot from <strong>Admin portal → Discord bot</strong>, then run{" "}
+              <code>/setup code:YOURCODE</code> in your server.
             </li>
           </ol>
 
@@ -96,7 +96,9 @@ function Help() {
             one real person and lets your workspace match your Roblox rank to Discord roles.
           </p>
           <ul>
-            <li>Never share your password, PIN or a <code>.ROBLOSECURITY</code> cookie.</li>
+            <li>
+              Never share your password, PIN or a <code>.ROBLOSECURITY</code> cookie.
+            </li>
             <li>Owners and the Mantra team can turn on an extra PIN in Settings.</li>
             <li>Forgot your PIN? Ask a Mantra admin in Support to reset it.</li>
           </ul>
@@ -108,20 +110,20 @@ function Help() {
           </p>
           <ul>
             <li>
-              <strong>Invite link or code:</strong> share it from Invites &amp; access. Both
-              work the same way.
+              <strong>Invite link or code:</strong> share it from Invites &amp; access. Both work
+              the same way.
             </li>
             <li>
               <strong>Rank check:</strong> if your workspace is linked to a Roblox group, the invite
               checks the joiner's rank against your rules before letting them in.
             </li>
             <li>
-              <strong>Re-check everyone:</strong> in Invites &amp; access, this applies your
-              current rank rules to people already in the workspace.
+              <strong>Re-check everyone:</strong> in Invites &amp; access, this applies your current
+              rank rules to people already in the workspace.
             </li>
             <li>
-              <strong>Access levels:</strong> Owner, Admin, Manager and Staff. Each level has its own
-              permissions, and each rank can switch single permissions on or off.
+              <strong>Access levels:</strong> Owner, Admin, Manager and Staff. Each level has its
+              own permissions, and each rank can switch single permissions on or off.
             </li>
           </ul>
 
@@ -143,9 +145,9 @@ function Help() {
 
           <h2 id="bot">The Discord bot</h2>
           <p>
-            Open <strong>Discord bot</strong> in the Admin portal, press <strong>Invite bot</strong>, then run{" "}
-            <code>/setup code:YOURCODE</code> in your server. Only members with Manage Server can
-            run it.
+            Open <strong>Discord bot</strong> in the Admin portal, press <strong>Invite bot</strong>
+            , then run <code>/setup code:YOURCODE</code> in your server. Only members with Manage
+            Server can run it.
           </p>
           <div className="table-scroll">
             <table>
@@ -157,39 +159,57 @@ function Help() {
               </thead>
               <tbody>
                 <tr>
-                  <td><code>/verify</code></td>
+                  <td>
+                    <code>/verify</code>
+                  </td>
                   <td>Link your Roblox account on the website.</td>
                 </tr>
                 <tr>
-                  <td><code>/update [member]</code></td>
+                  <td>
+                    <code>/update [member]</code>
+                  </td>
                   <td>Apply rank roles and the nickname template.</td>
                 </tr>
                 <tr>
-                  <td><code>/getinfo [member]</code></td>
+                  <td>
+                    <code>/getinfo [member]</code>
+                  </td>
                   <td>Show someone's linked Roblox account and group rank.</td>
                 </tr>
                 <tr>
-                  <td><code>/bind add|remove|list</code></td>
+                  <td>
+                    <code>/bind add|remove|list</code>
+                  </td>
                   <td>Manage Roblox rank to Discord role bindings.</td>
                 </tr>
                 <tr>
-                  <td><code>/warn /timeout /kick /ban /unban</code></td>
+                  <td>
+                    <code>/warn /timeout /kick /ban /unban</code>
+                  </td>
                   <td>Moderation actions. Each one gets a case number.</td>
                 </tr>
                 <tr>
-                  <td><code>/history member</code></td>
+                  <td>
+                    <code>/history member</code>
+                  </td>
                   <td>Show someone's recent cases.</td>
                 </tr>
                 <tr>
-                  <td><code>/sessions</code></td>
+                  <td>
+                    <code>/sessions</code>
+                  </td>
                   <td>Show upcoming sessions.</td>
                 </tr>
                 <tr>
-                  <td><code>/loa</code></td>
+                  <td>
+                    <code>/loa</code>
+                  </td>
                   <td>Request a leave of absence.</td>
                 </tr>
                 <tr>
-                  <td><code>/setup code</code></td>
+                  <td>
+                    <code>/setup code</code>
+                  </td>
                   <td>Link a Discord server to a Mantra workspace.</td>
                 </tr>
               </tbody>
@@ -211,9 +231,14 @@ function Help() {
           <h2 id="activity">Activity tracking</h2>
           <p>
             Generate a game key in <strong>Admin portal → Game, Trello &amp; API</strong>, put{" "}
-            <code>MantraActivity.server.lua</code> in ServerScriptService, paste the CONFIG block and
-            turn on HTTP requests in Roblox Studio. Time is sent when a staff member leaves the
+            <code>MantraActivity.server.lua</code> in ServerScriptService, paste the CONFIG block
+            and turn on HTTP requests in Roblox Studio. Time is sent when a staff member leaves the
             game, and for everyone still in the server when it shuts down.
+          </p>
+          <p>
+            Put the same script in your training center and application center too. The{" "}
+            <strong>In game</strong> page then shows which staff are in each game and lets you join
+            their server. If you added the script before, copy it again to get this.
           </p>
 
           <h2 id="moderation">Moderation</h2>
@@ -242,8 +267,8 @@ function Help() {
 
           <h2 id="api">API</h2>
           <p>
-            Create a key in <strong>Admin portal → Game, Trello &amp; API</strong>. Send it with every request
-            from a server or a Roblox game, never from a browser:
+            Create a key in <strong>Admin portal → Game, Trello &amp; API</strong>. Send it with
+            every request from a server or a Roblox game, never from a browser:
           </p>
           <pre className="code-sample">{`curl https://YOUR-SITE/api/v1/staff \\
   -H "Authorization: Bearer mk_live_..."`}</pre>
@@ -263,62 +288,86 @@ function Help() {
               </thead>
               <tbody>
                 <tr>
-                  <td><code>GET /api/v1/workspace</code></td>
+                  <td>
+                    <code>GET /api/v1/workspace</code>
+                  </td>
                   <td>Free</td>
                   <td>Name, group and plan</td>
                 </tr>
                 <tr>
-                  <td><code>GET /api/v1/staff</code></td>
+                  <td>
+                    <code>GET /api/v1/staff</code>
+                  </td>
                   <td>Free</td>
                   <td>Active staff and ranks</td>
                 </tr>
                 <tr>
-                  <td><code>GET /api/v1/roblox/:robloxUserId</code></td>
+                  <td>
+                    <code>GET /api/v1/roblox/:robloxUserId</code>
+                  </td>
                   <td>Free</td>
                   <td>Staff status, rank, leave and weekly points</td>
                 </tr>
                 <tr>
-                  <td><code>GET /api/v1/discord/:discordUserId</code></td>
+                  <td>
+                    <code>GET /api/v1/discord/:discordUserId</code>
+                  </td>
                   <td>Free</td>
                   <td>Linked Roblox account and the same staff details</td>
                 </tr>
                 <tr>
-                  <td><code>GET /api/v1/leaderboard?days=7</code></td>
+                  <td>
+                    <code>GET /api/v1/leaderboard?days=7</code>
+                  </td>
                   <td>Free</td>
                   <td>Top 50 by in-game points</td>
                 </tr>
                 <tr>
-                  <td><code>GET /api/v1/sessions</code></td>
+                  <td>
+                    <code>GET /api/v1/sessions</code>
+                  </td>
                   <td>Free</td>
                   <td>Sessions from yesterday onward</td>
                 </tr>
                 <tr>
-                  <td><code>GET /api/v1/activity?days=7</code></td>
+                  <td>
+                    <code>GET /api/v1/activity?days=7</code>
+                  </td>
                   <td>Pro</td>
                   <td>Activity logs (1 to 90 days)</td>
                 </tr>
                 <tr>
-                  <td><code>GET /api/v1/cases</code></td>
+                  <td>
+                    <code>GET /api/v1/cases</code>
+                  </td>
                   <td>Pro</td>
                   <td>Latest 500 moderation cases</td>
                 </tr>
                 <tr>
-                  <td><code>POST /api/v1/sessions</code></td>
+                  <td>
+                    <code>POST /api/v1/sessions</code>
+                  </td>
                   <td>Pro</td>
                   <td>Schedule a session</td>
                 </tr>
                 <tr>
-                  <td><code>POST /api/v1/activity</code></td>
+                  <td>
+                    <code>POST /api/v1/activity</code>
+                  </td>
                   <td>Pro</td>
                   <td>Log time in game</td>
                 </tr>
                 <tr>
-                  <td><code>POST /api/v1/cases</code></td>
+                  <td>
+                    <code>POST /api/v1/cases</code>
+                  </td>
                   <td>Ultra</td>
                   <td>Log a case, optionally apply it in Discord</td>
                 </tr>
                 <tr>
-                  <td><code>POST /api/v1/announcements</code></td>
+                  <td>
+                    <code>POST /api/v1/announcements</code>
+                  </td>
                   <td>Ultra</td>
                   <td>Post an announcement, optionally to Discord</td>
                 </tr>

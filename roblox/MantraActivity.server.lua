@@ -8,6 +8,10 @@
 
 	When a staff member (group rank >= MIN_RANK) leaves, or the server shuts down,
 	their time in this server is sent to Mantra.
+
+	It also tells Mantra which staff are in this server right now, for the "In game" page.
+	Use the same script and the same CONFIG in every game: your main game, training center
+	and application center. Players who aren't staff are only counted, never named.
 ]]
 
 local CONFIG = {
@@ -19,6 +23,7 @@ local CONFIG = {
 }
 
 local MIN_SESSION_SECONDS = 60
+local PRESENCE_SECONDS = 45 -- how often "who's in game" is refreshed
 
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
@@ -87,10 +92,59 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 end)
 
+-- Who's in game ------------------------------------------------------------
+local PRESENCE_URL = string.gsub(CONFIG.API_URL, "mantra_log_activity$", "mantra_game_presence")
+local placeName = "Roblox game"
+
+local function sendPresence(total: number)
+	if RunService:IsStudio() or game.JobId == "" then
+		return
+	end
+	local staff = {}
+	for userId in joinedAt do
+		table.insert(staff, tostring(userId))
+	end
+	pcall(function()
+		return HttpService:RequestAsync({
+			Url = PRESENCE_URL,
+			Method = "POST",
+			Headers = {
+				["Content-Type"] = "application/json",
+				["apikey"] = CONFIG.API_KEY,
+			},
+			Body = HttpService:JSONEncode({
+				p_key = CONFIG.GAME_KEY,
+				p_universe = game.GameId,
+				p_place = game.PlaceId,
+				p_name = placeName,
+				p_server = game.JobId,
+				p_total = total,
+				p_players = staff,
+				p_private = game.PrivateServerId ~= "",
+			}),
+		})
+	end)
+end
+
+task.spawn(function()
+	local ok, info = pcall(function()
+		return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+	end)
+	if ok and info and info.Name then
+		placeName = info.Name
+	end
+	task.wait(5)
+	while true do
+		sendPresence(#Players:GetPlayers())
+		task.wait(PRESENCE_SECONDS)
+	end
+end)
+
 game:BindToClose(function()
 	if RunService:IsStudio() then
 		return
 	end
+	task.spawn(sendPresence, 0)
 	local now = os.time()
 	local threads = {}
 	for _, player in Players:GetPlayers() do

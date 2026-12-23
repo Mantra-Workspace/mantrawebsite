@@ -37,8 +37,10 @@ import { Route as WWorkspaceIdAppealsRouteImport } from './routes/w.$workspaceId
 import { Route as WWorkspaceIdAuditRouteImport } from './routes/w.$workspaceId.audit'
 import { Route as WWorkspaceIdBotRouteImport } from './routes/w.$workspaceId.bot'
 import { Route as WWorkspaceIdChatRouteImport } from './routes/w.$workspaceId.chat'
+import { Route as WWorkspaceIdComingUpRouteImport } from './routes/w.$workspaceId.coming-up'
 import { Route as WWorkspaceIdDocumentsRouteImport } from './routes/w.$workspaceId.documents'
 import { Route as WWorkspaceIdGettingStartedRouteImport } from './routes/w.$workspaceId.getting-started'
+import { Route as WWorkspaceIdInGameRouteImport } from './routes/w.$workspaceId.in-game'
 import { Route as WWorkspaceIdInsightsRouteImport } from './routes/w.$workspaceId.insights'
 import { Route as WWorkspaceIdIntegrationsRouteImport } from './routes/w.$workspaceId.integrations'
 import { Route as WWorkspaceIdModHomeRouteImport } from './routes/w.$workspaceId.mod-home'
@@ -199,6 +201,11 @@ const WWorkspaceIdChatRoute = WWorkspaceIdChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => WWorkspaceIdRoute,
 } as any)
+const WWorkspaceIdComingUpRoute = WWorkspaceIdComingUpRouteImport.update({
+  id: '/coming-up',
+  path: '/coming-up',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdDocumentsRoute = WWorkspaceIdDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
@@ -210,6 +217,11 @@ const WWorkspaceIdGettingStartedRoute =
     path: '/getting-started',
     getParentRoute: () => WWorkspaceIdRoute,
   } as any)
+const WWorkspaceIdInGameRoute = WWorkspaceIdInGameRouteImport.update({
+  id: '/in-game',
+  path: '/in-game',
+  getParentRoute: () => WWorkspaceIdRoute,
+} as any)
 const WWorkspaceIdInsightsRoute = WWorkspaceIdInsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
@@ -331,8 +343,10 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/chat': typeof WWorkspaceIdChatRoute
+  '/w/$workspaceId/coming-up': typeof WWorkspaceIdComingUpRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
   '/w/$workspaceId/getting-started': typeof WWorkspaceIdGettingStartedRoute
+  '/w/$workspaceId/in-game': typeof WWorkspaceIdInGameRoute
   '/w/$workspaceId/insights': typeof WWorkspaceIdInsightsRoute
   '/w/$workspaceId/integrations': typeof WWorkspaceIdIntegrationsRoute
   '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
@@ -380,8 +394,10 @@ export interface FileRoutesByTo {
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/chat': typeof WWorkspaceIdChatRoute
+  '/w/$workspaceId/coming-up': typeof WWorkspaceIdComingUpRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
   '/w/$workspaceId/getting-started': typeof WWorkspaceIdGettingStartedRoute
+  '/w/$workspaceId/in-game': typeof WWorkspaceIdInGameRoute
   '/w/$workspaceId/insights': typeof WWorkspaceIdInsightsRoute
   '/w/$workspaceId/integrations': typeof WWorkspaceIdIntegrationsRoute
   '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
@@ -431,8 +447,10 @@ export interface FileRoutesById {
   '/w/$workspaceId/audit': typeof WWorkspaceIdAuditRoute
   '/w/$workspaceId/bot': typeof WWorkspaceIdBotRoute
   '/w/$workspaceId/chat': typeof WWorkspaceIdChatRoute
+  '/w/$workspaceId/coming-up': typeof WWorkspaceIdComingUpRoute
   '/w/$workspaceId/documents': typeof WWorkspaceIdDocumentsRoute
   '/w/$workspaceId/getting-started': typeof WWorkspaceIdGettingStartedRoute
+  '/w/$workspaceId/in-game': typeof WWorkspaceIdInGameRoute
   '/w/$workspaceId/insights': typeof WWorkspaceIdInsightsRoute
   '/w/$workspaceId/integrations': typeof WWorkspaceIdIntegrationsRoute
   '/w/$workspaceId/mod-home': typeof WWorkspaceIdModHomeRoute
@@ -483,8 +501,10 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/chat'
+    | '/w/$workspaceId/coming-up'
     | '/w/$workspaceId/documents'
     | '/w/$workspaceId/getting-started'
+    | '/w/$workspaceId/in-game'
     | '/w/$workspaceId/insights'
     | '/w/$workspaceId/integrations'
     | '/w/$workspaceId/mod-home'
@@ -532,8 +552,10 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/chat'
+    | '/w/$workspaceId/coming-up'
     | '/w/$workspaceId/documents'
     | '/w/$workspaceId/getting-started'
+    | '/w/$workspaceId/in-game'
     | '/w/$workspaceId/insights'
     | '/w/$workspaceId/integrations'
     | '/w/$workspaceId/mod-home'
@@ -582,8 +604,10 @@ export interface FileRouteTypes {
     | '/w/$workspaceId/audit'
     | '/w/$workspaceId/bot'
     | '/w/$workspaceId/chat'
+    | '/w/$workspaceId/coming-up'
     | '/w/$workspaceId/documents'
     | '/w/$workspaceId/getting-started'
+    | '/w/$workspaceId/in-game'
     | '/w/$workspaceId/insights'
     | '/w/$workspaceId/integrations'
     | '/w/$workspaceId/mod-home'
@@ -825,6 +849,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWorkspaceIdChatRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
+    '/w/$workspaceId/coming-up': {
+      id: '/w/$workspaceId/coming-up'
+      path: '/coming-up'
+      fullPath: '/w/$workspaceId/coming-up'
+      preLoaderRoute: typeof WWorkspaceIdComingUpRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
     '/w/$workspaceId/documents': {
       id: '/w/$workspaceId/documents'
       path: '/documents'
@@ -837,6 +868,13 @@ declare module '@tanstack/react-router' {
       path: '/getting-started'
       fullPath: '/w/$workspaceId/getting-started'
       preLoaderRoute: typeof WWorkspaceIdGettingStartedRouteImport
+      parentRoute: typeof WWorkspaceIdRoute
+    }
+    '/w/$workspaceId/in-game': {
+      id: '/w/$workspaceId/in-game'
+      path: '/in-game'
+      fullPath: '/w/$workspaceId/in-game'
+      preLoaderRoute: typeof WWorkspaceIdInGameRouteImport
       parentRoute: typeof WWorkspaceIdRoute
     }
     '/w/$workspaceId/insights': {
@@ -977,8 +1015,10 @@ interface WWorkspaceIdRouteChildren {
   WWorkspaceIdAuditRoute: typeof WWorkspaceIdAuditRoute
   WWorkspaceIdBotRoute: typeof WWorkspaceIdBotRoute
   WWorkspaceIdChatRoute: typeof WWorkspaceIdChatRoute
+  WWorkspaceIdComingUpRoute: typeof WWorkspaceIdComingUpRoute
   WWorkspaceIdDocumentsRoute: typeof WWorkspaceIdDocumentsRoute
   WWorkspaceIdGettingStartedRoute: typeof WWorkspaceIdGettingStartedRoute
+  WWorkspaceIdInGameRoute: typeof WWorkspaceIdInGameRoute
   WWorkspaceIdInsightsRoute: typeof WWorkspaceIdInsightsRoute
   WWorkspaceIdIntegrationsRoute: typeof WWorkspaceIdIntegrationsRoute
   WWorkspaceIdModHomeRoute: typeof WWorkspaceIdModHomeRoute
@@ -1009,8 +1049,10 @@ const WWorkspaceIdRouteChildren: WWorkspaceIdRouteChildren = {
   WWorkspaceIdAuditRoute: WWorkspaceIdAuditRoute,
   WWorkspaceIdBotRoute: WWorkspaceIdBotRoute,
   WWorkspaceIdChatRoute: WWorkspaceIdChatRoute,
+  WWorkspaceIdComingUpRoute: WWorkspaceIdComingUpRoute,
   WWorkspaceIdDocumentsRoute: WWorkspaceIdDocumentsRoute,
   WWorkspaceIdGettingStartedRoute: WWorkspaceIdGettingStartedRoute,
+  WWorkspaceIdInGameRoute: WWorkspaceIdInGameRoute,
   WWorkspaceIdInsightsRoute: WWorkspaceIdInsightsRoute,
   WWorkspaceIdIntegrationsRoute: WWorkspaceIdIntegrationsRoute,
   WWorkspaceIdModHomeRoute: WWorkspaceIdModHomeRoute,

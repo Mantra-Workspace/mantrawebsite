@@ -23,6 +23,7 @@ import { SiteNav } from "@/components/mantra/site-chrome";
 import { CreateWorkspaceModal, JoinWorkspaceModal } from "@/components/mantra/create-workspace";
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { ErrorNote } from "@/components/mantra/ui";
+import { ReviewAsk } from "@/components/mantra/reviews";
 import { LinkAccounts } from "@/components/mantra/link-accounts";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
 import { adminOverview, getMe } from "@/lib/mantra/admin.functions";
@@ -114,6 +115,7 @@ function Dashboard() {
         </div>
 
         <LinkAccounts user={user} />
+        {user && <ReviewAsk />}
 
         {siteRole && (
           <section className="dash-admin" aria-label="Mantra site portal">

@@ -18,6 +18,7 @@ import { SiteNav } from "@/components/mantra/site-chrome";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { LinkedAvatar, useDisplayName } from "@/components/mantra/user-menu";
 import { VerificationPanel } from "@/components/mantra/verification-panel";
+import { MyReviewSetting } from "@/components/mantra/reviews";
 import { TermsSheet } from "@/components/mantra/terms-sheet";
 import { Checkbox, confirmed } from "@/components/mantra/blocks";
 import { ErrorNote, Spinner } from "@/components/mantra/ui";
@@ -140,6 +141,8 @@ function SettingsPage() {
                 </Link>
               </div>
             </section>
+
+            <MyReviewSetting />
 
             <section className="settings-group">
               <h2 className="settings-title">Account</h2>

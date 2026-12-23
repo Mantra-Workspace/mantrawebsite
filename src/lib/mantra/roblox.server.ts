@@ -160,3 +160,41 @@ export async function fetchUserByName(username: string) {
   const body = (await res.json()) as { data: { id: number; name: string; displayName: string }[] };
   return body.data[0] ?? null;
 }
+
+// ------------------------------------------------------------------ games
+export interface RobloxGame {
+  universeId: number;
+  placeId: number;
+  name: string;
+}
+
+/** The public games of a group, most visited first. */
+export async function fetchGroupGames(groupId: string): Promise<RobloxGame[]> {
+  type Page = {
+    data: { id: number; name: string; rootPlace: { id: number } | null; placeVisits: number }[];
+  };
+  const page = await getJson<Page>(
+    `https://games.roblox.com/v2/groups/${groupId}/gamesV2?accessFilter=2&limit=50&sortOrder=Desc`,
+  );
+  return page.data
+    .filter((g) => g.rootPlace)
+    .sort((a, b) => b.placeVisits - a.placeVisits)
+    .map((g) => ({ universeId: g.id, placeId: g.rootPlace!.id, name: g.name.slice(0, 100) }));
+}
+
+/** Finds a game from the number in its link. */
+export async function fetchGameByPlace(placeId: string): Promise<RobloxGame> {
+  const { universeId } = await getJson<{ universeId: number | null }>(
+    `https://apis.roblox.com/universes/v1/places/${placeId}/universe`,
+  );
+  if (!universeId) throw new Error("That Roblox game could not be found.");
+  const games = await getJson<{ data: { id: number; rootPlaceId: number; name: string }[] }>(
+    `https://games.roblox.com/v1/games?universeIds=${universeId}`,
+  );
+  const g = games.data[0];
+  return {
+    universeId,
+    placeId: g?.rootPlaceId ?? Number(placeId),
+    name: (g?.name ?? "Roblox game").slice(0, 100),
+  };
+}

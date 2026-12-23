@@ -492,7 +492,7 @@ export function TeamTab() {
   );
 }
 
-type Account = {
+export type Account = {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
@@ -500,7 +500,7 @@ type Account = {
 };
 
 /** Search accounts that have signed in to Mantra. */
-function AccountPicker({
+export function AccountPicker({
   onPick,
   exclude,
 }: {
@@ -558,7 +558,7 @@ function AccountPicker({
         <p className="muted">
           {query || !(q.data ?? []).length
             ? "No accounts match. They need to sign in to Mantra once first."
-            : "Everyone who has signed in is already on the team page."}
+            : "Everyone who has signed in is already in the list."}
         </p>
       )}
     </div>
