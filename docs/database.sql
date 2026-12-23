@@ -3216,3 +3216,62 @@ revoke execute on function public.mantra_game_presence(text, bigint, bigint, tex
 grant execute on function public.mantra_game_presence(text, bigint, bigint, text, text, int, jsonb, boolean) to anon, authenticated, service_role;
 
 commit;
+
+-- v20: Interviews for the Mantra team. An admin adds a person, they read the guides, take an exam and
+-- answer example tickets, and an admin sets the score. The bot gives and takes the Discord roles.
+begin;
+
+-- The guides, questions and example tickets per department. No row means the built-in ones.
+create table if not exists public.interview_content (
+  department text primary key check (department in ('staff', 'moderator')),
+  content jsonb not null,
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.interviews (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  department text not null check (department in ('staff', 'moderator')),
+  name text not null check (char_length(name) between 1 and 60),
+  avatar_url text,
+  discord_id text not null,
+  status text not null default 'training'
+    check (status in ('training', 'waiting', 'passed', 'failed', 'stopped')),
+  attempt int not null default 1,
+  docs_read text[] not null default '{}',
+  -- What they were asked and what they answered, kept as it was when they handed it in.
+  exam jsonb,
+  exam_score int check (exam_score between 0 and 100),
+  exam_at timestamptz,
+  tickets jsonb,
+  tickets_at timestamptz,
+  score int check (score between 0 and 100),
+  feedback text check (char_length(feedback) <= 1000),
+  added_by uuid references auth.users(id) on delete set null,
+  added_by_name text,
+  decided_by_name text,
+  decided_at timestamptz,
+  -- For the bot: roles still to change, how that went, and what to message them about.
+  role_state text not null default 'pending' check (role_state in ('pending', 'running', 'done', 'failed')),
+  role_message text,
+  tell text check (tell in ('added', 'again', 'result')),
+  created_at timestamptz not null default now()
+);
+-- One running interview per person.
+create unique index if not exists interviews_running_idx on public.interviews(user_id)
+  where status in ('training', 'waiting');
+create index if not exists interviews_user_idx on public.interviews(user_id, created_at desc);
+create index if not exists interviews_roles_idx on public.interviews(role_state) where role_state = 'pending';
+
+do $$
+declare t text;
+begin
+  foreach t in array array['interview_content', 'interviews'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+  end loop;
+end $$;
+
+commit;

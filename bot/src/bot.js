@@ -12,6 +12,7 @@ import { buildRankRoles } from './rankroles.js';
 import { startPush } from './push.js';
 import { startPlanRefresh } from './plans.js';
 import { syncDiscordStaff } from './staff.js';
+import { interviewJoin, startInterviews } from './interviews.js';
 import { sessionPost, staffOfWeekCard, startAdonisLogs, startAutomations } from './automations.js';
 
 // One process runs the main Mantra bot plus any workspace's own bot (Pro and Ultra).
@@ -94,6 +95,7 @@ function createBot({ token, workspaceId = null }) {
 
   client.on(Events.GuildMemberAdd, async (member) => {
     if (!handles(member.guild.id)) return;
+    interviewJoin(member).catch(() => {});
     const ws = await workspaceForGuild(member.guild.id).catch(() => null);
     if (!ws || ws.suspended_at) return;
     if (ws.welcome_enabled && ws.welcome_channel_id) {
@@ -352,6 +354,7 @@ main.once(Events.ClientReady, async () => {
   startPlanRefresh();
   startAutomations(clientFor);
   startAdonisLogs(clientFor);
+  startInterviews(clientFor).catch((e) => console.error('interviews', e.message));
   startPush().catch((e) => console.error('Push:', e.message));
   const dbProblem = await checkDatabase().catch((e) => String(e));
   console.log(dbProblem ? `Database: NOT CONNECTED. ${dbProblem}` : 'Database: connected');

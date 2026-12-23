@@ -51,6 +51,8 @@ export function AgreeSheet({
   onDone,
   onClose,
   closeLabel = "Not now",
+  agreeLabel = "I've read this and agree",
+  readOnly = false,
 }: {
   from: string;
   icon?: string | null;
@@ -62,6 +64,9 @@ export function AgreeSheet({
   onDone?: () => void;
   onClose: () => void;
   closeLabel?: string;
+  agreeLabel?: string;
+  /** Just to read it again: no button to agree. */
+  readOnly?: boolean;
 }) {
   const [at, setAt] = useState(agreedAt ?? null);
   const [read, setRead] = useState(!!agreedAt);
@@ -122,22 +127,24 @@ export function AgreeSheet({
           <DocBody text={text} />
         </div>
         {error && <p className="terms-error">{error}</p>}
-        <button
-          type="button"
-          className={`blk-btn blk-btn-block terms-agree ${at ? "is-done" : ""}`}
-          disabled={busy || !!at || !read}
-          onClick={() => void agree()}
-        >
-          {at
-            ? `Agreed ${fmt(at)}`
-            : busy
-              ? "One moment…"
-              : read
-                ? "I've read this and agree"
-                : "Read to the end first"}
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className={`blk-btn blk-btn-block terms-agree ${at ? "is-done" : ""}`}
+            disabled={busy || !!at || !read}
+            onClick={() => void agree()}
+          >
+            {at
+              ? `Agreed ${fmt(at)}`
+              : busy
+                ? "One moment…"
+                : read
+                  ? agreeLabel
+                  : "Read to the end first"}
+          </button>
+        )}
         <button type="button" className="pin-sheet-cancel" onClick={onClose}>
-          {agreedAt ? "Close" : closeLabel}
+          {agreedAt || readOnly ? "Close" : closeLabel}
         </button>
       </div>
     </div>,

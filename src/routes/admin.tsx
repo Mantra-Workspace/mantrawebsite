@@ -35,6 +35,7 @@ import {
   UsersRound,
   LayoutDashboard,
   MessageSquareQuote,
+  GraduationCap,
 } from "lucide-react";
 import {
   LegalTab,
@@ -45,6 +46,8 @@ import {
   TeamTab,
 } from "@/components/mantra/admin-site";
 import { ReviewsTab } from "@/components/mantra/reviews";
+import { InterviewsTab } from "@/components/mantra/interviews-admin";
+import { adminInterviews } from "@/lib/mantra/interviews.functions";
 import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { SiteNav } from "@/components/mantra/site-chrome";
@@ -136,6 +139,7 @@ type Tab =
   | "overview"
   | "adminhome"
   | "ranks"
+  | "interviews"
   | "staffhome"
   | "support"
   | "modhome"
@@ -176,6 +180,12 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
     hint: "Add, promote or remove people",
     text: "Who is on the Mantra team, and what each rank can do.",
     icon: UsersRound,
+  },
+  interviews: {
+    label: "Interviews",
+    hint: "Train and test new team members",
+    text: "Add someone to a department. They read the guides, take the exam and answer example tickets, and you set the score.",
+    icon: GraduationCap,
   },
   staffhome: {
     label: "Home",
@@ -352,6 +362,7 @@ const needs: Record<Tab, SiteCan> = {
   inquiries: "inquiries",
   ranks: "ranks",
   adminhome: "admin",
+  interviews: "admin",
   site: "admin",
   modbot: "admin",
   mantra: "admin",
@@ -472,6 +483,7 @@ const PORTALS: {
     icon: Settings2,
     tabs: [
       "adminhome",
+      "interviews",
       "ranks",
       "site",
       "modbot",
@@ -646,6 +658,7 @@ function PortalPage() {
             {current === "overview" && isMod && <Overview />}
             {current === "adminhome" && <AdminHomeTab onOpen={setTab} />}
             {current === "ranks" && <TeamRanksTab />}
+            {current === "interviews" && <InterviewsTab />}
             {current === "support" && <SupportTab accounts={accounts} />}
             {current === "modbot" && <ModBotTab />}
             {current === "updates" && <UpdatesTab />}
@@ -918,6 +931,8 @@ function AdminHomeTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
     queryFn: () => loadInquiries(),
   });
   const setup = useQuery({ queryKey: ["admin", "setup"], queryFn: () => loadSetup() });
+  const loadInterviews = useServerFn(adminInterviews);
+  const interviews = useQuery({ queryKey: ["admin-interviews"], queryFn: () => loadInterviews() });
   const failed = stats.error ?? asks.error ?? setup.error;
   return (
     <>
@@ -927,6 +942,17 @@ function AdminHomeTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
         <Todo
           clear="Nothing on the site needs you right now."
           items={[
+            {
+              key: "interviews",
+              icon: GraduationCap,
+              label: "Trainings to mark",
+              text: "Read their answers and send the result",
+              // The rest of the page still works when this one can't load.
+              value: interviews.error
+                ? 0
+                : interviews.data?.interviews.filter((i) => i.status === "waiting").length,
+              onPick: () => onOpen("interviews"),
+            },
             {
               key: "setup",
               icon: Settings2,
@@ -955,20 +981,22 @@ function AdminHomeTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
         />
       )}
       <div className="admin-tasks">
-        {[{ label: "People", tabs: ["ranks", "people"] as Tab[] }, ...GROUPS].map((g) => (
-          <section key={g.label} className="card">
-            <h2>{g.label}</h2>
-            {g.tabs.map((t) => (
-              <button key={t} type="button" onClick={() => onOpen(t)}>
-                <span>
-                  <strong>{TAB[t].label}</strong>
-                  <small>{TAB[t].hint}</small>
-                </span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            ))}
-          </section>
-        ))}
+        {[{ label: "People", tabs: ["interviews", "ranks", "people"] as Tab[] }, ...GROUPS].map(
+          (g) => (
+            <section key={g.label} className="card">
+              <h2>{g.label}</h2>
+              {g.tabs.map((t) => (
+                <button key={t} type="button" onClick={() => onOpen(t)}>
+                  <span>
+                    <strong>{TAB[t].label}</strong>
+                    <small>{TAB[t].hint}</small>
+                  </span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              ))}
+            </section>
+          ),
+        )}
       </div>
     </>
   );

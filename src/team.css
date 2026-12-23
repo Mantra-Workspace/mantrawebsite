@@ -1540,3 +1540,279 @@ button.review-ask {
 .review-line .row-actions {
   justify-content: flex-start;
 }
+
+/* ------------------------------------------------------------ interviews */
+.iv-page {
+  max-width: 820px;
+}
+.iv-page > * + * {
+  margin-top: 20px;
+}
+.iv-page .iv-head h1 {
+  margin: 4px 0 20px;
+  font-size: clamp(30px, 5vw, 42px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+.iv-page .card {
+  border: 1px solid var(--m-line);
+  background: var(--m-panel);
+}
+.iv-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--m-muted);
+}
+.iv-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.iv-steps b {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+}
+.iv-steps .is-now {
+  color: var(--m-text);
+  font-weight: 700;
+}
+.iv-docs,
+.iv-question,
+.iv-end,
+.iv-sheet,
+.iv-marked {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+}
+.iv-docs h3 {
+  margin-top: 10px;
+}
+.iv-rows button,
+.iv-list button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--m-line);
+  background: none;
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.iv-rows strong {
+  flex: 1;
+  min-width: 0;
+}
+.iv-rows b,
+.iv-rows small,
+.iv-list small {
+  color: var(--m-muted);
+}
+.iv-rows button:hover strong,
+.iv-list button:hover strong {
+  text-decoration: underline;
+}
+.iv-list .list-grow {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.iv-list .bad,
+.iv-one .bad {
+  color: var(--m-red);
+}
+.iv-one .good {
+  color: var(--m-green);
+}
+.iv-options {
+  display: grid;
+  gap: 10px;
+}
+.iv-options label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.iv-options .is-picked {
+  border-color: var(--m-text);
+}
+.iv-page .iv-options input[type="radio"],
+.iv-editor .iv-answers input[type="radio"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  accent-color: var(--m-text);
+}
+.iv-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+.iv-end {
+  justify-items: center;
+  padding: 44px 28px;
+  text-align: center;
+}
+.iv-end blockquote {
+  margin: 8px 0 0;
+  padding: 16px 20px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.iv-end cite {
+  display: block;
+  margin-top: 8px;
+  color: var(--m-muted);
+  font-style: normal;
+}
+.iv-score {
+  font-size: 56px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.iv-ticket {
+  display: grid;
+  gap: 16px;
+}
+.iv-ticket .msg p,
+.iv-marked .msg p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.iv-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.iv-pick button {
+  display: grid;
+  gap: 4px;
+  padding: 22px;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: none;
+  color: var(--m-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.iv-pick button:hover {
+  border-color: var(--m-text);
+}
+.iv-pick small {
+  color: var(--m-muted);
+}
+.iv-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 24px;
+}
+.iv-who .list-grow {
+  flex: 1 1 240px;
+}
+.iv-who p {
+  margin: 4px 0 0;
+}
+.iv-sheet ol {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iv-sheet li > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.iv-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.iv-marks button {
+  min-width: 40px;
+  height: 40px;
+  border: 1px solid var(--m-line);
+  border-radius: 10px;
+  background: none;
+  color: var(--m-text);
+  font: inherit;
+  cursor: pointer;
+}
+.iv-marks .is-picked {
+  border-color: var(--m-text);
+  background: var(--m-text);
+  color: var(--m-panel);
+}
+.iv-decide {
+  padding: 24px;
+}
+.iv-editor {
+  display: grid;
+  gap: 16px;
+}
+.iv-editor > .card {
+  padding: 22px 24px;
+}
+.iv-editor input[type="number"],
+.iv-decide input[type="number"] {
+  max-width: 120px;
+}
+.iv-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.iv-tools strong {
+  flex: 1;
+}
+.iv-answers {
+  display: grid;
+  gap: 8px;
+}
+.iv-answers > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.iv-answers > div > input:not([type="radio"]) {
+  flex: 1;
+  min-width: 0;
+}
+.iv-add {
+  justify-self: start;
+}
+@media (max-width: 560px) {
+  .iv-docs,
+  .iv-question,
+  .iv-sheet,
+  .iv-marked,
+  .iv-decide {
+    padding: 18px;
+  }
+}

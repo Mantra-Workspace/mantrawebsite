@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as InterviewRouteImport } from './routes/interview'
 import { Route as MantraRouteImport } from './routes/mantra'
 import { Route as ModCasesRouteImport } from './routes/mod-cases'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -93,6 +94,11 @@ const FeaturesRoute = FeaturesRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InterviewRoute = InterviewRouteImport.update({
+  id: '/interview',
+  path: '/interview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MantraRoute = MantraRouteImport.update({
@@ -323,6 +329,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
   '/help': typeof HelpRoute
+  '/interview': typeof InterviewRoute
   '/mantra': typeof MantraRoute
   '/mod-cases': typeof ModCasesRoute
   '/pricing': typeof PricingRoute
@@ -375,6 +382,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
   '/help': typeof HelpRoute
+  '/interview': typeof InterviewRoute
   '/mantra': typeof MantraRoute
   '/mod-cases': typeof ModCasesRoute
   '/pricing': typeof PricingRoute
@@ -427,6 +435,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
   '/help': typeof HelpRoute
+  '/interview': typeof InterviewRoute
   '/mantra': typeof MantraRoute
   '/mod-cases': typeof ModCasesRoute
   '/pricing': typeof PricingRoute
@@ -481,6 +490,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/features'
     | '/help'
+    | '/interview'
     | '/mantra'
     | '/mod-cases'
     | '/pricing'
@@ -533,6 +543,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/features'
     | '/help'
+    | '/interview'
     | '/mantra'
     | '/mod-cases'
     | '/pricing'
@@ -584,6 +595,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/features'
     | '/help'
+    | '/interview'
     | '/mantra'
     | '/mod-cases'
     | '/pricing'
@@ -637,6 +649,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   FeaturesRoute: typeof FeaturesRoute
   HelpRoute: typeof HelpRoute
+  InterviewRoute: typeof InterviewRoute
   MantraRoute: typeof MantraRoute
   ModCasesRoute: typeof ModCasesRoute
   PricingRoute: typeof PricingRoute
@@ -700,6 +713,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/interview': {
+      id: '/interview'
+      path: '/interview'
+      fullPath: '/interview'
+      preLoaderRoute: typeof InterviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mantra': {
@@ -1086,6 +1106,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   FeaturesRoute: FeaturesRoute,
   HelpRoute: HelpRoute,
+  InterviewRoute: InterviewRoute,
   MantraRoute: MantraRoute,
   ModCasesRoute: ModCasesRoute,
   PricingRoute: PricingRoute,
