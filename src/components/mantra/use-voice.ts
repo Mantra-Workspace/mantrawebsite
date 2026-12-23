@@ -18,6 +18,9 @@ export interface VoiceState {
   channelName: string;
   muted: boolean;
   deaf: boolean;
+  /** A host switched these off; only a host can switch them back on. */
+  hostMuted: boolean;
+  hostDeaf: boolean;
   /** What is cleaning up the microphone right now, which can differ from what was picked. */
   noise: NoiseMode;
   people: VoiceMember[];
@@ -28,6 +31,8 @@ const OFF: VoiceState = {
   channelName: "",
   muted: false,
   deaf: false,
+  hostMuted: false,
+  hostDeaf: false,
   noise: "off",
   people: [],
 };
@@ -49,6 +54,8 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
   const audio = useRef<HTMLDivElement | null>(null);
   /** Goes up on every join and leave, so an answer that comes back late is ignored. */
   const turn = useRef(0);
+  /** Whether the microphone was already off before deafening, to put it back the same way. */
+  const wasMuted = useRef(false);
   const passFn = useServerFn(joinVoice);
   const leaveFn = useServerFn(leaveVoice);
   const beatFn = useServerFn(voiceBeat);
@@ -60,6 +67,8 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
     setState((s) => ({
       ...s,
       muted: !r.localParticipant.isMicrophoneEnabled,
+      hostMuted: r.localParticipant.permissions?.canPublish === false,
+      hostDeaf: r.localParticipant.permissions?.canSubscribe === false,
       people: all.map((p) => ({
         id: p.identity,
         name: p.name || "Member",
@@ -100,6 +109,7 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
         echoCancellation: true,
         autoGainControl: true,
         noiseSuppression: got === "basic",
+        ...(sounds.current.mic ? { deviceId: sounds.current.mic } : {}),
       });
     if (room.current === r) setState((s) => ({ ...s, noise: got }));
   }, []);
@@ -148,14 +158,16 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
             echoCancellation: true,
             autoGainControl: true,
             noiseSuppression: want !== "off",
+            ...(sounds.current.mic ? { deviceId: sounds.current.mic } : {}),
           },
         });
         const E = lk.RoomEvent;
-        r.on(E.TrackSubscribed, (track) => {
+        r.on(E.TrackSubscribed, (track, _publication, who) => {
           if (track.kind !== lk.Track.Kind.Audio) return;
           const el = track.attach();
           el.muted = now.current.deaf;
           audio.current?.append(el);
+          who.setVolume(sounds.current.volumes[who.identity] ?? 1);
         })
           .on(E.TrackUnsubscribed, (track) => track.detach().forEach((el) => el.remove()))
           .on(E.ParticipantConnected, () => {
@@ -172,6 +184,27 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
           .on(E.TrackMuted, refresh)
           .on(E.TrackUnmuted, refresh)
           .on(E.TrackPublished, refresh)
+          .on(E.TrackUnpublished, refresh)
+          .on(E.LocalTrackUnpublished, refresh)
+          .on(E.ParticipantPermissionsChanged, (before, who) => {
+            if (who !== r.localParticipant) return;
+            const now = r.localParticipant.permissions;
+            const talk = now?.canPublish !== false;
+            const hear = now?.canSubscribe !== false;
+            if (talk !== (before?.canPublish !== false)) {
+              playSound(talk ? "unmute" : "mute", sounds.current);
+              // Their microphone stays off until they switch it on themselves.
+              if (talk) toast.success("A host unmuted you. Switch your microphone on to talk.");
+              else toast.error("A host muted you.");
+            }
+            if (hear !== (before?.canSubscribe !== false)) {
+              playSound(hear ? "undeafen" : "deafen", sounds.current);
+              if (hear) toast.success("A host undeafened you.");
+              else toast.error("A host deafened you.");
+            }
+            refresh();
+            changed.current();
+          })
           .on(E.Reconnecting, () => setState((s) => ({ ...s, status: "reconnecting" })))
           .on(E.Reconnected, () => setState((s) => ({ ...s, status: "on" })))
           .on(E.Disconnected, (reason) => {
@@ -180,7 +213,9 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
             toast.error(
               reason === lk.DisconnectReason.DUPLICATE_IDENTITY
                 ? "You joined voice somewhere else."
-                : "The voice connection was lost.",
+                : reason === lk.DisconnectReason.PARTICIPANT_REMOVED
+                  ? "A host took you out of voice."
+                  : "The voice connection was lost.",
             );
           });
         await r.connect(pass.url, pass.token);
@@ -195,7 +230,9 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
         changed.current();
         void r.startAudio().catch(() => {});
         try {
-          await r.localParticipant.setMicrophoneEnabled(true);
+          if (r.localParticipant.permissions?.canPublish === false)
+            toast.error("A host muted you. You can only listen.");
+          else await r.localParticipant.setMicrophoneEnabled(true);
           if (want === "krisp" && !stale()) await cleanUp(r, want);
         } catch {
           toast.error(
@@ -213,37 +250,72 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
   );
 
   const setMuted = useCallback(
-    async (muted: boolean) => {
+    async (muted: boolean, quiet = false) => {
       const r = room.current;
       if (!r) return;
+      if (!muted && r.localParticipant.permissions?.canPublish === false)
+        return void toast.error("A host muted you. Only a host can undo that.");
+      const first = !r.localParticipant.audioTrackPublications.size;
       try {
         await r.localParticipant.setMicrophoneEnabled(!muted);
+        // After listening in without a microphone, it still needs its noise removal.
+        if (!muted && first && sounds.current.noise === "krisp")
+          await cleanUp(r, "krisp");
         // Unmuting also means you want to hear people again.
         if (!muted && now.current.deaf) {
           audio.current?.querySelectorAll("audio").forEach((el) => (el.muted = false));
+          now.current = { ...now.current, deaf: false };
           setState((s) => ({ ...s, deaf: false }));
         }
+        if (!quiet) playSound(muted ? "mute" : "unmute", sounds.current);
       } catch {
         toast.error("Mantra can't use your microphone. Allow it in your browser.");
       }
       refresh();
       const id = now.current.channelId;
       if (id)
-        void beatFn({ data: { id: workspaceId, channelId: id, muted } })
+        void beatFn({
+          data: {
+            id: workspaceId,
+            channelId: id,
+            muted: !r.localParticipant.isMicrophoneEnabled,
+            deafened: now.current.deaf,
+          },
+        })
           .then(() => changed.current())
           .catch(() => {});
     },
-    [beatFn, refresh, workspaceId],
+    [beatFn, cleanUp, refresh, workspaceId],
   );
 
+  /** Deafen: hear nobody, and nobody hears you. Undoing it puts your microphone back as it was. */
   const setDeaf = useCallback(
     async (deaf: boolean) => {
+      const r = room.current;
+      if (!r) return;
+      if (deaf) wasMuted.current = !r.localParticipant.isMicrophoneEnabled;
       audio.current?.querySelectorAll("audio").forEach((el) => (el.muted = deaf));
+      now.current = { ...now.current, deaf };
       setState((s) => ({ ...s, deaf }));
-      if (deaf) await setMuted(true);
+      playSound(deaf ? "deafen" : "undeafen", sounds.current);
+      const listenOnly = r.localParticipant.permissions?.canPublish === false;
+      await setMuted(deaf || wasMuted.current || listenOnly, true);
     },
     [setMuted],
   );
+
+  const setMic = useCallback(async (deviceId: string) => {
+    try {
+      await room.current?.switchActiveDevice("audioinput", deviceId || "default");
+    } catch {
+      toast.error("That microphone could not be used.");
+    }
+  }, []);
+
+  /** Only changes how loud someone is for you. */
+  const setVolume = useCallback((who: string, volume: number) => {
+    room.current?.remoteParticipants.get(who)?.setVolume(volume);
+  }, []);
 
   const setNoise = useCallback(
     async (mode: NoiseMode) => {
@@ -259,7 +331,9 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
     let missed = 0;
     const t = window.setInterval(() => {
       const muted = !room.current?.localParticipant.isMicrophoneEnabled;
-      beatFn({ data: { id: workspaceId, channelId: live, muted } }).then(
+      beatFn({
+        data: { id: workspaceId, channelId: live, muted, deafened: now.current.deaf },
+      }).then(
         () => (missed = 0),
         () => ++missed >= 2 && void leave(),
       );
@@ -280,6 +354,6 @@ export function useVoice(workspaceId: string, settings: SoundSettings, onChange:
     };
   }, [leave]);
 
-  return { state, join, leave, setMuted, setDeaf, setNoise };
+  return { state, join, leave, setMuted, setDeaf, setNoise, setMic, setVolume };
 }
 export type Voice = ReturnType<typeof useVoice>;

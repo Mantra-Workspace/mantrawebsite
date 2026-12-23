@@ -7,6 +7,7 @@ import {
   BellRing,
   CornerUpLeft,
   Hash,
+  HeadphoneOff,
   Lock,
   MicOff,
   MessageCircle,
@@ -15,6 +16,7 @@ import {
   Search,
   Send,
   Settings2,
+  Shield,
   Trash2,
   Volume2,
   X,
@@ -33,6 +35,7 @@ import {
 import { Select } from "@/components/mantra/controls";
 import { confirmed } from "@/components/mantra/blocks";
 import { useChat } from "@/components/mantra/chat-context";
+import { ModerationModal, PersonSheet, type Who } from "@/components/mantra/channel-mod";
 import { SoundSettingsModal } from "@/components/mantra/sound-settings";
 import { pieces, typingName } from "@/lib/mantra/chat-text";
 import {
@@ -45,6 +48,7 @@ import {
   openDm,
   saveChannel,
   sendMessage,
+  type ChannelLimit,
   type ChatChannel,
   type ChatMessage,
   type NotifyLevel,
@@ -76,6 +80,8 @@ function ChatPage() {
   const [editing, setEditing] = useState<Partial<ChatChannel> | null>(null);
   const [writing, setWriting] = useState(false);
   const [sounds, setSounds] = useState(false);
+  const [moderating, setModerating] = useState(false);
+  const [person, setPerson] = useState<Who | null>(null);
   const [peek, setPeek] = useState(false);
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -196,15 +202,27 @@ function ChatPage() {
                 </>
               )}
             </div>
+            {o.canManage && (
+              <button type="button" className="talk-sounds" onClick={() => setModerating(true)}>
+                <Shield size={16} /> Moderation
+                {o.limits.length > 0 && <span className="talk-count">{o.limits.length}</span>}
+              </button>
+            )}
             <button type="button" className="talk-sounds" onClick={() => setSounds(true)}>
-              <BellRing size={16} /> Sounds and notifications
+              <BellRing size={16} /> Voice and sounds
             </button>
           </aside>
         )}
         {(!narrow || !showList) && (
           <section className="talk-main">
             {current?.kind === "voice" ? (
-              <VoiceRoom ch={current} ready={o.voiceReady} onBack={() => pick(undefined)} />
+              <VoiceRoom
+                ch={current}
+                ready={o.voiceReady}
+                until={o.myLimit?.until ?? null}
+                onPerson={setPerson}
+                onBack={() => pick(undefined)}
+              />
             ) : current || peeked ? (
               <Conversation
                 key={current?.id ?? peeked!.id}
@@ -213,6 +231,8 @@ function ChatPage() {
                 title={current?.name ?? peeked!.names.join(" and ")}
                 me={o.me}
                 tidy={o.canManage}
+                limit={o.myLimit}
+                onPerson={setPerson}
                 onBack={() => pick(undefined)}
               />
             ) : (
@@ -255,6 +275,16 @@ function ChatPage() {
           }}
         />
       )}
+      {moderating && (
+        <ModerationModal
+          onClose={() => setModerating(false)}
+          onPerson={(who) => {
+            setModerating(false);
+            setPerson(who);
+          }}
+        />
+      )}
+      {person && <PersonSheet key={person.id} who={person} onClose={() => setPerson(null)} />}
       <SoundSettingsModal open={sounds} onClose={() => setSounds(false)} />
     </div>
   );
@@ -369,7 +399,7 @@ function VoiceRow({
         <div key={v.id} className="talk-in-voice">
           <Avatar name={v.name} src={v.avatar} size={20} />
           <span>{v.name}</span>
-          {v.muted && <MicOff size={13} aria-label="Muted" />}
+          <VoiceMarks v={v} size={13} />
         </div>
       ))}
     </>
@@ -377,13 +407,54 @@ function VoiceRow({
 }
 
 // ------------------------------------------------------------------ voice
-function VoiceRoom({ ch, ready, onBack }: { ch: ChatChannel; ready: boolean; onBack: () => void }) {
-  const { voice } = useChat();
+/** Muted or deafened. Red when a host did it. */
+function VoiceMarks({
+  v,
+  size,
+}: {
+  v: { muted: boolean; deafened: boolean; hostMuted: boolean; hostDeafened: boolean };
+  size: number;
+}) {
+  const deaf = v.deafened || v.hostDeafened;
+  return (
+    <>
+      {(v.muted || v.hostMuted) && (
+        <MicOff
+          size={size}
+          className={v.hostMuted ? "bad-text" : ""}
+          aria-label={v.hostMuted ? "Muted by a host" : "Muted"}
+        />
+      )}
+      {deaf && (
+        <HeadphoneOff
+          size={size}
+          className={v.hostDeafened ? "bad-text" : ""}
+          aria-label={v.hostDeafened ? "Deafened by a host" : "Deafened"}
+        />
+      )}
+    </>
+  );
+}
+
+function VoiceRoom({
+  ch,
+  ready,
+  until,
+  onPerson,
+  onBack,
+}: {
+  ch: ChatChannel;
+  ready: boolean;
+  until: string | null;
+  onPerson: (who: Who) => void;
+  onBack: () => void;
+}) {
+  const { voice, overview } = useChat();
   const s = voice.state;
   const here = s.channelId === ch.id;
   const people =
     here && s.people.length ? s.people : ch.voice.map((v) => ({ ...v, speaking: false }));
-  const face = new Map(ch.voice.map((v) => [v.id, v.avatar]));
+  const known = new Map(ch.voice.map((v) => [v.id, v]));
   const full = !here && ch.userLimit > 0 && ch.voice.length >= ch.userLimit;
   return (
     <>
@@ -399,15 +470,31 @@ function VoiceRoom({ ch, ready, onBack }: { ch: ChatChannel; ready: boolean; onB
       <div className="voice-room">
         {people.length ? (
           <ul className="voice-people">
-            {people.map((p) => (
-              <li key={p.id} className={p.speaking ? "is-speaking" : ""}>
-                <Avatar name={p.name} src={face.get(p.id) ?? null} size={72} />
-                <span>
-                  {p.name}
-                  {p.muted && <MicOff size={14} aria-label="Muted" />}
-                </span>
-              </li>
-            ))}
+            {people.map((p) => {
+              const k = known.get(p.id);
+              const own = p.id === overview?.me;
+              const marks = {
+                muted: p.muted,
+                deafened: own && here ? s.deaf : !!k?.deafened,
+                hostMuted: own && here ? s.hostMuted : !!k?.hostMuted,
+                hostDeafened: own && here ? s.hostDeaf : !!k?.hostDeafened,
+              };
+              return (
+                <li key={p.id} className={p.speaking ? "is-speaking" : ""}>
+                  <button
+                    type="button"
+                    disabled={own || (!here && !overview?.canManage)}
+                    onClick={() => onPerson({ id: p.id, name: p.name, avatar: k?.avatar ?? null })}
+                  >
+                    <Avatar name={p.name} src={k?.avatar ?? null} size={72} />
+                    <span>
+                      <b title={p.name}>{p.name}</b>
+                      <VoiceMarks v={marks} size={14} />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="voice-quiet">Nobody is here yet.</p>
@@ -416,6 +503,8 @@ function VoiceRoom({ ch, ready, onBack }: { ch: ChatChannel; ready: boolean; onB
           <p className="voice-note">
             Voice isn't switched on yet. It works as soon as the Mantra team connects it.
           </p>
+        ) : until ? (
+          <p className="voice-note">A host timed you out until {dayAndClock(until)}.</p>
         ) : here ? (
           <button
             type="button"
@@ -451,6 +540,10 @@ const dayLabel = (iso: string) => {
   if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
   return d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
 };
+const dayAndClock = (iso: string) =>
+  dayLabel(iso) === "Today" ? clock(iso) : `${clock(iso)} on ${dayLabel(iso)}`;
+const slowText = (s: number) =>
+  s < 60 ? `${s} seconds` : s === 60 ? "minute" : s < 3600 ? `${s / 60} minutes` : "hour";
 const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
@@ -460,6 +553,8 @@ function Conversation({
   title,
   me,
   tidy,
+  limit,
+  onPerson,
   onBack,
 }: {
   channelId: string;
@@ -468,6 +563,8 @@ function Conversation({
   title: string;
   me: string;
   tidy: boolean;
+  limit: ChannelLimit | null;
+  onPerson: (who: Who) => void;
   onBack: () => void;
 }) {
   const chat = useChat();
@@ -567,7 +664,16 @@ function Conversation({
         </button>
         <div>
           <h2>{ch && ch.kind === "text" ? `#${title}` : title}</h2>
-          {ch?.topic && <p>{ch.topic}</p>}
+          {ch && (ch.topic || ch.slowSeconds > 0) && (
+            <p>
+              {[
+                ch.topic,
+                ch.slowSeconds > 0 && `Slow mode: one message every ${slowText(ch.slowSeconds)}`,
+              ]
+                .filter(Boolean)
+                .join(". ")}
+            </p>
+          )}
           {isDm && (
             <p>
               {ch
@@ -722,6 +828,17 @@ function Conversation({
                             <Pencil size={14} />
                           </button>
                         )}
+                        {tidy && !mine && m.author_id && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            aria-label={`Moderate ${m.author_name}`}
+                            title="Moderate"
+                            onClick={() => onPerson({ id: m.author_id!, name: m.author_name })}
+                          >
+                            <Shield size={14} />
+                          </button>
+                        )}
                         {(mine || (tidy && !isDm)) && (
                           <button
                             type="button"
@@ -767,7 +884,11 @@ function Conversation({
             }}
           />
         ) : (
-          <p className="talk-readonly">Only hosts can write here.</p>
+          <p className="talk-readonly">
+            {limit?.until && !isDm
+              ? `A host timed you out until ${dayAndClock(limit.until)}. ${limit.reason ?? ""}`
+              : "Only hosts can write here."}
+          </p>
         ))}
     </>
   );
@@ -947,6 +1068,7 @@ function ChannelForm({
   const [minRole, setMinRole] = useState(start.minRole ?? "staff");
   const [readOnly, setReadOnly] = useState(start.readOnly ?? false);
   const [limit, setLimit] = useState(String(start.userLimit ?? 0));
+  const [slow, setSlow] = useState(String(start.slowSeconds ?? 0));
   const save = useMutation({
     mutationFn: () =>
       saveFn({
@@ -959,6 +1081,7 @@ function ChannelForm({
           minRole,
           readOnly,
           userLimit: Number(limit),
+          slowSeconds: voice ? 0 : Number(slow),
         },
       }),
     onSuccess: (r) => {
@@ -1028,13 +1151,36 @@ function ChannelForm({
             />
           </Field>
         ) : (
-          <div className="switch-line">
-            <span>
-              <strong>Only hosts can write</strong>
-              <small>Everyone else can read. Good for rules or news.</small>
-            </span>
-            <Toggle label="Only hosts can write" checked={readOnly} onChange={setReadOnly} />
-          </div>
+          <>
+            <Field
+              label="Slow mode"
+              hint="How long people wait between messages. Not for hosts."
+              block
+            >
+              <Select
+                label="Slow mode"
+                value={slow}
+                searchable={false}
+                onChange={setSlow}
+                options={[
+                  { value: "0", label: "Off" },
+                  { value: "5", label: "5 seconds" },
+                  { value: "10", label: "10 seconds" },
+                  { value: "30", label: "30 seconds" },
+                  { value: "60", label: "1 minute" },
+                  { value: "300", label: "5 minutes" },
+                  { value: "3600", label: "1 hour" },
+                ]}
+              />
+            </Field>
+            <div className="switch-line">
+              <span>
+                <strong>Only hosts can write</strong>
+                <small>Everyone else can read. Good for rules or news.</small>
+              </span>
+              <Toggle label="Only hosts can write" checked={readOnly} onChange={setReadOnly} />
+            </div>
+          </>
         )}
         <div className="form-actions">
           {start.id && (

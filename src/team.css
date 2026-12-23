@@ -423,19 +423,41 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 28px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.voice-people li {
+.voice-people li > button {
   display: grid;
   justify-items: center;
   gap: 10px;
-  width: 104px;
+  width: 140px;
+  padding: 12px 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--m-text);
+  font: inherit;
   text-align: center;
+  cursor: pointer;
 }
-.voice-people li > span:last-child {
+.voice-people li > button:hover:not(:disabled) {
+  background: rgb(var(--tc-000000) / 0.04);
+}
+.voice-people li > button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.voice-people li > button > span:last-child svg {
+  flex: none;
+}
+.voice-people li > button b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-people li > button > span:last-child {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -547,9 +569,14 @@
 }
 .sound-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) 150px auto;
   align-items: center;
   gap: 8px;
+  font-size: 14.5px;
+}
+.sound-list {
+  display: grid;
+  gap: 6px;
 }
 .sound-form input[type="range"] {
   width: 100%;
@@ -1104,4 +1131,56 @@
 .modal .copy-search input:not([type="checkbox"]):not([type="color"]):focus {
   box-shadow: none;
   outline: 0;
+}
+
+/* ------------------------------------------------------------ moderating channels */
+.person-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.person-sheet input[type="range"] {
+  width: 100%;
+  padding: 0;
+  accent-color: var(--m-text);
+}
+.person-timeout {
+  display: grid;
+  gap: 16px;
+}
+.person-note {
+  margin: 0;
+  color: var(--m-muted);
+  overflow-wrap: anywhere;
+}
+.mod-lists h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.mod-lists h3:not(:first-child) {
+  margin-top: 24px;
+}
+.mod-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--m-line);
+}
+.mod-line > span:not(.avatar) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.mod-line strong {
+  font-size: 14.5px;
+}
+.mod-line small {
+  color: var(--m-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.mod-line .mod-detail {
+  color: var(--m-text);
 }

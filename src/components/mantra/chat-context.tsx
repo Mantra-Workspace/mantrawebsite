@@ -100,6 +100,17 @@ export function ChatProvider({
     [navigate, workspaceId],
   );
 
+  // A host moved me to another voice channel: follow.
+  const moveTo = q.data?.moveTo ?? null;
+  const { join } = voice;
+  const inVoice = voice.state.status === "on" ? voice.state.channelId : null;
+  const moveName = q.data?.channels.find((c) => c.id === moveTo)?.name;
+  useEffect(() => {
+    if (!moveTo || !moveName || !inVoice || moveTo === inVoice) return;
+    toast(`A host moved you to ${moveName}.`);
+    void join({ id: moveTo, name: moveName });
+  }, [moveTo, moveName, inVoice, join]);
+
   // Compare with what was there before: only messages that came in since then make a noise.
   const seen = useRef<Map<string, string> | null>(null);
   useEffect(() => {
@@ -257,22 +268,22 @@ export function VoiceBar({ phone = false }: { phone?: boolean }) {
           className={`icon-btn ${s.muted ? "is-cut" : ""}`}
           aria-pressed={s.muted}
           aria-label={s.muted ? "Unmute" : "Mute"}
-          title={s.muted ? "Unmute" : "Mute"}
-          disabled={s.status !== "on"}
+          title={s.hostMuted ? "A host muted you" : s.muted ? "Unmute" : "Mute"}
+          disabled={s.status !== "on" || s.hostMuted}
           onClick={() => void voice.setMuted(!s.muted)}
         >
           {s.muted ? <MicOff size={17} /> : <Mic size={17} />}
         </button>
         <button
           type="button"
-          className={`icon-btn ${s.deaf ? "is-cut" : ""}`}
+          className={`icon-btn ${s.deaf || s.hostDeaf ? "is-cut" : ""}`}
           aria-pressed={s.deaf}
-          aria-label={s.deaf ? "Hear people again" : "Stop hearing people"}
-          title={s.deaf ? "Hear people again" : "Stop hearing people"}
-          disabled={s.status !== "on"}
+          aria-label={s.deaf ? "Undeafen" : "Deafen"}
+          title={s.hostDeaf ? "A host deafened you" : s.deaf ? "Undeafen" : "Deafen"}
+          disabled={s.status !== "on" || s.hostDeaf}
           onClick={() => void voice.setDeaf(!s.deaf)}
         >
-          {s.deaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
+          {s.deaf || s.hostDeaf ? <HeadphoneOff size={17} /> : <Headphones size={17} />}
         </button>
         <button
           type="button"

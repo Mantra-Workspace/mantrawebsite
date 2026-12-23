@@ -3056,3 +3056,52 @@ revoke execute on function public.mantra_game_attendance(text, bigint, text, tex
 grant execute on function public.mantra_game_attendance(text, bigint, text, text, jsonb) to anon, authenticated, service_role;
 
 commit;
+
+-- v18: Moderation for channels. Hosts can mute or deafen someone in voice, take them out, move them,
+-- or time them out from every channel. Slow mode, and a log of what hosts did.
+begin;
+
+alter table public.channels
+  add column if not exists slow_seconds int not null default 0 check (slow_seconds between 0 and 3600);
+alter table public.voice_presence
+  add column if not exists deafened boolean not null default false,
+  add column if not exists move_to uuid references public.channels(id) on delete set null;
+
+-- What a host has switched off for someone. One row per person per workspace.
+create table if not exists public.channel_limits (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  voice_muted boolean not null default false,
+  voice_deafened boolean not null default false,
+  timeout_until timestamptz,
+  reason text check (char_length(reason) <= 300),
+  by_name text,
+  updated_at timestamptz not null default now(),
+  primary key (workspace_id, user_id)
+);
+
+create table if not exists public.channel_actions (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
+  name text not null,
+  action text not null,
+  detail text,
+  by_id uuid references auth.users(id) on delete set null,
+  by_name text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists channel_actions_ws_idx on public.channel_actions(workspace_id, created_at desc);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['channel_limits', 'channel_actions'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+  end loop;
+end $$;
+
+commit;

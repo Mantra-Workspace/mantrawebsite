@@ -130,12 +130,17 @@ describe("voice pass", () => {
     }),
   );
   it("is short, for one room, and only for a microphone", async () => {
-    const { token } = await voicePass("mantra-1", "me", "Zoë", 1_000_000);
+    const { token } = await voicePass("mantra-1", "me", "Zoë", undefined, 1_000_000);
     const body = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"));
-    expect(body).toMatchObject({ iss: "key", sub: "me", name: "Zoë", exp: 1300 });
+    expect(body).toMatchObject({ iss: "key", sub: "me", name: "Zoë", exp: 1090 });
     expect(body.video).toMatchObject({ room: "mantra-1", canPublishSources: ["microphone"] });
     expect(body.video.roomAdmin).toBeUndefined();
     expect(token).not.toContain("secret");
+  });
+  it("leaves out what a host switched off", async () => {
+    const { token } = await voicePass("r", "me", "Sam", { talk: false, hear: true });
+    const body = JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString("utf8"));
+    expect(body.video).toMatchObject({ canPublish: false, canSubscribe: true });
   });
   it("refuses an unprotected address or a missing key", async () => {
     process.env["LIVEKIT_URL"] = "ws://voice.example";

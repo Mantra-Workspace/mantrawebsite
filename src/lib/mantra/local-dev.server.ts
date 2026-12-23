@@ -626,6 +626,8 @@ function seed(): Db {
     channel_messages,
     channel_reads: [],
     voice_presence: [],
+    channel_limits: [],
+    channel_actions: [],
     poll_votes: [],
     staff_of_week: [],
     rules_agreements: [],

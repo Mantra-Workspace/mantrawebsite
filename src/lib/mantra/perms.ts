@@ -52,7 +52,7 @@ export const PERMS: { key: Perm; label: string; text: string }[] = [
   {
     key: "channels",
     label: "Channels",
-    text: "Make text and voice channels, and tidy up messages",
+    text: "Make channels, delete messages, and mute or time out people in them",
   },
   { key: "admin", label: "Admin", text: "Full control: settings, bot, roles and plan" },
 ];

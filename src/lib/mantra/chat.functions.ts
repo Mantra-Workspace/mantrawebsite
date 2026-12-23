@@ -6,7 +6,7 @@ import type { PermSet } from "./perms";
 import { fail, loadPeople, nameOf, tell, type Ctx, type Db } from "./people.server";
 import { limit } from "./rate-limit.server";
 import type { MemberRole } from "./types";
-import { voicePass, voiceReady } from "./voice.server";
+import { setVoiceRights, takeOutOfVoice, voicePass, voiceReady, voiceRoom } from "./voice.server";
 
 // Channels to talk in, voice channels and private messages. A private message is a channel for two
 // people. Workspace admins can read private messages, and everyone in one is told so.
@@ -26,6 +26,7 @@ interface ChannelRow {
   min_role: "staff" | "manager" | "admin";
   read_only: boolean;
   user_limit: number;
+  slow_seconds?: number;
   dm_users: string[];
   dm_names: string[];
   last_at: string | null;
@@ -36,6 +37,20 @@ export interface VoicePerson {
   name: string;
   avatar: string | null;
   muted: boolean;
+  deafened: boolean;
+  /** Muted or deafened by a host, so they can't undo it themselves. */
+  hostMuted: boolean;
+  hostDeafened: boolean;
+}
+/** What hosts have switched off for someone right now. */
+export interface ChannelLimit {
+  userId: string;
+  name: string;
+  voiceMuted: boolean;
+  voiceDeafened: boolean;
+  until: string | null;
+  reason: string | null;
+  by: string | null;
 }
 export interface ChatChannel {
   id: string;
@@ -45,6 +60,7 @@ export interface ChatChannel {
   minRole: ChannelRow["min_role"];
   readOnly: boolean;
   userLimit: number;
+  slowSeconds: number;
   canWrite: boolean;
   unread: number;
   mentioned: boolean;
@@ -102,6 +118,54 @@ async function open(ctx: Ctx, ws: string, channelId: string) {
 const otherName = (c: ChannelRow, userId: string) =>
   c.dm_names[c.dm_users[0] === userId ? 1 : 0] ?? "Member";
 
+async function limitsOf(db: Db, ws: string, userId?: string): Promise<ChannelLimit[]> {
+  let q = db.from("channel_limits").select("*").eq("workspace_id", ws);
+  if (userId) q = q.eq("user_id", userId);
+  // Missing before the database update: then nobody is limited.
+  const { data } = await q.limit(1000);
+  const now = Date.now();
+  return (
+    (data ?? []) as unknown as {
+      user_id: string;
+      name: string;
+      voice_muted: boolean;
+      voice_deafened: boolean;
+      timeout_until: string | null;
+      reason: string | null;
+      by_name: string | null;
+    }[]
+  )
+    .map((r) => {
+      const until =
+        r.timeout_until && Date.parse(r.timeout_until) > now
+          ? new Date(r.timeout_until).toISOString()
+          : null;
+      return {
+        userId: r.user_id,
+        name: r.name,
+        voiceMuted: r.voice_muted,
+        voiceDeafened: r.voice_deafened,
+        until,
+        reason: until ? r.reason : null,
+        by: r.by_name,
+      };
+    })
+    .filter((l) => l.voiceMuted || l.voiceDeafened || l.until);
+}
+
+const NEW_COLUMN = ["PGRST204", "42703"];
+const leftText = (until: string) => {
+  const min = Math.max(1, Math.ceil((Date.parse(until) - Date.now()) / 60000));
+  if (min < 60) return `${min} ${min === 1 ? "minute" : "minutes"}`;
+  const h = Math.ceil(min / 60);
+  if (h < 48) return `${h} ${h === 1 ? "hour" : "hours"}`;
+  return `${Math.ceil(h / 24)} days`;
+};
+async function notTimedOut(db: Db, ws: string, userId: string) {
+  const until = (await limitsOf(db, ws, userId))[0]?.until;
+  if (until) throw new Error(`A host timed you out. You can join in again in ${leftText(until)}.`);
+}
+
 async function voiceNow(db: Db, ws: string) {
   const { data } = await db
     .from("voice_presence")
@@ -115,6 +179,8 @@ async function voiceNow(db: Db, ws: string) {
     name: string;
     avatar_url: string | null;
     muted: boolean;
+    deafened?: boolean;
+    move_to?: string | null;
   }[];
 }
 
@@ -125,7 +191,7 @@ export const chatOverview = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const a = await access(context, data.id);
     const db = context.supabase;
-    const [channels, reads, voice, recent] = await Promise.all([
+    const [channels, reads, voice, recent, limits] = await Promise.all([
       db.from("channels").select("*").eq("workspace_id", data.id).order("created_at").limit(1000),
       db.from("channel_reads").select("*").eq("user_id", context.userId).limit(1000),
       voiceNow(db, data.id),
@@ -136,7 +202,10 @@ export const chatOverview = createServerFn({ method: "GET" })
         .gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString())
         .order("created_at", { ascending: false })
         .limit(400),
+      limitsOf(db, data.id),
     ]);
+    const limited = new Map(limits.map((l) => [l.userId, l]));
+    const mine = limited.get(context.userId) ?? null;
     if (channels.error) fail(channels.error, "Channels could not be loaded.");
     const read = new Map(
       (
@@ -171,7 +240,8 @@ export const chatOverview = createServerFn({ method: "GET" })
           minRole: c.min_role,
           readOnly: c.read_only,
           userLimit: c.user_limit,
-          canWrite: writes(c, a, context.userId),
+          slowSeconds: c.slow_seconds ?? 0,
+          canWrite: writes(c, a, context.userId) && !(mine?.until && c.kind !== "dm"),
           unread: fresh.length,
           mentioned: fresh.some(forMe),
           notify: r?.notify ?? "all",
@@ -186,7 +256,18 @@ export const chatOverview = createServerFn({ method: "GET" })
             : null,
           voice: voice
             .filter((v) => v.channel_id === c.id)
-            .map((v) => ({ id: v.user_id, name: v.name, avatar: v.avatar_url, muted: v.muted })),
+            .map((v) => {
+              const l = limited.get(v.user_id);
+              return {
+                id: v.user_id,
+                name: v.name,
+                avatar: v.avatar_url,
+                muted: v.muted,
+                deafened: !!v.deafened,
+                hostMuted: !!l?.voiceMuted,
+                hostDeafened: !!l?.voiceDeafened,
+              };
+            }),
         };
       });
     const lastAt = new Map(
@@ -198,6 +279,11 @@ export const chatOverview = createServerFn({ method: "GET" })
       canMessage: a.perms.message,
       canReadAll: a.perms.admin,
       voiceReady: voiceReady(),
+      /** My own limits, and for hosts everyone's. */
+      myLimit: mine,
+      limits: a.perms.channels ? limits : [],
+      /** A host moved me: my browser switches to that channel. */
+      moveTo: voice.find((v) => v.user_id === context.userId)?.move_to ?? null,
       channels: list.filter((c) => c.kind !== "dm"),
       dms: list
         .filter((c) => c.kind === "dm")
@@ -261,6 +347,21 @@ export const sendMessage = createServerFn({ method: "POST" })
     if (!writes(channel, a, context.userId)) throw new Error("You can only read in this channel.");
     limit("chat", 20, 0.25, context.userId);
     const db = context.supabase;
+    // A timeout is for channels. They can still answer private messages, to ask why.
+    if (channel.kind !== "dm") await notTimedOut(db, data.id, context.userId);
+    const slow = channel.slow_seconds ?? 0;
+    if (slow > 0 && !a.perms.channels) {
+      const { data: before } = await db
+        .from("channel_messages")
+        .select("created_at")
+        .eq("channel_id", data.channelId)
+        .eq("author_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      const last = (before as unknown as { created_at: string }[] | null)?.[0]?.created_at;
+      const wait = last ? Math.ceil((Date.parse(last) + slow * 1000 - Date.now()) / 1000) : 0;
+      if (wait > 0) throw new Error(`Slow mode is on. You can write again in ${wait} seconds.`);
+    }
     const by = nameOf(context);
     const mentions = data.content.includes("@")
       ? (await loadPeople(data.id))
@@ -350,6 +451,23 @@ export const sendMessage = createServerFn({ method: "POST" })
     return saved as unknown as ChatMessage;
   });
 
+/** Writes down what a host did. Never stops the thing itself. */
+async function note(
+  ctx: Ctx,
+  ws: string,
+  v: { userId: string | null; name: string; action: string; detail?: string | null },
+) {
+  await ctx.supabase.from("channel_actions").insert({
+    workspace_id: ws,
+    user_id: v.userId,
+    name: v.name,
+    action: v.action,
+    detail: v.detail?.slice(0, 500) ?? null,
+    by_id: ctx.userId,
+    by_name: nameOf(ctx),
+  });
+}
+
 async function loadMessage(ctx: Ctx, ws: string, messageId: string) {
   const { data } = await ctx.supabase
     .from("channel_messages")
@@ -369,6 +487,7 @@ export const editMessage = createServerFn({ method: "POST" })
     const { m, channel, a } = await loadMessage(context, data.id, data.messageId);
     if (m.author_id !== context.userId || !writes(channel, a, context.userId))
       throw new Error("You can only change your own messages.");
+    if (channel.kind !== "dm") await notTimedOut(context.supabase, data.id, context.userId);
     const { error } = await context.supabase
       .from("channel_messages")
       .update({ content: data.content, edited_at: new Date().toISOString() })
@@ -387,6 +506,13 @@ export const deleteMessage = createServerFn({ method: "POST" })
       throw new Error("You can only delete your own messages.");
     const { error } = await context.supabase.from("channel_messages").delete().eq("id", m.id);
     if (error) fail(error, "The message could not be deleted.");
+    if (m.author_id !== context.userId)
+      await note(context, data.id, {
+        userId: m.author_id,
+        name: m.author_name,
+        action: "deleted a message",
+        detail: `#${channel.name}: ${m.content}`,
+      });
     return { ok: true };
   });
 
@@ -403,6 +529,7 @@ export const saveChannel = createServerFn({ method: "POST" })
       minRole: z.enum(["staff", "manager", "admin"]),
       readOnly: z.boolean(),
       userLimit: z.number().int().min(0).max(99),
+      slowSeconds: z.number().int().min(0).max(3600).default(0),
     }),
   )
   .handler(async ({ context, data }) => {
@@ -430,7 +557,11 @@ export const saveChannel = createServerFn({ method: "POST" })
     if (data.channelId) {
       const { channel } = await open(context, data.id, data.channelId);
       if (channel.kind === "dm") throw new Error("That channel is gone, or you can't open it.");
-      const { error } = await db.from("channels").update(values).eq("id", channel.id);
+      const slow = data.kind === "text" ? data.slowSeconds : 0;
+      const { error } = await db
+        .from("channels")
+        .update(slow === (channel.slow_seconds ?? 0) ? values : { ...values, slow_seconds: slow })
+        .eq("id", channel.id);
       if (error) fail(error, "The channel could not be saved.");
       return { id: channel.id };
     }
@@ -445,6 +576,7 @@ export const saveChannel = createServerFn({ method: "POST" })
       .from("channels")
       .insert({
         ...values,
+        ...(data.kind === "text" && data.slowSeconds ? { slow_seconds: data.slowSeconds } : {}),
         workspace_id: data.id,
         kind: data.kind,
         dm_users: [],
@@ -551,6 +683,9 @@ export const joinVoice = createServerFn({ method: "POST" })
     if (!voiceReady())
       throw new Error("Voice isn't switched on yet. The Mantra team has to connect it first.");
     limit("voice", 20, 5, context.userId);
+    const mine = (await limitsOf(context.supabase, data.id, context.userId))[0];
+    if (mine?.until)
+      throw new Error(`A host timed you out. You can join in again in ${leftText(mine.until)}.`);
     const here = (await voiceNow(context.supabase, data.id)).filter(
       (v) => v.channel_id === channel.id && v.user_id !== context.userId,
     );
@@ -558,36 +693,47 @@ export const joinVoice = createServerFn({ method: "POST" })
       throw new Error(`${channel.name} is full.`);
     const name = nameOf(context);
     const now = new Date().toISOString();
-    const { error } = await context.supabase.from("voice_presence").upsert(
-      {
-        user_id: context.userId,
-        channel_id: channel.id,
-        workspace_id: data.id,
-        name,
-        avatar_url: String(context.user.user_metadata?.["avatar_url"] ?? "") || null,
-        muted: false,
-        joined_at: now,
-        seen_at: now,
-      },
-      { onConflict: "user_id" },
-    );
+    const row = {
+      user_id: context.userId,
+      channel_id: channel.id,
+      workspace_id: data.id,
+      name,
+      avatar_url: String(context.user.user_metadata?.["avatar_url"] ?? "") || null,
+      muted: !!mine?.voiceMuted,
+      joined_at: now,
+      seen_at: now,
+    };
+    const save = (extra: object) =>
+      context.supabase
+        .from("voice_presence")
+        .upsert({ ...row, ...extra }, { onConflict: "user_id" });
+    let { error } = await save({ deafened: false, move_to: null });
+    if (error && NEW_COLUMN.includes(error.code)) ({ error } = await save({}));
     if (error) fail(error, "You could not join.");
-    return voicePass(`mantra-${channel.id}`, context.userId, name);
+    return voicePass(voiceRoom(channel.id), context.userId, name, {
+      talk: !mine?.voiceMuted,
+      hear: !mine?.voiceDeafened,
+    });
   });
 
 /** Sent every few seconds while someone is in voice. Fails once they lose access, and they leave. */
 export const voiceBeat = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
-  .inputValidator(z.object({ id, channelId: id, muted: z.boolean() }))
+  .inputValidator(
+    z.object({ id, channelId: id, muted: z.boolean(), deafened: z.boolean().default(false) }),
+  )
   .handler(async ({ context, data }) => {
     const { channel, a } = await open(context, data.id, data.channelId);
     if (channel.kind !== "voice" || !sees(channel, a, context.userId))
       throw new Error("You can't be in this channel any more.");
-    const { error } = await context.supabase
-      .from("voice_presence")
-      .update({ seen_at: new Date().toISOString(), muted: data.muted })
-      .eq("user_id", context.userId)
-      .eq("channel_id", data.channelId);
+    const save = (extra: object) =>
+      context.supabase
+        .from("voice_presence")
+        .update({ seen_at: new Date().toISOString(), muted: data.muted, ...extra })
+        .eq("user_id", context.userId)
+        .eq("channel_id", data.channelId);
+    let { error } = await save({ deafened: data.deafened });
+    if (error && NEW_COLUMN.includes(error.code)) ({ error } = await save({}));
     if (error) fail(error);
     return { ok: true };
   });
@@ -602,4 +748,187 @@ export const leaveVoice = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("channel_id", data.channelId);
     return { ok: true };
+  });
+
+// ------------------------------------------------------------------ moderation
+/** Hosts can act on people below them, never on themselves, their equals or the owner. */
+async function moderating(ctx: Ctx, ws: string, userId: string) {
+  await requirePerm(ctx.supabase, ws, ctx.userId, "channels");
+  if (userId === ctx.userId) throw new Error("You can't do this to yourself.");
+  limit("channel-mod", 40, 5, ctx.userId);
+  const [a, them, person] = await Promise.all([
+    access(ctx, ws),
+    memberPerms(ctx.supabase, ws, userId),
+    loadPeople(ws).then((all) => all.find((p) => p.userId === userId)),
+  ]);
+  if (!them.role || !person) throw new Error("They aren't in this workspace any more.");
+  const theirs: Access = {
+    role: them.perms.admin && RANK[them.role] < 3 ? "admin" : them.role,
+    perms: them.perms,
+  };
+  if (RANK[theirs.role] >= RANK[a.role])
+    throw new Error("You can only do this to people below your own role.");
+  return { a, theirs, name: person.name };
+}
+
+async function whereInVoice(db: Db, ws: string, userId: string) {
+  return (await voiceNow(db, ws)).find((v) => v.user_id === userId)?.channel_id ?? null;
+}
+
+async function endVoice(db: Db, ws: string, userId: string) {
+  const at = await whereInVoice(db, ws, userId);
+  if (!at) return false;
+  await takeOutOfVoice(at, userId);
+  await db.from("voice_presence").delete().eq("user_id", userId).eq("workspace_id", ws);
+  return true;
+}
+
+async function saveLimit(
+  ctx: Ctx,
+  ws: string,
+  userId: string,
+  name: string,
+  change: Record<string, unknown>,
+) {
+  const { error } = await ctx.supabase.from("channel_limits").upsert(
+    {
+      workspace_id: ws,
+      user_id: userId,
+      name,
+      by_name: nameOf(ctx),
+      updated_at: new Date().toISOString(),
+      ...change,
+    },
+    { onConflict: "workspace_id,user_id" },
+  );
+  if (error) fail(error, "That could not be saved.");
+}
+
+/** Mute or deafen someone in every voice channel, until a host undoes it. */
+export const limitVoice = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, userId: id, what: z.enum(["mute", "deafen"]), on: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    const { name } = await moderating(context, data.id, data.userId);
+    const db = context.supabase;
+    await saveLimit(context, data.id, data.userId, name, {
+      [data.what === "mute" ? "voice_muted" : "voice_deafened"]: data.on,
+    });
+    await note(context, data.id, {
+      userId: data.userId,
+      name,
+      action: `${data.on ? "" : "un"}${data.what === "mute" ? "muted" : "deafened"}`,
+      detail: "In voice",
+    });
+    const at = await whereInVoice(db, data.id, data.userId);
+    if (at) {
+      const now = (await limitsOf(db, data.id, data.userId))[0];
+      await setVoiceRights(at, data.userId, {
+        talk: !now?.voiceMuted,
+        hear: !now?.voiceDeafened,
+      });
+    }
+    return { ok: true };
+  });
+
+export const removeFromVoice = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, userId: id }))
+  .handler(async ({ context, data }) => {
+    const { name } = await moderating(context, data.id, data.userId);
+    if (!(await endVoice(context.supabase, data.id, data.userId)))
+      throw new Error(`${name} isn't in voice any more.`);
+    await note(context, data.id, { userId: data.userId, name, action: "taken out of voice" });
+    return { ok: true };
+  });
+
+export const moveInVoice = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id, userId: id, channelId: id }))
+  .handler(async ({ context, data }) => {
+    const { name, theirs } = await moderating(context, data.id, data.userId);
+    const { channel, a } = await open(context, data.id, data.channelId);
+    if (channel.kind !== "voice" || !sees(channel, a, context.userId))
+      throw new Error("That isn't a voice channel.");
+    if (!sees(channel, theirs, data.userId))
+      throw new Error(`${name} isn't allowed in ${channel.name}.`);
+    const here = (await voiceNow(context.supabase, data.id)).filter(
+      (v) => v.channel_id === channel.id,
+    );
+    if (channel.user_limit > 0 && here.length >= channel.user_limit)
+      throw new Error(`${channel.name} is full.`);
+    const { data: moved, error } = await context.supabase
+      .from("voice_presence")
+      .update({ move_to: channel.id })
+      .eq("user_id", data.userId)
+      .eq("workspace_id", data.id)
+      .select("user_id");
+    if (error) fail(error, "They could not be moved.");
+    if (!(moved as unknown[] | null)?.length) throw new Error(`${name} isn't in voice any more.`);
+    await note(context, data.id, {
+      userId: data.userId,
+      name,
+      action: "moved",
+      detail: `To ${channel.name}`,
+    });
+    return { ok: true };
+  });
+
+/** No writing in channels and no voice for a while. 0 minutes ends it. */
+export const timeoutPerson = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({
+      id,
+      userId: id,
+      minutes: z.number().int().min(0).max(40320),
+      reason: z.string().trim().max(300),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { name } = await moderating(context, data.id, data.userId);
+    if (data.minutes > 0 && !data.reason) throw new Error("Write why, so they know.");
+    const until = data.minutes ? new Date(Date.now() + data.minutes * 60000).toISOString() : null;
+    await saveLimit(context, data.id, data.userId, name, {
+      timeout_until: until,
+      reason: until ? data.reason : null,
+    });
+    await note(context, data.id, {
+      userId: data.userId,
+      name,
+      action: until ? `timed out for ${leftText(until)}` : "timeout ended",
+      detail: data.reason || null,
+    });
+    await tell(
+      data.userId,
+      data.id,
+      until ? `You were timed out for ${leftText(until)}` : "Your timeout is over",
+      until ? data.reason : "You can write in channels and join voice again.",
+      `/w/${data.id}/chat`,
+    );
+    if (until) await endVoice(context.supabase, data.id, data.userId);
+    return { ok: true };
+  });
+
+export interface ChannelAction {
+  id: string;
+  name: string;
+  action: string;
+  detail: string | null;
+  by_name: string;
+  created_at: string;
+}
+export const channelLog = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await requirePerm(context.supabase, data.id, context.userId, "channels");
+    const { data: rows, error } = await context.supabase
+      .from("channel_actions")
+      .select("id, name, action, detail, by_name, created_at")
+      .eq("workspace_id", data.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) fail(error, "The log could not be loaded.");
+    return rows as unknown as ChannelAction[];
   });

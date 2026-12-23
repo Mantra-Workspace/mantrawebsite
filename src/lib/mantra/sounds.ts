@@ -67,15 +67,53 @@ export const TONES = {
       [640, 0.03, 0.06],
     ],
   },
+  off: {
+    label: "Click off",
+    wave: "triangle",
+    notes: [
+      [620, 0, 0.05, 1.2],
+      [390, 0.05, 0.09, 1.2],
+    ],
+  },
+  on: {
+    label: "Click on",
+    wave: "triangle",
+    notes: [
+      [390, 0, 0.05, 1.2],
+      [620, 0.05, 0.09, 1.2],
+    ],
+  },
+  sink: {
+    label: "Sink",
+    wave: "sine",
+    notes: [
+      [494, 0, 0.08],
+      [370, 0.07, 0.08],
+      [247, 0.14, 0.18, 1.3],
+    ],
+  },
+  lift: {
+    label: "Lift",
+    wave: "sine",
+    notes: [
+      [247, 0, 0.08, 1.3],
+      [370, 0.07, 0.08],
+      [494, 0.14, 0.18],
+    ],
+  },
 } satisfies Record<string, Tone>;
 export type ToneId = keyof typeof TONES;
 export type SoundChoice = ToneId | "own" | "none";
 
 export const SOUND_EVENTS = {
   message: { label: "New message", start: "drop" },
-  mention: { label: "Someone mentions or writes to you", start: "chime" },
+  mention: { label: "Mention or private message", start: "chime" },
   join: { label: "Someone joins voice", start: "up" },
   leave: { label: "Someone leaves voice", start: "down" },
+  mute: { label: "Microphone off", start: "off" },
+  unmute: { label: "Microphone on", start: "on" },
+  deafen: { label: "Deafen", start: "sink" },
+  undeafen: { label: "Undeafen", start: "lift" },
 } as const;
 export type SoundEvent = keyof typeof SOUND_EVENTS;
 
@@ -88,15 +126,30 @@ export interface SoundSettings {
   popups: boolean;
   desktop: boolean;
   noise: NoiseMode;
+  /** Which microphone to use. Empty means the computer's own choice. */
+  mic: string;
+  /** How loud other people are for you, by account. Only what differs from full. */
+  volumes: Record<string, number>;
 }
 
 export const START_SETTINGS: SoundSettings = {
   volume: 0.6,
-  sounds: { message: "drop", mention: "chime", join: "up", leave: "down" },
+  sounds: {
+    message: "drop",
+    mention: "chime",
+    join: "up",
+    leave: "down",
+    mute: "off",
+    unmute: "on",
+    deafen: "sink",
+    undeafen: "lift",
+  },
   own: {},
   popups: true,
   desktop: false,
   noise: "krisp",
+  mic: "",
+  volumes: {},
 };
 
 const STORE = "mantra:sounds";
@@ -114,7 +167,11 @@ export function readSettings(raw: string | null): SoundSettings {
     ...START_SETTINGS,
     sounds: { ...START_SETTINGS.sounds },
     own: {},
+    volumes: {},
   };
+  if (typeof v.mic === "string") out.mic = v.mic.slice(0, 200);
+  for (const [who, n] of Object.entries(v.volumes ?? {}).slice(-200))
+    if (typeof n === "number" && n >= 0 && n < 1) out.volumes[who] = n;
   if (typeof v.volume === "number") out.volume = Math.min(1, Math.max(0, v.volume));
   if (typeof v.popups === "boolean") out.popups = v.popups;
   if (typeof v.desktop === "boolean") out.desktop = v.desktop;
