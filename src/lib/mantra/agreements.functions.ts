@@ -292,7 +292,11 @@ export const signAgreement = createServerFn({ method: "POST" })
     z.object({
       agreementId: id,
       version: z.number().int(),
-      name: z.string().trim().min(2, "Fill in your name.").max(80),
+      name: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/^@/, ""))
+        .pipe(z.string().min(2, "Fill in your Discord username.").max(40)),
       signature,
       ticks: z.array(z.literal(true)).length(TICKS.length),
     }),

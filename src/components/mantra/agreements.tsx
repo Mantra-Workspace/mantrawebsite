@@ -250,7 +250,7 @@ function SignForm({ id, role, doc }: { id: string; role: string; doc: AgreementD
   });
   const missing =
     name.trim().length < 2
-      ? "Fill in your name"
+      ? "Fill in your Discord username"
       : kind === "drawn" && !isDrawn(strokes)
         ? "Draw your signature"
         : ticks.includes(false)
@@ -273,13 +273,14 @@ function SignForm({ id, role, doc }: { id: string; role: string; doc: AgreementD
       <section className="card form sign-form">
         <h2>Your signature</h2>
         <Field
-          label="Your name"
-          hint="Your real name, or the name people know you by. Only Mantra admins see it."
+          label="Discord username"
+          hint="Not your real name. Only you and Mantra admins see it."
         >
           <input
             value={name}
-            maxLength={80}
-            autoComplete="name"
+            maxLength={40}
+            autoComplete="off"
+            spellCheck={false}
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
@@ -297,7 +298,7 @@ function SignForm({ id, role, doc }: { id: string; role: string; doc: AgreementD
           <SignaturePad strokes={strokes} onChange={setStrokes} />
         ) : (
           <div className="sign-pad">
-            <span className="sign-typed">{name.trim() || "Your name"}</span>
+            <span className="sign-typed">{name.trim() || "Your username"}</span>
           </div>
         )}
         {TICKS.map((t, n) => (

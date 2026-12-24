@@ -3,7 +3,7 @@
 
 export type AgreementStatus = "waiting" | "signed" | "declined" | "cancelled";
 
-/** Drawn: every stroke is x, y, x, y... on a 600 by 200 sheet. Typed: the name itself. */
+/** Drawn: every stroke is x, y, x, y... on a 600 by 200 sheet. Typed: their Discord username. */
 export type Signature = { kind: "typed" } | { kind: "drawn"; strokes: number[][] };
 export const PAD = { width: 600, height: 200 };
 
@@ -13,7 +13,7 @@ export type AgreementDoc = { version: number; title: string; body: string };
 export const TICKS = [
   "I've read the whole agreement and I agree to it.",
   "I understand this is volunteer work and there are no payments right now.",
-  "I'm 18 or older, or my parent or guardian knows about this and is okay with it.",
+  "I'm 13 or older.",
 ];
 
 /** Turns a drawn signature into an SVG path. */
@@ -31,9 +31,9 @@ export const signaturePath = (strokes: number[][]) =>
 /** Enough of a drawing to be a signature, instead of one stray tap. */
 export const isDrawn = (strokes: number[][]) => strokes.reduce((n, s) => n + s.length, 0) >= 16;
 
-/** Used until an admin saves their own version. */
+/** Used until an admin saves their own version. Raise the number when this text changes. */
 export const DEFAULT_AGREEMENT: AgreementDoc = {
-  version: 1,
+  version: 2,
   title: "Mantra Team Agreement",
   body: `This is an agreement between you and Mantra, which is made by byDeer, Milo and Freshway. It says what you can expect from us and what we expect from you. Read all of it before you sign.
 
@@ -97,7 +97,7 @@ export const DEFAULT_AGREEMENT: AgreementDoc = {
 # 11. The rules that already count
 * The Mantra Terms of Service and Privacy Policy count for you too.
 * So do the rules of Discord and Roblox.
-* You must be at least 13. If you're under 18, your parent or guardian has to know about this and be okay with it.
+* You must be at least 13.
 
 # 12. If you break this agreement
 * Most of the time we talk to you first or give you a warning.
@@ -115,7 +115,7 @@ export const DEFAULT_AGREEMENT: AgreementDoc = {
 
 # 15. Your signature
 * You sign this online. By signing, you say that you mean it the same way as a signature on paper.
-* We keep the name you fill in, your signature, the date and the text you signed.
+* We keep your Discord username, your signature, the date and the text you signed.
 * Only you and Mantra admins can see it.
 * You can say no. You just can't work on the team without signing.`,
 };

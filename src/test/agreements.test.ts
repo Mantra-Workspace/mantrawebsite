@@ -6,6 +6,11 @@ describe("team agreement", () => {
     expect(DEFAULT_AGREEMENT.body).toContain("There are no payments right now.");
     expect(TICKS.join()).toContain("no payments right now");
   });
+  it("asks for 13 or older and nothing about 18", () => {
+    const all = DEFAULT_AGREEMENT.body + TICKS.join();
+    expect(all).toContain("at least 13");
+    expect(all).not.toMatch(/18|parent|guardian/);
+  });
   it("fits in the editor", () => {
     expect(DEFAULT_AGREEMENT.body.length).toBeLessThan(30000);
     expect(DEFAULT_AGREEMENT.title.length).toBeLessThanOrEqual(100);

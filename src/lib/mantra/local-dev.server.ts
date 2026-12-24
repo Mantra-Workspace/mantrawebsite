@@ -2303,7 +2303,7 @@ function seed(): Db {
         version: 1,
         title: DEFAULT_AGREEMENT.title,
         body: DEFAULT_AGREEMENT.body,
-        signed_name: "Sam Carter",
+        signed_name: "samc",
         signature: { kind: "typed" },
         ticks: TICKS,
         answered_at: iso(-60 * 5),
