@@ -19,7 +19,6 @@ import {
   type Department,
   type TrainingContent,
 } from "@/lib/mantra/interviews";
-import { setSiteRank } from "@/lib/mantra/ranks.functions";
 import { AccountPicker, type Account } from "./admin-site";
 import { Checkbox, confirmed, SaveBar } from "./blocks";
 import { Bubble } from "./interview-steps";
@@ -209,7 +208,6 @@ function OneInterview({
 }) {
   const decideFn = useServerFn(adminDecideInterview);
   const changeFn = useServerFn(adminChangeInterview);
-  const rankFn = useServerFn(setSiteRank);
   const again = useAgain();
   const { myId } = useSiteRanks();
   const dep = DEPARTMENTS[i.department];
@@ -231,20 +229,23 @@ function OneInterview({
   const canRank = i.user_id !== myId;
 
   const decide = useMutation({
-    mutationFn: async (passed: boolean) => {
-      await decideFn({
-        data: { interviewId: i.id, passed, score: score!, marks: given, feedback },
-      });
-      if (!passed || !rank || !canRank) return null;
-      // The result is already sent, so a problem here only needs a separate word.
-      return rankFn({ data: { userId: i.user_id, rank: dep.rank, on: true } }).then(
-        () => null,
-        (e: Error) => e.message,
+    mutationFn: (passed: boolean) =>
+      decideFn({
+        data: {
+          interviewId: i.id,
+          passed,
+          score: score!,
+          marks: given,
+          feedback,
+          rank: passed && rank && canRank,
+        },
+      }),
+    onSuccess: (_, passed) => {
+      toast.success(
+        passed
+          ? `${i.name} has the result, and the agreement to sign.`
+          : `${i.name} has the result.`,
       );
-    },
-    onSuccess: (problem) => {
-      toast.success(`${i.name} has the result.`);
-      if (problem) toast.error(`They didn't get ${dep.rankLabel} on Mantra: ${problem}`);
       void again();
     },
     onError: (e) => toast.error(e.message),
@@ -263,7 +264,7 @@ function OneInterview({
         body: odd
           ? `${score}% is ${enough ? "enough" : "not enough"} to pass (it takes ${training.passScore}%), but you decide. They get a message right away.`
           : passed
-            ? "They get their score and your feedback, and In Training is taken away in Discord."
+            ? "They get their score and your feedback, and the bot asks them to sign the team agreement."
             : "They get their score and your feedback, and lose the training roles in Discord.",
         confirmLabel: passed ? "They passed" : "Send it",
         danger: !passed,
@@ -428,7 +429,7 @@ function OneInterview({
               checked={rank}
               onChange={setRank}
               label={`If they pass, make them ${dep.rankLabel} on Mantra`}
-              hint="They can open their portal right away."
+              hint="They get it once they've signed the team agreement. Then their portal opens."
             />
           )}
           <div className="form-actions">

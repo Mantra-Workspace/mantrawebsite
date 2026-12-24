@@ -382,6 +382,9 @@ export function PricingSection({ head = true }: { head?: boolean }) {
                 <strong>{p.price ?? "Ask us"}</strong>
                 {paid && numeric && <span className="price-per">/ month</span>}
               </div>
+              {paid && p.robux_price && (
+                <span className="price-robux">or {count(p.robux_price)} Robux on Roblox</span>
+              )}
               <p>{p.tagline ?? ""}</p>
               <ul>
                 {planBullets(p, i > 0 ? (plans[i - 1] ?? null) : null).map((f) => (
@@ -390,6 +393,16 @@ export function PricingSection({ head = true }: { head?: boolean }) {
                   </li>
                 ))}
               </ul>
+              {paid && p.robux_price && p.robux_link && (
+                <a
+                  href={p.robux_link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline btn-block"
+                >
+                  Pay with Robux
+                </a>
+              )}
               {paid ? (
                 // Opens the pricing page's "Ask about" form, which needs no account.
                 <button
@@ -441,6 +454,8 @@ export function PricingSection({ head = true }: { head?: boolean }) {
       <p className="pricing-note reveal">
         Prices are per workspace owner, billed monthly. Paid plans are set up by the Mantra team:
         open a ticket and we'll switch you over.
+        {plans.some((p) => p.robux_price) &&
+          " Paid with Robux? Put your Roblox username in the ticket."}
       </p>
     </section>
   );

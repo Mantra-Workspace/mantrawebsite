@@ -21,6 +21,7 @@ import {
   type TrainingForTrainee,
 } from "@/lib/mantra/interviews";
 import { AgreeSheet } from "./agree-sheet";
+import { useAgreementToSign } from "./agreements";
 import { confirmed } from "./blocks";
 import { Avatar, ErrorNote, Spinner } from "./ui";
 import { useDisplayName } from "./user-menu";
@@ -63,6 +64,7 @@ const STEPS: { key: InterviewStage; label: string }[] = [
 export function InterviewSteps() {
   const load = useServerFn(myInterview);
   const client = useQueryClient();
+  const toSign = useAgreementToSign();
   const q = useQuery({
     queryKey: ["my-interview"],
     queryFn: () => load(),
@@ -143,9 +145,16 @@ export function InterviewSteps() {
           <strong className="iv-score">{i.result.score}%</strong>
           <p>
             {i.status === "passed"
-              ? `You're now a ${role}. Welcome to the team.`
+              ? toSign.data
+                ? `You're now a ${role}. Sign your team agreement and you can start.`
+                : `You're now a ${role}. Welcome to the team.`
               : `You need ${i.pass_score}% to pass. An admin can let you try again.`}
           </p>
+          {i.status === "passed" && toSign.data && (
+            <Link to="/agreement" className="btn btn-light">
+              Read and sign
+            </Link>
+          )}
           {i.result.feedback && (
             <blockquote>
               {i.result.feedback}

@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Check,
   Circle,
+  FileSignature,
   Flag,
   Inbox as InboxIcon,
   LayoutGrid,
@@ -46,6 +47,8 @@ import {
   TeamTab,
 } from "@/components/mantra/admin-site";
 import { ReviewsTab } from "@/components/mantra/reviews";
+import { SignFirst, useAgreementToSign } from "@/components/mantra/agreements";
+import { AgreementsTab, useAgreements } from "@/components/mantra/agreements-admin";
 import { InterviewsTab } from "@/components/mantra/interviews-admin";
 import { adminInterviews } from "@/lib/mantra/interviews.functions";
 import { toast } from "sonner";
@@ -140,6 +143,7 @@ type Tab =
   | "adminhome"
   | "ranks"
   | "interviews"
+  | "agreements"
   | "staffhome"
   | "support"
   | "modhome"
@@ -186,6 +190,12 @@ const TAB: Record<Tab, { label: string; hint: string; text: string; icon: typeof
     hint: "Train and test new team members",
     text: "Add someone to a department. They read the guides, take the exam and answer example tickets, and you set the score.",
     icon: GraduationCap,
+  },
+  agreements: {
+    label: "Agreements",
+    hint: "Who signed, and the text",
+    text: "Everyone on the team signs this before they start. See who signed, open their signed copy, or change the text.",
+    icon: FileSignature,
   },
   staffhome: {
     label: "Home",
@@ -363,6 +373,7 @@ const needs: Record<Tab, SiteCan> = {
   ranks: "ranks",
   adminhome: "admin",
   interviews: "admin",
+  agreements: "admin",
   site: "admin",
   modbot: "admin",
   mantra: "admin",
@@ -484,6 +495,7 @@ const PORTALS: {
     tabs: [
       "adminhome",
       "interviews",
+      "agreements",
       "ranks",
       "site",
       "modbot",
@@ -526,6 +538,9 @@ function PortalPage() {
   }, [ready, user, navigate]);
 
   const role = meQ.data?.siteRole ?? null;
+  // Admins always get in, or nobody could change the agreement.
+  const onTeam = !!role && role !== "admin";
+  const toSign = useAgreementToSign(onTeam);
   const ranks = meQ.data?.siteRanks ?? [];
   const open = (t: Tab) => siteCan(ranks, needs[t]);
   const isMod = open("modreview");
@@ -543,7 +558,7 @@ function PortalPage() {
   const group = groupOf(current);
   const groupTabs = group ? group.tabs.filter(open) : [];
 
-  if (!ready || meQ.isPending)
+  if (!ready || meQ.isPending || (onTeam && toSign.isPending))
     return (
       <div className="site">
         <SiteNav />
@@ -564,6 +579,16 @@ function PortalPage() {
               Back to workspaces
             </Link>
           </div>
+        </main>
+      </div>
+    );
+
+  if (onTeam && toSign.data)
+    return (
+      <div className="site">
+        <SiteNav />
+        <main className="dash-main">
+          <SignFirst />
         </main>
       </div>
     );
@@ -659,6 +684,7 @@ function PortalPage() {
             {current === "adminhome" && <AdminHomeTab onOpen={setTab} />}
             {current === "ranks" && <TeamRanksTab />}
             {current === "interviews" && <InterviewsTab />}
+            {current === "agreements" && <AgreementsTab />}
             {current === "support" && <SupportTab accounts={accounts} />}
             {current === "modbot" && <ModBotTab />}
             {current === "updates" && <UpdatesTab />}
@@ -933,6 +959,7 @@ function AdminHomeTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
   const setup = useQuery({ queryKey: ["admin", "setup"], queryFn: () => loadSetup() });
   const loadInterviews = useServerFn(adminInterviews);
   const interviews = useQuery({ queryKey: ["admin-interviews"], queryFn: () => loadInterviews() });
+  const agreements = useAgreements();
   const failed = stats.error ?? asks.error ?? setup.error;
   return (
     <>
@@ -952,6 +979,16 @@ function AdminHomeTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
                 ? 0
                 : interviews.data?.interviews.filter((i) => i.status === "waiting").length,
               onPick: () => onOpen("interviews"),
+            },
+            {
+              key: "agreements",
+              icon: FileSignature,
+              label: "Agreements not signed yet",
+              text: "See who, and send a reminder",
+              value: agreements.error
+                ? 0
+                : agreements.data?.agreements.filter((a) => a.status === "waiting").length,
+              onPick: () => onOpen("agreements"),
             },
             {
               key: "setup",
@@ -981,22 +1018,23 @@ function AdminHomeTab({ onOpen }: { onOpen: (tab: Tab) => void }) {
         />
       )}
       <div className="admin-tasks">
-        {[{ label: "People", tabs: ["interviews", "ranks", "people"] as Tab[] }, ...GROUPS].map(
-          (g) => (
-            <section key={g.label} className="card">
-              <h2>{g.label}</h2>
-              {g.tabs.map((t) => (
-                <button key={t} type="button" onClick={() => onOpen(t)}>
-                  <span>
-                    <strong>{TAB[t].label}</strong>
-                    <small>{TAB[t].hint}</small>
-                  </span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              ))}
-            </section>
-          ),
-        )}
+        {[
+          { label: "People", tabs: ["interviews", "agreements", "ranks", "people"] as Tab[] },
+          ...GROUPS,
+        ].map((g) => (
+          <section key={g.label} className="card">
+            <h2>{g.label}</h2>
+            {g.tabs.map((t) => (
+              <button key={t} type="button" onClick={() => onOpen(t)}>
+                <span>
+                  <strong>{TAB[t].label}</strong>
+                  <small>{TAB[t].hint}</small>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            ))}
+          </section>
+        ))}
       </div>
     </>
   );
@@ -1689,6 +1727,11 @@ function PlanCard({ p }: { p: PlanLimits }) {
       const values = {
         name: rest.name?.trim() || planLabel(p),
         price: rest.price?.trim() || "Ask us",
+        // Only when changed, so plans still save before the v21 database update.
+        ...(rest.robux_price !== p.robux_price ? { robux_price: rest.robux_price } : {}),
+        ...(rest.robux_link !== p.robux_link
+          ? { robux_link: rest.robux_link?.trim() || null }
+          : {}),
         tagline: rest.tagline?.trim() || null,
         base_tier: rest.base_tier,
         is_public: rest.is_public,
@@ -1779,6 +1822,31 @@ function PlanCard({ p }: { p: PlanLimits }) {
             />
           </Field>
         </div>
+        {draft.base_tier !== "free" && (
+          <div className="form-row">
+            <Field
+              label="Price in Robux (optional)"
+              hint="Empty means it can't be paid with Robux."
+            >
+              <input
+                type="number"
+                min={1}
+                max={10000000}
+                value={draft.robux_price ?? ""}
+                onChange={(e) => set({ robux_price: Math.round(Number(e.target.value)) || null })}
+              />
+            </Field>
+            <Field label="Roblox link (optional)" hint="The game pass or item people buy.">
+              <input
+                type="url"
+                value={draft.robux_link ?? ""}
+                maxLength={300}
+                placeholder="https://www.roblox.com/game-pass/..."
+                onChange={(e) => set({ robux_link: e.target.value || null })}
+              />
+            </Field>
+          </div>
+        )}
         <Field label="One line about it">
           <input
             value={draft.tagline ?? ""}

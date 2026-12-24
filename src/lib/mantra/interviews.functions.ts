@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import { requireSiteRole } from "./access.server";
 import { accountCard } from "./account-card.server";
+import { agreementsReady, askToSign, notify, notifyAdmins } from "./agreements.server";
 import { DEFAULT_TRAINING } from "./interview-defaults.server";
 import {
   DEPARTMENTS,
@@ -57,14 +58,6 @@ async function contentOf(db: Db, dep: Department): Promise<TrainingContent> {
     .maybeSingle();
   if (error) fail(error, "The training could not be loaded.");
   return (data as { content: TrainingContent } | null)?.content ?? DEFAULT_TRAINING[dep];
-}
-
-async function notify(db: Db, userIds: string[], title: string, body: string, link: string) {
-  if (!userIds.length) return;
-  // Good to know, but never a reason for the rest to fail.
-  await db
-    .from("notifications")
-    .insert(userIds.map((user_id) => ({ user_id, kind: "info", title, body, link })));
 }
 
 // ------------------------------------------------------------------------------- admins
@@ -128,7 +121,10 @@ export const adminAddInterview = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Sends the result. Marks are for the example tickets, 0 to 10 each. */
+/**
+ * Sends the result. Marks are for the example tickets, 0 to 10 each. Whoever passes has to sign
+ * the team agreement next, and only gets their Mantra rank after that.
+ */
 export const adminDecideInterview = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])
   .inputValidator(
@@ -138,6 +134,7 @@ export const adminDecideInterview = createServerFn({ method: "POST" })
       score: z.number().int().min(0).max(100),
       marks: z.array(z.number().int().min(0).max(10)).max(10),
       feedback: z.string().trim().max(1000),
+      rank: z.boolean(),
     }),
   )
   .handler(async ({ context, data }) => {
@@ -153,6 +150,8 @@ export const adminDecideInterview = createServerFn({ method: "POST" })
     if (!row) throw new Error("That interview doesn't exist anymore.");
     const sheet = row.tickets ?? [];
     if (sheet.length !== data.marks.length) throw new Error("Give every ticket a mark first.");
+    if (data.passed) await agreementsReady(db);
+    const me = await accountCard(context.userId);
     const { data: done, error } = await db
       .from("interviews")
       .update({
@@ -160,7 +159,7 @@ export const adminDecideInterview = createServerFn({ method: "POST" })
         score: data.score,
         feedback: data.feedback || null,
         tickets: sheet.map((t, i) => ({ ...t, mark: data.marks[i] })),
-        decided_by_name: (await accountCard(context.userId)).name,
+        decided_by_name: me.name,
         decided_at: new Date().toISOString(),
         role_state: "pending",
         role_message: null,
@@ -172,16 +171,28 @@ export const adminDecideInterview = createServerFn({ method: "POST" })
     if (error) fail(error, "The result could not be saved.");
     if (!(done as unknown[]).length)
       throw new Error("Someone else already sent a result. Have another look.");
-    const { role } = DEPARTMENTS[row.department];
+    const { role, rank } = DEPARTMENTS[row.department];
     await notify(
       db,
       [row.user_id],
       data.passed ? "You passed your training" : "Your training result is in",
       data.passed
-        ? `You scored ${data.score}% and you're now a ${role}. Well done!`
+        ? `You scored ${data.score}% and you're now a ${role}. Sign your team agreement to start.`
         : `You scored ${data.score}%, which isn't enough this time. Open it to see why.`,
       "/interview",
     );
+    if (data.passed)
+      await askToSign(
+        db,
+        {
+          userId: row.user_id,
+          role,
+          interviewId: data.interviewId,
+          // Nobody can change their own ranks, also not this way.
+          rankAfter: data.rank && row.user_id !== context.userId ? rank : null,
+        },
+        { id: context.userId, name: me.name },
+      );
     return { ok: true };
   });
 
@@ -377,16 +388,13 @@ async function atStage(userId: string, stage: "docs" | "exam" | "tickets") {
   return { db, i, content };
 }
 
-async function tellAdmins(db: Db, i: Interview) {
-  const { data } = await db.from("platform_admins").select("user_id");
-  await notify(
+const tellAdmins = (db: Db, i: Interview) =>
+  notifyAdmins(
     db,
-    ((data ?? []) as unknown as { user_id: string }[]).map((a) => a.user_id),
     `${i.name} finished their training`,
     `${DEPARTMENTS[i.department].role}. Read their answers and send the result.`,
     "/admin?tab=interviews",
   );
-}
 
 export const readTrainingDoc = createServerFn({ method: "POST" })
   .middleware([requireMantraAuth])

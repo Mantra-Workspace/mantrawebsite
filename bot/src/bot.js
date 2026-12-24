@@ -12,6 +12,7 @@ import { buildRankRoles } from './rankroles.js';
 import { startPush } from './push.js';
 import { startPlanRefresh } from './plans.js';
 import { syncDiscordStaff } from './staff.js';
+import { startAgreements } from './agreements.js';
 import { interviewJoin, startInterviews } from './interviews.js';
 import { sessionPost, staffOfWeekCard, startAdonisLogs, startAutomations } from './automations.js';
 
@@ -355,6 +356,7 @@ main.once(Events.ClientReady, async () => {
   startAutomations(clientFor);
   startAdonisLogs(clientFor);
   startInterviews(clientFor).catch((e) => console.error('interviews', e.message));
+  startAgreements(main);
   startPush().catch((e) => console.error('Push:', e.message));
   const dbProblem = await checkDatabase().catch((e) => String(e));
   console.log(dbProblem ? `Database: NOT CONNECTED. ${dbProblem}` : 'Database: connected');

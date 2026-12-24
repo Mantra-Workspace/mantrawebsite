@@ -72,7 +72,7 @@ export function PlanSection({ ws }: { ws: WorkspaceSummary }) {
           <h2>Your plan: {name}</h2>
           <p>
             {l?.price && l.base_tier !== "free"
-              ? `${l.price} a month. `
+              ? `${l.price} a month${l.robux_price ? `, or ${l.robux_price.toLocaleString()} Robux` : ""}. `
               : l?.base_tier === "free"
                 ? "Free forever. "
                 : ""}

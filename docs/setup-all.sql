@@ -3284,3 +3284,101 @@ begin
 end $$;
 
 commit;
+
+-- v21: The team agreement. Everyone who passes their Mantra training signs it before they start.
+-- Also: a Robux price and a Roblox link for each plan.
+begin;
+
+-- Every saved text is a new version. No rows means the built-in text (version 1).
+create table if not exists public.team_agreement_docs (
+  version int primary key check (version > 1),
+  title text not null check (char_length(title) between 1 and 100),
+  body text not null check (char_length(body) between 1 and 30000),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.team_agreements (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  avatar_url text,
+  discord_id text,
+  role text not null check (char_length(role) between 1 and 120),
+  status text not null default 'waiting'
+    check (status in ('waiting', 'signed', 'declined', 'cancelled')),
+  interview_id uuid references public.interviews(id) on delete set null,
+  -- The Mantra rank they get the moment they sign.
+  rank_after text,
+  asked_by uuid references auth.users(id) on delete set null,
+  asked_by_name text,
+  -- The text exactly as it was when they signed.
+  version int,
+  title text,
+  body text,
+  signed_name text check (char_length(signed_name) between 2 and 80),
+  signature jsonb,
+  ticks text[],
+  answered_at timestamptz,
+  -- What the bot still has to tell them, and how that went.
+  tell text check (tell in ('ask', 'remind', 'signed')),
+  dm_state text not null default 'waiting' check (dm_state in ('waiting', 'sent', 'closed', 'none')),
+  created_at timestamptz not null default now(),
+  constraint team_agreements_signed_check check (
+    status <> 'signed' or (version is not null and title is not null and body is not null
+      and signed_name is not null and signature is not null and ticks is not null and answered_at is not null)
+  )
+);
+-- One open agreement per person.
+create unique index if not exists team_agreements_open_idx on public.team_agreements(user_id)
+  where status = 'waiting';
+create index if not exists team_agreements_user_idx on public.team_agreements(user_id, created_at desc);
+create index if not exists team_agreements_tell_idx on public.team_agreements(created_at) where tell is not null;
+
+-- Nobody can change a signed copy afterwards, not even the website.
+create or replace function public.mantra_keep_signed() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if old.status = 'signed' and
+    (new.user_id, new.name, new.role, new.status, new.version, new.title, new.body, new.signed_name,
+      new.signature, new.ticks, new.answered_at)
+    is distinct from
+    (old.user_id, old.name, old.role, old.status, old.version, old.title, old.body, old.signed_name,
+      old.signature, old.ticks, old.answered_at) then
+    raise exception 'A signed agreement can''t be changed.';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.mantra_keep_signed() from public;
+drop trigger if exists team_agreements_keep_signed on public.team_agreements;
+create trigger team_agreements_keep_signed before update on public.team_agreements
+  for each row execute function public.mantra_keep_signed();
+
+do $$
+declare t text;
+begin
+  foreach t in array array['team_agreement_docs', 'team_agreements'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+  end loop;
+end $$;
+
+-- Everyone who already passed is asked too. Running this again never asks anyone twice.
+insert into public.team_agreements (user_id, name, avatar_url, discord_id, role, interview_id, asked_by_name, tell)
+select distinct on (i.user_id) i.user_id, i.name, i.avatar_url, i.discord_id,
+  case i.department when 'moderator' then 'Trial Moderator' else 'Trial Staff Member' end,
+  i.id, i.decided_by_name, 'ask'
+from public.interviews i
+where i.status = 'passed'
+  and not exists (select 1 from public.team_agreements a where a.user_id = i.user_id)
+order by i.user_id, i.created_at desc;
+
+alter table public.plan_limits
+  add column if not exists robux_price int,
+  add column if not exists robux_link text;
+alter table public.plan_limits drop constraint if exists plan_limits_robux_check;
+alter table public.plan_limits add constraint plan_limits_robux_check
+  check (robux_price > 0 and robux_price <= 10000000 and robux_link ~ '^https://(www\.)?roblox\.com/');
+
+commit;

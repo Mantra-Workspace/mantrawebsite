@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // @ts-nocheck — dev-only mock client with untyped rows.
+import { DEFAULT_AGREEMENT, TICKS } from "./agreements";
 import { getRequest } from "@tanstack/react-start/server";
 import {
   LOCAL_ADMIN_EMAIL,
@@ -2285,6 +2286,32 @@ function seed(): Db {
     channel_limits: [],
     channel_actions: [],
     interview_content: [],
+    team_agreement_docs: [],
+    team_agreements: [
+      {
+        id: "38383838-3838-4838-8838-383838383831",
+        user_id: M2,
+        name: "Sam Carter",
+        avatar_url: null,
+        discord_id: "900000000000000003",
+        role: "Trial Staff Member",
+        status: "signed",
+        interview_id: null,
+        rank_after: null,
+        asked_by: U,
+        asked_by_name: "Local Admin",
+        version: 1,
+        title: DEFAULT_AGREEMENT.title,
+        body: DEFAULT_AGREEMENT.body,
+        signed_name: "Sam Carter",
+        signature: { kind: "typed" },
+        ticks: TICKS,
+        answered_at: iso(-60 * 5),
+        tell: null,
+        dm_state: "sent",
+        created_at: iso(-60 * 8),
+      },
+    ],
     interviews: [
       {
         id: "37373737-3737-4737-8737-373737373731",

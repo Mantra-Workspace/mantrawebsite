@@ -18,7 +18,14 @@ import {
 type PgError = { code?: string; message?: string } | null;
 function fail(error: PgError, fallback = "That did not work. Try again."): never {
   const code = error?.code ?? "";
-  if (code === "42P01" || code === "PGRST205" || code === "PGRST202" || code === "42883")
+  if (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    code === "PGRST202" ||
+    code === "42883" ||
+    code === "42703" ||
+    code === "PGRST204"
+  )
     throw new Error("Mantra database update pending: apply docs/database.sql.");
   if (error?.message === "Not allowed" || code === "42501")
     throw new Error("You don't have permission to do that.");
@@ -34,6 +41,9 @@ export interface PlanLimits {
   plan: Plan;
   name: string | null;
   price: string | null;
+  /** What the plan costs in Robux, and where on Roblox people buy it. Null: not offered. */
+  robux_price: number | null;
+  robux_link: string | null;
   tagline: string | null;
   base_tier: PlanTier;
   is_public: boolean;
@@ -197,6 +207,8 @@ function normalisePlan(row: Record<string, unknown>): PlanLimits {
     plan: r.plan,
     name: r.name ?? builtIn.name ?? null,
     price: r.price ?? builtIn.price ?? null,
+    robux_price: r.robux_price ?? null,
+    robux_link: r.robux_link ?? null,
     tagline: r.tagline ?? builtIn.tagline ?? null,
     base_tier: tier,
     is_public: r.is_public ?? true,
@@ -225,10 +237,13 @@ const planId = z
   .trim()
   .toLowerCase()
   .regex(/^[a-z0-9-]{2,24}$/, "Use 2 to 24 letters, numbers or dashes for the plan id.");
+const ROBLOX_LINK = /^https:\/\/(www\.)?roblox\.com\//;
 const planValues = z
   .object({
     name: z.string().trim().min(1).max(40),
     price: z.string().trim().min(1).max(30),
+    robux_price: z.number().int().min(1).max(10000000).nullable(),
+    robux_link: z.string().trim().max(300).nullable(),
     tagline: z.string().trim().max(160).nullable(),
     base_tier: z.enum(["free", "pro", "ultra"]),
     is_public: z.boolean(),
@@ -258,6 +273,8 @@ export const adminUpdatePlanLimits = createServerFn({ method: "POST" })
   .inputValidator(z.object({ plan: planId, values: planValues }))
   .handler(async ({ context, data }) => {
     await requireSiteRole(context.supabase, context.userId, "admin");
+    if (data.values.robux_link && !ROBLOX_LINK.test(data.values.robux_link))
+      throw new Error("The Roblox link has to start with https://www.roblox.com/");
     const builtIn = data.plan in TIER_ORDER;
     const values = { ...data.values, updated_at: new Date().toISOString() };
     // The three built-in plans keep their own tier, so the site's tiers can't be scrambled.
@@ -295,9 +312,12 @@ export const adminCreatePlan = createServerFn({ method: "POST" })
       .select("*")
       .eq("plan", data.base_tier)
       .maybeSingle();
-    const copy = normalisePlan(
-      (base as Record<string, unknown> | null) ?? { plan: data.base_tier },
-    );
+    // The Robux price belongs to one plan, so a copy starts without it.
+    const {
+      robux_price: _r,
+      robux_link: _l,
+      ...copy
+    } = normalisePlan((base as Record<string, unknown> | null) ?? { plan: data.base_tier });
     const row = {
       ...copy,
       plan: data.plan,

@@ -52,7 +52,7 @@ function messageFor(row) {
       title: passed ? 'You passed your training' : "You didn't pass this time",
       size: 'lg',
       color: passed ? Color.good : Color.muted,
-      body: passed ? `You're now a **${role}** at Mantra. Well done!` : 'Thank you for the work you put into it.',
+      body: passed ? `You're now a **${role}** at Mantra. Well done! One thing left: sign your team agreement. I'll send it to you now.` : 'Thank you for the work you put into it.',
       details: [
         ['Score', `${row.score}%`],
         ['From the team', row.feedback],

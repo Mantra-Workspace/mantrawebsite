@@ -1816,3 +1816,132 @@ button.review-ask {
     padding: 18px;
   }
 }
+
+/* ------------------------------------------------------------ team agreement */
+.sign-paper {
+  padding: 40px 44px;
+}
+.sign-paper h1 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+.sign-paper .doc-body {
+  max-width: 68ch;
+}
+.sign-ticks {
+  display: grid;
+  gap: 6px;
+  margin: 28px 0 0;
+  padding: 20px 0 0 18px;
+  border-top: 1px solid var(--m-line);
+  list-style: disc;
+}
+.sign-line {
+  display: grid;
+  gap: 2px;
+  max-width: 340px;
+  margin-top: 28px;
+}
+.sign-line svg,
+.sign-line .sign-typed {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--m-text);
+}
+.sign-line small {
+  color: var(--m-muted);
+}
+.sign-typed {
+  font-family: "Segoe Script", "Snell Roundhand", "Brush Script MT", "Dancing Script", cursive;
+  font-size: 34px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.sign-form {
+  padding: 32px 44px;
+}
+.sign-pad {
+  position: relative;
+  display: grid;
+  place-items: center;
+  max-width: 600px;
+  aspect-ratio: 3;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  color: var(--m-text);
+}
+.sign-pad svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+.sign-pad > span:not(.sign-typed) {
+  position: absolute;
+  color: var(--m-muted);
+  pointer-events: none;
+}
+.sign-pad .text-link {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+}
+.sign-print {
+  justify-self: start;
+}
+.sign-paper h1 + p {
+  margin: 6px 0 24px;
+}
+.sign-missing h2 {
+  font-size: 16px;
+}
+.sign-person .list-grow {
+  display: grid;
+  gap: 2px;
+}
+.sign-person small {
+  color: var(--m-muted);
+}
+.sign-person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--m-line);
+}
+.price-robux {
+  color: var(--m-muted);
+}
+.price-card.price-featured .price-robux {
+  color: rgb(var(--tc-ffffff) / 0.72);
+}
+.price-card .btn + .btn {
+  margin-top: 8px;
+}
+@media (max-width: 560px) {
+  .sign-paper,
+  .sign-form {
+    padding: 22px 18px;
+  }
+}
+/* Printing a signed copy prints the paper and nothing around it. */
+@media print {
+  body:has(.sign-line) * {
+    visibility: hidden;
+  }
+  body:has(.sign-line) :is(.sign-paper, .sign-paper *) {
+    visibility: visible;
+    color: #000;
+  }
+  body:has(.sign-line) .sign-paper {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+}

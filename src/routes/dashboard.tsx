@@ -24,6 +24,7 @@ import { CreateWorkspaceModal, JoinWorkspaceModal } from "@/components/mantra/cr
 import { useDisplayName } from "@/components/mantra/user-menu";
 import { ErrorNote } from "@/components/mantra/ui";
 import { ReviewAsk } from "@/components/mantra/reviews";
+import { AgreementCard } from "@/components/mantra/agreements";
 import { InterviewCard } from "@/components/mantra/interview-steps";
 import { LinkAccounts } from "@/components/mantra/link-accounts";
 import { listMyWorkspaces } from "@/lib/mantra/api.functions";
@@ -116,6 +117,7 @@ function Dashboard() {
         </div>
 
         <LinkAccounts user={user} />
+        {user && <AgreementCard />}
         {user && <InterviewCard />}
         {user && <ReviewAsk />}
 
