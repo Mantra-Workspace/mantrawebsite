@@ -1,8 +1,18 @@
-import { accessOf, canTake, FRESHWAY_PLACE_ID, syncBody, type OrderRow } from "./freshway";
+import {
+  accessOf,
+  allowedBody,
+  canTake,
+  FRESHWAY_PLACE_ID,
+  mayUse,
+  syncBody,
+  type AllowedRow,
+  type OrderRow,
+} from "./freshway";
 import { LOCAL_ADMIN_ID } from "./local-dev";
 import { isLocalDevRequest } from "./local-dev.server";
 import type { Db } from "./people.server";
 import { underLimit } from "./rate-limit.server";
+import { fetchRobloxGroup } from "./roblox.server";
 import { safeEqual, serviceClient } from "./service.server";
 
 export async function hashKey(key: string) {
@@ -39,6 +49,31 @@ const reply = (status: number, body: unknown) =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 
+/** Another game asks if it may use the systems. The answer is only yes or no. */
+export async function handleAllowed(request: Request) {
+  const parsed = allowedBody.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return reply(400, { allowed: false });
+  const ask = parsed.data;
+  if (ask.place === FRESHWAY_PLACE_ID) return reply(200, { allowed: true });
+  if (!underLimit(`freshway-allowed:${ask.game}`, 120, 60_000))
+    return reply(429, { allowed: false });
+  try {
+    const { data, error } = await serviceClient()
+      .from("freshway_allowed")
+      .select("kind, roblox_id")
+      .limit(1000);
+    if (error) return reply(503, { allowed: false });
+    const list = (data ?? []) as unknown as Pick<AllowedRow, "kind" | "roblox_id">[];
+    if (mayUse(list, ask.game, ask.group ? null : ask.owner)) return reply(200, { allowed: true });
+    // A group's game counts for the person who owns the group.
+    if (!ask.group || !list.some((r) => r.kind === "user")) return reply(200, { allowed: false });
+    const group = await fetchRobloxGroup(String(ask.owner));
+    return reply(200, { allowed: mayUse(list, ask.game, group.ownerId) });
+  } catch {
+    return reply(503, { allowed: false });
+  }
+}
+
 /** Gives the newest order to one server only. That server passes it on to all the others. */
 async function takeOrder(db: Db) {
   const { data } = await db
@@ -59,7 +94,7 @@ async function takeOrder(db: Db) {
   return got?.length ? { id: order.id, action: order.action, by: order.by_name } : null;
 }
 
-/** The game calls this about every 30 seconds: it reports how it is doing and gets orders back. */
+/** The game calls this about every 15 seconds: it reports how it is doing and gets orders back. */
 export async function handleSync(request: Request) {
   const key = request.headers
     .get("authorization")

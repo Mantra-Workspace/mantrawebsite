@@ -47,6 +47,36 @@ export const syncBody = z.object({
 });
 export type SyncBody = z.infer<typeof syncBody>;
 
+/** What a game says about itself when it asks to use the systems. */
+export const allowedBody = z.object({
+  place: z.number().int().positive(),
+  game: z.number().int().positive(),
+  owner: z.number().int().positive(),
+  group: z.boolean(),
+});
+export interface AllowedRow {
+  id: string;
+  kind: "game" | "user";
+  roblox_id: number;
+  name: string;
+}
+
+/** A game may use the systems when it's on the list itself, or when the person who owns it is. */
+export function mayUse(
+  list: Pick<AllowedRow, "kind" | "roblox_id">[],
+  game: number,
+  user: number | null,
+) {
+  return list.some((r) => Number(r.roblox_id) === (r.kind === "game" ? game : user));
+}
+
+/** The number in a game's link, or the number itself. */
+export function placeFrom(text: string) {
+  return (
+    /(?:roblox\.com\/(?:[a-z-]+\/)?games\/|^)(\d{3,16})(?:\D|$)/i.exec(text.trim())?.[1] ?? null
+  );
+}
+
 /** Can this order be handed to a server now? */
 export function canTake(o: OrderRow, now = Date.now()) {
   if (o.result || now - Date.parse(o.created_at) > ORDER_LIVE_MS) return false;
@@ -55,7 +85,7 @@ export function canTake(o: OrderRow, now = Date.now()) {
 
 /** What the history says about an order. */
 export function orderStatus(o: OrderRow, now = Date.now()) {
-  switch (o.result) {
+  switch (o.result ?? null) {
     case "All":
       return "Done";
     case "Wait":
