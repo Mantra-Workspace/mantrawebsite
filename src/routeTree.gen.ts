@@ -16,6 +16,7 @@ import { Route as AppealRouteImport } from './routes/appeal'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as FeaturesRouteImport } from './routes/features'
+import { Route as FreshwayNetworkRouteImport } from './routes/freshway-network'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as InterviewRouteImport } from './routes/interview'
 import { Route as MantraRouteImport } from './routes/mantra'
@@ -29,6 +30,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as WWorkspaceIdRouteImport } from './routes/w.$workspaceId'
+import { Route as ApiFreshwaySyncRouteImport } from './routes/api.freshway.sync'
 import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 import { Route as WWorkspaceIdIndexRouteImport } from './routes/w.$workspaceId.index'
 import { Route as WWorkspaceIdActionsRouteImport } from './routes/w.$workspaceId.actions'
@@ -97,6 +99,11 @@ const FeaturesRoute = FeaturesRouteImport.update({
   path: '/features',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FreshwayNetworkRoute = FreshwayNetworkRouteImport.update({
+  id: '/freshway-network',
+  path: '/freshway-network',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
@@ -160,6 +167,11 @@ const JoinCodeRoute = JoinCodeRouteImport.update({
 const WWorkspaceIdRoute = WWorkspaceIdRouteImport.update({
   id: '/w/$workspaceId',
   path: '/w/$workspaceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFreshwaySyncRoute = ApiFreshwaySyncRouteImport.update({
+  id: '/api/freshway/sync',
+  path: '/api/freshway/sync',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
@@ -335,6 +347,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
+  '/freshway-network': typeof FreshwayNetworkRoute
   '/help': typeof HelpRoute
   '/interview': typeof InterviewRoute
   '/mantra': typeof MantraRoute
@@ -348,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/verify': typeof VerifyRoute
   '/join/$code': typeof JoinCodeRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
+  '/api/freshway/sync': typeof ApiFreshwaySyncRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
@@ -389,6 +403,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
+  '/freshway-network': typeof FreshwayNetworkRoute
   '/help': typeof HelpRoute
   '/interview': typeof InterviewRoute
   '/mantra': typeof MantraRoute
@@ -401,6 +416,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/verify': typeof VerifyRoute
   '/join/$code': typeof JoinCodeRoute
+  '/api/freshway/sync': typeof ApiFreshwaySyncRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
@@ -443,6 +459,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/features': typeof FeaturesRoute
+  '/freshway-network': typeof FreshwayNetworkRoute
   '/help': typeof HelpRoute
   '/interview': typeof InterviewRoute
   '/mantra': typeof MantraRoute
@@ -456,6 +473,7 @@ export interface FileRoutesById {
   '/verify': typeof VerifyRoute
   '/join/$code': typeof JoinCodeRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
+  '/api/freshway/sync': typeof ApiFreshwaySyncRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
   '/w/$workspaceId/activity': typeof WWorkspaceIdActivityRoute
@@ -499,6 +517,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/features'
+    | '/freshway-network'
     | '/help'
     | '/interview'
     | '/mantra'
@@ -512,6 +531,7 @@ export interface FileRouteTypes {
     | '/verify'
     | '/join/$code'
     | '/w/$workspaceId'
+    | '/api/freshway/sync'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
@@ -553,6 +573,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/features'
+    | '/freshway-network'
     | '/help'
     | '/interview'
     | '/mantra'
@@ -565,6 +586,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/verify'
     | '/join/$code'
+    | '/api/freshway/sync'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
@@ -606,6 +628,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/features'
+    | '/freshway-network'
     | '/help'
     | '/interview'
     | '/mantra'
@@ -619,6 +642,7 @@ export interface FileRouteTypes {
     | '/verify'
     | '/join/$code'
     | '/w/$workspaceId'
+    | '/api/freshway/sync'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
     | '/w/$workspaceId/activity'
@@ -661,6 +685,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
   FeaturesRoute: typeof FeaturesRoute
+  FreshwayNetworkRoute: typeof FreshwayNetworkRoute
   HelpRoute: typeof HelpRoute
   InterviewRoute: typeof InterviewRoute
   MantraRoute: typeof MantraRoute
@@ -674,6 +699,7 @@ export interface RootRouteChildren {
   VerifyRoute: typeof VerifyRoute
   JoinCodeRoute: typeof JoinCodeRoute
   WWorkspaceIdRoute: typeof WWorkspaceIdRouteWithChildren
+  ApiFreshwaySyncRoute: typeof ApiFreshwaySyncRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
@@ -726,6 +752,13 @@ declare module '@tanstack/react-router' {
       path: '/features'
       fullPath: '/features'
       preLoaderRoute: typeof FeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/freshway-network': {
+      id: '/freshway-network'
+      path: '/freshway-network'
+      fullPath: '/freshway-network'
+      preLoaderRoute: typeof FreshwayNetworkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/help': {
@@ -817,6 +850,13 @@ declare module '@tanstack/react-router' {
       path: '/w/$workspaceId'
       fullPath: '/w/$workspaceId'
       preLoaderRoute: typeof WWorkspaceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/freshway/sync': {
+      id: '/api/freshway/sync'
+      path: '/api/freshway/sync'
+      fullPath: '/api/freshway/sync'
+      preLoaderRoute: typeof ApiFreshwaySyncRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/$': {
@@ -1126,6 +1166,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
   FeaturesRoute: FeaturesRoute,
+  FreshwayNetworkRoute: FreshwayNetworkRoute,
   HelpRoute: HelpRoute,
   InterviewRoute: InterviewRoute,
   MantraRoute: MantraRoute,
@@ -1139,6 +1180,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyRoute: VerifyRoute,
   JoinCodeRoute: JoinCodeRoute,
   WWorkspaceIdRoute: WWorkspaceIdRouteWithChildren,
+  ApiFreshwaySyncRoute: ApiFreshwaySyncRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
