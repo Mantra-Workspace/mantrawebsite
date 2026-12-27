@@ -111,7 +111,7 @@ function Network({ data }: { data: Data }) {
           <Empty
             icon={<Server size={22} />}
             title="No servers online"
-            text="A server shows up here about 30 seconds after it starts."
+            text="A server shows up here about 20 seconds after it starts."
           />
         )}
       </section>
@@ -150,7 +150,7 @@ function Controls({ off, any }: { off: boolean; any: boolean }) {
   const client = useQueryClient();
   const run = useMutation({
     mutationFn: (action: OrderAction) => send({ data: { action } }),
-    onSuccess: () => toast.success("Sent. It can take up to 30 seconds to reach the game."),
+    onSuccess: () => toast.success("Sent. It can take up to 15 seconds to reach the game."),
     onError: (e) => toast.error(e.message),
     onSettled: () => client.invalidateQueries({ queryKey: ["freshway"] }),
   });

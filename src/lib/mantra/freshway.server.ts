@@ -59,7 +59,7 @@ async function takeOrder(db: Db) {
   return got?.length ? { id: order.id, action: order.action, by: order.by_name } : null;
 }
 
-/** The game calls this about every 30 seconds: it reports how it is doing and gets orders back. */
+/** The game calls this about every 15 seconds: it reports how it is doing and gets orders back. */
 export async function handleSync(request: Request) {
   const key = request.headers
     .get("authorization")
