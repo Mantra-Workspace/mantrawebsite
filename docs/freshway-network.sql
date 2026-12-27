@@ -39,10 +39,20 @@ create table if not exists public.freshway_orders (
 );
 create index if not exists freshway_orders_created_idx on public.freshway_orders(created_at desc);
 
+create table if not exists public.freshway_allowed (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('game', 'user')),
+  roblox_id bigint not null,
+  name text not null,
+  added_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique (kind, roblox_id)
+);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['freshway_settings', 'freshway_access', 'freshway_servers', 'freshway_orders'] loop
+  foreach t in array array['freshway_settings', 'freshway_access', 'freshway_servers', 'freshway_orders', 'freshway_allowed'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant all on public.%I to service_role', t);

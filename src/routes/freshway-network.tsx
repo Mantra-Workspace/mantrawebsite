@@ -2,10 +2,21 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Copy, KeyRound, Plus, Power, RotateCw, Search, Server, X } from "lucide-react";
+import {
+  Copy,
+  Gamepad2,
+  KeyRound,
+  Plus,
+  Power,
+  RotateCw,
+  Search,
+  Server,
+  UserRound,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
-import { confirmed } from "@/components/mantra/blocks";
+import { asked, confirmed } from "@/components/mantra/blocks";
 import { NotFoundPage } from "@/components/mantra/not-found";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import {
@@ -20,6 +31,9 @@ import {
 } from "@/components/mantra/ui";
 import type { OrderAction } from "@/lib/mantra/freshway";
 import {
+  freshwayAllow,
+  freshwayAllowed,
+  freshwayDisallow,
   freshwayFind,
   freshwayNetwork,
   freshwayNewKey,
@@ -140,6 +154,7 @@ function Network({ data }: { data: Data }) {
         )}
       </section>
       {access === "owner" && <People />}
+      {access === "owner" && <Whitelist />}
       {access === "owner" && <GameKey madeAt={data.keyMadeAt} />}
     </div>
   );
@@ -308,6 +323,96 @@ function People() {
           add={(userId) => run.mutate({ userId, access: "view" })}
         />
       </Modal>
+    </section>
+  );
+}
+
+function Whitelist() {
+  const load = useServerFn(freshwayAllowed);
+  const allow = useServerFn(freshwayAllow);
+  const disallow = useServerFn(freshwayDisallow);
+  const client = useQueryClient();
+  const list = useQuery({ queryKey: ["freshway", "allowed"], queryFn: () => load(), retry: false });
+  const settled = {
+    onError: (e: Error) => toast.error(e.message),
+    onSettled: () => client.invalidateQueries({ queryKey: ["freshway", "allowed"] }),
+  };
+  const add = useMutation({
+    mutationFn: (v: { kind: "game" | "user"; text: string }) => allow({ data: v }),
+    onSuccess: (r) => toast.success(`Added ${r.name}.`),
+    ...settled,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => disallow({ data: { id } }),
+    ...settled,
+  });
+  const press = async (kind: "game" | "user") => {
+    const text = await asked(kind === "game" ? "Add a game" : "Add a user", {
+      body:
+        kind === "game"
+          ? "Paste the link of its Roblox page, or its place ID."
+          : "Every game they own can use your systems, and every game of a group they own.",
+      confirmLabel: "Add",
+      input: {
+        required: true,
+        maxLength: 300,
+        placeholder: kind === "game" ? "roblox.com/games/..." : "Roblox username",
+      },
+    });
+    if (text) add.mutate({ kind, text });
+  };
+  const busy = add.isPending || remove.isPending;
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>Who can use the systems</h2>
+          <p>Only games and users on this list can run the FreshWay systems.</p>
+        </div>
+        <div className="page-actions">
+          <button
+            className="btn btn-outline btn-sm"
+            disabled={busy}
+            onClick={() => void press("game")}
+          >
+            <Gamepad2 size={14} /> Add game
+          </button>
+          <button
+            className="btn btn-outline btn-sm"
+            disabled={busy}
+            onClick={() => void press("user")}
+          >
+            <UserRound size={14} /> Add user
+          </button>
+        </div>
+      </div>
+      {list.error && <ErrorNote error={list.error} />}
+      <div className="list">
+        <div className="list-row">
+          <Gamepad2 size={18} />
+          <span className="list-grow">
+            <strong>FreshWay Shopping</strong>
+            <small>Your own game, always allowed</small>
+          </span>
+        </div>
+        {list.data?.map((r) => (
+          <div key={r.id} className="list-row">
+            {r.kind === "game" ? <Gamepad2 size={18} /> : <UserRound size={18} />}
+            <span className="list-grow">
+              <strong>{r.name}</strong>
+              <small>{r.kind === "game" ? "This game" : "All games they own"}</small>
+            </span>
+            <button
+              className="icon-btn"
+              disabled={busy}
+              aria-label={`Remove ${r.name}`}
+              onClick={() => remove.mutate(r.id)}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

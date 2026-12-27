@@ -30,6 +30,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as WWorkspaceIdRouteImport } from './routes/w.$workspaceId'
+import { Route as ApiFreshwayAllowedRouteImport } from './routes/api.freshway.allowed'
 import { Route as ApiFreshwaySyncRouteImport } from './routes/api.freshway.sync'
 import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 import { Route as WWorkspaceIdIndexRouteImport } from './routes/w.$workspaceId.index'
@@ -167,6 +168,11 @@ const JoinCodeRoute = JoinCodeRouteImport.update({
 const WWorkspaceIdRoute = WWorkspaceIdRouteImport.update({
   id: '/w/$workspaceId',
   path: '/w/$workspaceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFreshwayAllowedRoute = ApiFreshwayAllowedRouteImport.update({
+  id: '/api/freshway/allowed',
+  path: '/api/freshway/allowed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFreshwaySyncRoute = ApiFreshwaySyncRouteImport.update({
@@ -361,6 +367,7 @@ export interface FileRoutesByFullPath {
   '/verify': typeof VerifyRoute
   '/join/$code': typeof JoinCodeRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
+  '/api/freshway/allowed': typeof ApiFreshwayAllowedRoute
   '/api/freshway/sync': typeof ApiFreshwaySyncRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
@@ -416,6 +423,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/verify': typeof VerifyRoute
   '/join/$code': typeof JoinCodeRoute
+  '/api/freshway/allowed': typeof ApiFreshwayAllowedRoute
   '/api/freshway/sync': typeof ApiFreshwaySyncRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
@@ -473,6 +481,7 @@ export interface FileRoutesById {
   '/verify': typeof VerifyRoute
   '/join/$code': typeof JoinCodeRoute
   '/w/$workspaceId': typeof WWorkspaceIdRouteWithChildren
+  '/api/freshway/allowed': typeof ApiFreshwayAllowedRoute
   '/api/freshway/sync': typeof ApiFreshwaySyncRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/w/$workspaceId/actions': typeof WWorkspaceIdActionsRoute
@@ -531,6 +540,7 @@ export interface FileRouteTypes {
     | '/verify'
     | '/join/$code'
     | '/w/$workspaceId'
+    | '/api/freshway/allowed'
     | '/api/freshway/sync'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
@@ -586,6 +596,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/verify'
     | '/join/$code'
+    | '/api/freshway/allowed'
     | '/api/freshway/sync'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
@@ -642,6 +653,7 @@ export interface FileRouteTypes {
     | '/verify'
     | '/join/$code'
     | '/w/$workspaceId'
+    | '/api/freshway/allowed'
     | '/api/freshway/sync'
     | '/api/v1/$'
     | '/w/$workspaceId/actions'
@@ -699,6 +711,7 @@ export interface RootRouteChildren {
   VerifyRoute: typeof VerifyRoute
   JoinCodeRoute: typeof JoinCodeRoute
   WWorkspaceIdRoute: typeof WWorkspaceIdRouteWithChildren
+  ApiFreshwayAllowedRoute: typeof ApiFreshwayAllowedRoute
   ApiFreshwaySyncRoute: typeof ApiFreshwaySyncRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
@@ -850,6 +863,13 @@ declare module '@tanstack/react-router' {
       path: '/w/$workspaceId'
       fullPath: '/w/$workspaceId'
       preLoaderRoute: typeof WWorkspaceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/freshway/allowed': {
+      id: '/api/freshway/allowed'
+      path: '/api/freshway/allowed'
+      fullPath: '/api/freshway/allowed'
+      preLoaderRoute: typeof ApiFreshwayAllowedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/freshway/sync': {
@@ -1180,6 +1200,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyRoute: VerifyRoute,
   JoinCodeRoute: JoinCodeRoute,
   WWorkspaceIdRoute: WWorkspaceIdRouteWithChildren,
+  ApiFreshwayAllowedRoute: ApiFreshwayAllowedRoute,
   ApiFreshwaySyncRoute: ApiFreshwaySyncRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
 }

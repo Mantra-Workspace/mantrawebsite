@@ -3,7 +3,9 @@ import {
   accessOf,
   canTake,
   FRESHWAY_OWNER_ROBLOX_ID,
+  mayUse,
   orderStatus,
+  placeFrom,
   syncBody,
   type OrderRow,
 } from "@/lib/mantra/freshway";
@@ -42,6 +44,28 @@ describe("orders", () => {
     expect(orderStatus(order(), now)).toBe("Waiting for a server");
     expect(orderStatus(order({ result: "All" }), now)).toBe("Done");
     expect(orderStatus(order({ created_at: ago(400) }), now)).toBe("No server answered");
+  });
+});
+
+describe("who may use the systems", () => {
+  const list = [
+    { kind: "game" as const, roblox_id: 10 },
+    { kind: "user" as const, roblox_id: 20 },
+  ];
+  it("only allows games and owners on the list", () => {
+    expect(mayUse(list, 10, null)).toBe(true);
+    expect(mayUse(list, 11, 20)).toBe(true);
+    expect(mayUse(list, 20, 10)).toBe(false);
+    expect(mayUse(list, 11, null)).toBe(false);
+    expect(mayUse([], 10, 20)).toBe(false);
+  });
+  it("reads the number out of a link", () => {
+    expect(placeFrom("https://www.roblox.com/games/118904838373340/Leafley")).toBe(
+      "118904838373340",
+    );
+    expect(placeFrom("roblox.com/de/games/123456")).toBe("123456");
+    expect(placeFrom(" 123456 ")).toBe("123456");
+    expect(placeFrom("https://evil.test/123456")).toBeNull();
   });
 });
 

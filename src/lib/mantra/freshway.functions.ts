@@ -1,10 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
-import { ORDER_ACTIONS, orderStatus, SERVER_LIVE_MS, type Access, type OrderRow } from "./freshway";
+import {
+  FRESHWAY_PLACE_ID,
+  ORDER_ACTIONS,
+  orderStatus,
+  placeFrom,
+  SERVER_LIVE_MS,
+  type Access,
+  type AllowedRow,
+  type OrderRow,
+} from "./freshway";
 import { freshwayAccess, hashKey, newKey } from "./freshway.server";
 import { nameOf, type Ctx } from "./people.server";
 import { limit } from "./rate-limit.server";
+import { fetchGameByPlace, fetchUserByName } from "./roblox.server";
 
 // The private FreshWay Network page. Anyone not on the list gets null or "Not found", so the
 // page looks like it doesn't exist. Every action checks the list again.
@@ -220,6 +230,68 @@ export const freshwaySetAccess = createServerFn({ method: "POST" })
             } as never,
             { onConflict: "user_id" },
           );
+    check(error);
+    return { ok: true };
+  });
+
+/** Other games, and people whose games, may use the systems. */
+export const freshwayAllowed = createServerFn({ method: "GET" })
+  .middleware([requireMantraAuth])
+  .handler(async ({ context }) => {
+    await need(context, "owner");
+    const { data, error } = await context.supabase
+      .from("freshway_allowed")
+      .select("id, kind, roblox_id, name")
+      .order("created_at")
+      .limit(1000);
+    check(error);
+    return (data ?? []) as unknown as AllowedRow[];
+  });
+
+export const freshwayAllow = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(
+    z.object({ kind: z.enum(["game", "user"]), text: z.string().trim().min(3).max(300) }),
+  )
+  .handler(async ({ context, data }) => {
+    await need(context, "owner");
+    limit("freshway-allow", 30, 5, context.userId);
+    let found: { id: number; name: string };
+    if (data.kind === "game") {
+      const place = placeFrom(data.text);
+      if (!place) throw new Error("Paste the link of the game's Roblox page.");
+      const game = await fetchGameByPlace(place).catch(() => {
+        throw new Error("That Roblox game could not be found. Check the link.");
+      });
+      if (game.placeId === FRESHWAY_PLACE_ID || Number(place) === FRESHWAY_PLACE_ID)
+        throw new Error("FreshWay Shopping can always use them.");
+      // Roblox hides the name of private games.
+      const hidden = game.name.startsWith("[");
+      found = { id: game.universeId, name: hidden ? `Private game ${place}` : game.name };
+    } else {
+      const user = await fetchUserByName(data.text.replace(/^@/, ""));
+      if (!user) throw new Error("There is no Roblox user with that name.");
+      found = { id: user.id, name: user.name };
+    }
+    const { error } = await context.supabase.from("freshway_allowed").upsert(
+      {
+        kind: data.kind,
+        roblox_id: found.id,
+        name: found.name,
+        added_by: context.userId,
+      } as never,
+      { onConflict: "kind,roblox_id" },
+    );
+    check(error);
+    return { name: found.name };
+  });
+
+export const freshwayDisallow = createServerFn({ method: "POST" })
+  .middleware([requireMantraAuth])
+  .inputValidator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    await need(context, "owner");
+    const { error } = await context.supabase.from("freshway_allowed").delete().eq("id", data.id);
     check(error);
     return { ok: true };
   });
