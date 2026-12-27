@@ -389,7 +389,13 @@ function Whitelist() {
       {list.error && <ErrorNote error={list.error} />}
       <div className="list">
         <div className="list-row">
-          <Gamepad2 size={18} />
+          <img
+            src="/freshway-logo.png"
+            alt=""
+            width={32}
+            height={32}
+            style={{ borderRadius: 8, flex: "none" }}
+          />
           <span className="list-grow">
             <strong>FreshWay Shopping</strong>
             <small>Your own game, always allowed</small>
@@ -397,7 +403,9 @@ function Whitelist() {
         </div>
         {list.data?.map((r) => (
           <div key={r.id} className="list-row">
-            {r.kind === "game" ? <Gamepad2 size={18} /> : <UserRound size={18} />}
+            <span style={{ display: "grid", placeItems: "center", width: 32, flex: "none" }}>
+              {r.kind === "game" ? <Gamepad2 size={18} /> : <UserRound size={18} />}
+            </span>
             <span className="list-grow">
               <strong>{r.name}</strong>
               <small>{r.kind === "game" ? "This game" : "All games they own"}</small>
