@@ -1732,3 +1732,118 @@ label.swatch-custom input {
     justify-content: flex-start;
   }
 }
+
+/* ------------------------------------------------------------ FreshWay Network page */
+.fw-open,
+.fw-server,
+.fw-device,
+.fw-group-name {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fw-open {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fw-server {
+  background: transparent;
+}
+.fw-back {
+  justify-self: start;
+  align-self: flex-start;
+  width: auto;
+}
+.stat.fw-stat {
+  background: rgb(var(--tc-ffffff));
+}
+.stat.fw-stat strong {
+  font-size: 20px;
+}
+.fw-tools {
+  margin-bottom: 10px;
+}
+.fw-group {
+  border-bottom: 1px solid rgb(var(--tc-000000) / 0.07);
+}
+.fw-group:last-child {
+  border-bottom: 0;
+}
+.fw-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fw-group-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 2px;
+  background: transparent;
+}
+.fw-group-name:disabled {
+  cursor: default;
+}
+.fw-group-name small {
+  color: var(--m-muted);
+}
+.fw-buttons {
+  display: flex;
+  gap: 4px;
+}
+.fw-devices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  padding: 2px 0 16px;
+}
+.fw-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgb(var(--tc-ffffff));
+}
+.fw-device strong {
+  font-size: 14px;
+}
+.fw-device small {
+  color: var(--m-muted);
+  font-size: 12px;
+}
+.fw-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.fw-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.fw-history {
+  margin: 10px 0;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.fw-open:focus-visible,
+.fw-server:focus-visible,
+.fw-device:focus-visible,
+.fw-group-name:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.fw-history .chip,
+.fw-now .chip,
+.fw-device .chip,
+.fw-server .chip,
+.fw-events .chip {
+  text-transform: none;
+}

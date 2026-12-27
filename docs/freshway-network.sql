@@ -39,6 +39,21 @@ create table if not exists public.freshway_orders (
 );
 create index if not exists freshway_orders_created_idx on public.freshway_orders(created_at desc);
 
+alter table public.freshway_servers
+  add column if not exists device_list jsonb,
+  add column if not exists list_at timestamptz,
+  add column if not exists watched_at timestamptz;
+
+alter table public.freshway_orders
+  add column if not exists server_id text,
+  add column if not exists target_kind text,
+  add column if not exists target text,
+  add column if not exists target_name text;
+alter table public.freshway_orders drop constraint if exists freshway_orders_action_check;
+alter table public.freshway_orders add constraint freshway_orders_action_check
+  check (action in ('restart', 'off', 'on', 'fix', 'hold', 'maintenance', 'release', 'test'));
+create index if not exists freshway_orders_server_idx on public.freshway_orders(server_id, created_at desc);
+
 create table if not exists public.freshway_allowed (
   id uuid primary key default gen_random_uuid(),
   kind text not null check (kind in ('game', 'user')),

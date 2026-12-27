@@ -4,7 +4,10 @@ import {
   canTake,
   FRESHWAY_PLACE_ID,
   mayUse,
+  SYNC_SECONDS,
   syncBody,
+  WATCH_MS,
+  WATCHED_SECONDS,
   type AllowedRow,
   type OrderRow,
 } from "./freshway";
@@ -74,24 +77,59 @@ export async function handleAllowed(request: Request) {
   }
 }
 
-/** Gives the newest order to one server only. That server passes it on to all the others. */
-async function takeOrder(db: Db) {
+/** The database hasn't had the newest docs/freshway-network.sql yet. */
+export const oldDatabase = (error: { code?: string } | null) =>
+  ["42703", "PGRST204"].includes(error?.code ?? "");
+
+/**
+ * Hands out orders. The newest one for the whole network goes to one server only, which passes it
+ * on to all the others. Orders for this server alone all come along.
+ */
+async function takeOrders(db: Db, server: string) {
   const { data } = await db
     .from("freshway_orders")
     .select("*")
+    .is("result", null)
     .order("created_at", { ascending: false })
-    .limit(1);
-  const order = ((data ?? []) as unknown as OrderRow[])[0];
-  if (!order || !canTake(order)) return null;
-  const update = db
-    .from("freshway_orders")
-    .update({ taken_at: new Date().toISOString() } as never)
-    .eq("id", order.id)
-    .is("result", null);
-  // Only the first server to write wins; the others get no row back.
-  const mine = order.taken_at ? update.eq("taken_at", order.taken_at) : update.is("taken_at", null);
-  const { data: got } = await mine.select("id");
-  return got?.length ? { id: order.id, action: order.action, by: order.by_name } : null;
+    .limit(60);
+  const waiting = (data ?? []) as unknown as OrderRow[];
+  const now = new Date().toISOString();
+  const wide = waiting.find((o) => !o.server_id);
+  let order = null;
+  if (wide && canTake(wide)) {
+    const update = db
+      .from("freshway_orders")
+      .update({ taken_at: now } as never)
+      .eq("id", wide.id)
+      .is("result", null);
+    // Only the first server to write wins; the others get no row back.
+    const mine = wide.taken_at ? update.eq("taken_at", wide.taken_at) : update.is("taken_at", null);
+    const { data: got } = await mine.select("id");
+    if (got?.length) order = { id: wide.id, action: wide.action, by: wide.by_name };
+  }
+  const own = waiting
+    .filter((o) => o.server_id === server && canTake(o))
+    .reverse()
+    .slice(0, 10);
+  if (own.length)
+    await db
+      .from("freshway_orders")
+      .update({ taken_at: now } as never)
+      .in(
+        "id",
+        own.map((o) => o.id),
+      );
+  return {
+    order,
+    orders: own.map((o) => ({
+      id: o.id,
+      action: o.action,
+      by: o.by_name,
+      kind: o.target_kind ?? "server",
+      target: o.target ?? "",
+      name: o.target_name ?? "",
+    })),
+  };
 }
 
 /** The game calls this about every 15 seconds: it reports how it is doing and gets orders back. */
@@ -120,34 +158,51 @@ export async function handleSync(request: Request) {
   if (!parsed.success || parsed.data.place !== FRESHWAY_PLACE_ID)
     return reply(400, { error: "Bad report" });
   const s = parsed.data;
-  if (!underLimit(`freshway:${s.server}`, 20, 60_000)) return reply(429, { error: "Slow down" });
+  if (!underLimit(`freshway:${s.server}`, 60, 60_000)) return reply(429, { error: "Slow down" });
 
-  if (s.done) {
-    await db
-      .from("freshway_orders")
-      .update({ result: s.done.result } as never)
-      .eq("id", s.done.id)
-      .is("result", null);
-  }
+  await Promise.all(
+    [...(s.done ? [s.done] : []), ...s.results].map((d) =>
+      db
+        .from("freshway_orders")
+        .update({ result: d.result } as never)
+        .eq("id", d.id)
+        .is("result", null),
+    ),
+  );
   if (s.closing) {
     await db.from("freshway_servers").delete().eq("server_id", s.server);
     return reply(200, { order: null });
   }
-  const { error: failed } = await db.from("freshway_servers").upsert(
-    {
-      server_id: s.server,
-      version: s.version,
-      players: s.players,
-      max_players: s.max,
-      uptime: s.uptime,
-      is_off: s.off,
-      devices: s.devices,
-      online: s.online,
-      problems: s.problems,
-      seen_at: new Date().toISOString(),
-    } as never,
-    { onConflict: "server_id" },
-  );
+  const seen = new Date().toISOString();
+  const row = {
+    server_id: s.server,
+    version: s.version,
+    players: s.players,
+    max_players: s.max,
+    uptime: s.uptime,
+    is_off: s.off,
+    devices: s.devices,
+    online: s.online,
+    problems: s.problems,
+    seen_at: seen,
+  };
+  const table = () => db.from("freshway_servers");
+  const stored = await table()
+    .upsert({ ...row, ...(s.list ? { device_list: s.list, list_at: seen } : {}) } as never, {
+      onConflict: "server_id",
+    })
+    .select("list_at, watched_at")
+    .maybeSingle();
+  let failed = stored.error;
+  if (oldDatabase(failed))
+    failed = (await table().upsert(row as never, { onConflict: "server_id" })).error;
   if (failed) return reply(503, { error: "Not ready" });
-  return reply(200, { order: await takeOrder(db) });
+  const state = stored.data as { list_at: string | null; watched_at: string | null } | null;
+  const watched = !!state?.watched_at && Date.now() - Date.parse(state.watched_at) < WATCH_MS;
+  return reply(200, {
+    ...(await takeOrders(db, s.server)),
+    // The device list only travels when it changed, or when it is missing here.
+    need: !!state && !state.list_at,
+    next: watched ? WATCHED_SECONDS : SYNC_SECONDS,
+  });
 }

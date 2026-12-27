@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import {
+  ChevronRight,
   Copy,
   Gamepad2,
+  History as HistoryIcon,
   KeyRound,
   Plus,
   Power,
@@ -17,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { useMantraAuth } from "@/components/mantra/auth-context";
 import { asked, confirmed } from "@/components/mantra/blocks";
+import { History, ServerView } from "@/components/mantra/freshway-parts";
 import { NotFoundPage } from "@/components/mantra/not-found";
 import { SiteNav } from "@/components/mantra/site-chrome";
 import {
@@ -29,6 +32,7 @@ import {
   timeAgo,
   Toggle,
 } from "@/components/mantra/ui";
+import { useOrder } from "@/hooks/use-freshway-order";
 import type { OrderAction } from "@/lib/mantra/freshway";
 import {
   freshwayAllow,
@@ -37,7 +41,6 @@ import {
   freshwayFind,
   freshwayNetwork,
   freshwayNewKey,
-  freshwayOrder,
   freshwayPeople,
   freshwaySetAccess,
   type FreshwayServer,
@@ -52,12 +55,6 @@ export const Route = createFileRoute("/freshway-network")({
   }),
   component: Page,
 });
-
-const WORDS: Record<OrderAction, string> = {
-  restart: "Restarted the network",
-  off: "Shut off the network",
-  on: "Turned on the network",
-};
 
 function Page() {
   const { user, ready } = useMantraAuth();
@@ -90,7 +87,17 @@ function Page() {
 type Data = NonNullable<Awaited<ReturnType<typeof freshwayNetwork>>>;
 
 function Network({ data }: { data: Data }) {
-  const { servers, history, access } = data;
+  const { servers, last, access } = data;
+  const [history, setHistory] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  if (picked)
+    return (
+      <ServerView
+        serverKey={picked}
+        canControl={access !== "view"}
+        onBack={() => setPicked(null)}
+      />
+    );
   const off = servers.length > 0 && servers.every((s) => s.off);
   const players = servers.reduce((n, s) => n + s.players, 0);
   const problems = servers.reduce((n, s) => n + s.problems.length, 0);
@@ -111,14 +118,30 @@ function Network({ data }: { data: Data }) {
         ))}
       </div>
       {access !== "view" && <Controls off={off} any={servers.length > 0} />}
+      <button className="card fw-open" onClick={() => setHistory(true)}>
+        <HistoryIcon size={20} />
+        <span className="list-grow">
+          <strong>History</strong>
+          <small>
+            {last
+              ? `Last: ${last.text}, by ${last.by}, ${timeAgo(last.at)}`
+              : "Nothing has been done yet"}
+          </small>
+        </span>
+        <ChevronRight size={18} />
+      </button>
+      <History open={history} onClose={() => setHistory(false)} />
       <section className="card">
         <div className="card-head">
-          <h2>Game servers</h2>
+          <div>
+            <h2>Game servers</h2>
+            <p>Click a server to control it and every device on it.</p>
+          </div>
         </div>
         {servers.length ? (
           <div className="list">
             {servers.map((s) => (
-              <ServerRow key={s.id} server={s} />
+              <ServerRow key={s.key} server={s} open={() => setPicked(s.key)} />
             ))}
           </div>
         ) : (
@@ -129,30 +152,6 @@ function Network({ data }: { data: Data }) {
           />
         )}
       </section>
-      <section className="card">
-        <div className="card-head">
-          <h2>History</h2>
-        </div>
-        {history.length ? (
-          <div className="list">
-            {history.map((h) => (
-              <div key={h.id} className="list-row">
-                <span className="list-grow">
-                  <strong>{WORDS[h.action]}</strong>
-                  <small>
-                    {h.by}, {timeAgo(h.at)}
-                  </small>
-                </span>
-                <span className={`chip ${h.status === "Done" ? "chip-active" : ""}`}>
-                  {h.status}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="muted">Nothing yet.</p>
-        )}
-      </section>
       {access === "owner" && <People />}
       {access === "owner" && <Whitelist />}
       {access === "owner" && <GameKey madeAt={data.keyMadeAt} />}
@@ -161,14 +160,7 @@ function Network({ data }: { data: Data }) {
 }
 
 function Controls({ off, any }: { off: boolean; any: boolean }) {
-  const send = useServerFn(freshwayOrder);
-  const client = useQueryClient();
-  const run = useMutation({
-    mutationFn: (action: OrderAction) => send({ data: { action } }),
-    onSuccess: () => toast.success("Sent. It can take up to 15 seconds to reach the game."),
-    onError: (e) => toast.error(e.message),
-    onSettled: () => client.invalidateQueries({ queryKey: ["freshway"] }),
-  });
+  const run = useOrder("Sent. It can take up to 15 seconds to reach the game.");
   const press = async (action: OrderAction) => {
     const ok =
       action === "on" ||
@@ -185,7 +177,7 @@ function Controls({ off, any }: { off: boolean; any: boolean }) {
               confirmLabel: "Restart",
             },
       ));
-    if (ok) run.mutate(action);
+    if (ok) run.mutate({ action });
   };
   const disabled = !any || run.isPending;
   return (
@@ -224,11 +216,10 @@ function Controls({ off, any }: { off: boolean; any: boolean }) {
   );
 }
 
-function ServerRow({ server: s }: { server: FreshwayServer }) {
-  const [open, setOpen] = useState(false);
+function ServerRow({ server: s, open }: { server: FreshwayServer; open: () => void }) {
   const count = s.problems.length;
   return (
-    <div className="list-row">
+    <button className="list-row fw-server" onClick={open}>
       <span className="list-grow">
         <strong>Server {s.id}</strong>
         <small>
@@ -237,24 +228,13 @@ function ServerRow({ server: s }: { server: FreshwayServer }) {
         </small>
       </span>
       {count > 0 && (
-        <button className="btn btn-outline btn-sm" onClick={() => setOpen(true)}>
+        <span className="chip chip-warning">
           {count} {count === 1 ? "problem" : "problems"}
-        </button>
+        </span>
       )}
       <span className={`chip ${s.off ? "chip-bad" : "chip-active"}`}>{s.off ? "Off" : "On"}</span>
-      <Modal open={open} onClose={() => setOpen(false)} title={`Problems on server ${s.id}`}>
-        <div className="list">
-          {s.problems.map((p, i) => (
-            <div key={i} className="list-row">
-              <span className="list-grow">
-                <strong>{p.name}</strong>
-              </span>
-              <span className="chip">{p.state}</span>
-            </div>
-          ))}
-        </div>
-      </Modal>
-    </div>
+      <ChevronRight size={18} />
+    </button>
   );
 }
 
