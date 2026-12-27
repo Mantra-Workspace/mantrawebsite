@@ -1,7 +1,3 @@
--- FreshWay Network: the private page at /freshway-network and the game that reports to it.
--- Run this once in the Supabase SQL editor (or ask Lovable to apply it). Safe to run again.
--- Only the website's server can read or change these tables.
-
 begin;
 
 create table if not exists public.freshway_settings (
@@ -11,7 +7,6 @@ create table if not exists public.freshway_settings (
 );
 insert into public.freshway_settings (id) values (1) on conflict do nothing;
 
--- Who may open the page besides the owner.
 create table if not exists public.freshway_access (
   user_id uuid primary key references auth.users(id) on delete cascade,
   can_control boolean not null default false,
@@ -19,7 +14,6 @@ create table if not exists public.freshway_access (
   created_at timestamptz not null default now()
 );
 
--- One row per running game server, refreshed about every 30 seconds.
 create table if not exists public.freshway_servers (
   server_id text primary key,
   version int not null default 0,
@@ -34,7 +28,6 @@ create table if not exists public.freshway_servers (
 );
 create index if not exists freshway_servers_seen_idx on public.freshway_servers(seen_at);
 
--- Buttons pressed on the page. Also the history.
 create table if not exists public.freshway_orders (
   id uuid primary key default gen_random_uuid(),
   action text not null check (action in ('restart', 'off', 'on')),
