@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   accessOf,
+  actionFits,
   canTake,
   FRESHWAY_OWNER_ROBLOX_ID,
   mayUse,
   orderStatus,
+  orderText,
+  orderTone,
   placeFrom,
   syncBody,
   type OrderRow,
@@ -84,4 +87,47 @@ it("refuses broken reports", () => {
   expect(syncBody.parse(good)).toMatchObject({ uptime: 5, problems: [], closing: false });
   expect(syncBody.safeParse({ ...good, players: -1 }).success).toBe(false);
   expect(syncBody.safeParse({ ...good, done: { id: "x", result: "All" } }).success).toBe(false);
+});
+
+describe("server and device orders", () => {
+  it("only allow what makes sense", () => {
+    expect(actionFits("network", "hold")).toBe(false);
+    expect(actionFits("server", "fix")).toBe(true);
+    expect(actionFits("group", "test")).toBe(false);
+    expect(actionFits("device", "test")).toBe(true);
+  });
+  it("read well in the history", () => {
+    const one = { server_id: "server-1", target_kind: "device" as const, target: "10.20.1.2" };
+    expect(orderText(order())).toBe("Restarted the network on all servers");
+    expect(orderText(order({ server_id: "server-1", action: "off" }))).toBe(
+      "Switched off one server",
+    );
+    expect(orderText(order({ ...one, target_name: "Register 2", action: "hold" }))).toBe(
+      "Put on hold: Register 2",
+    );
+    expect(
+      orderText(order({ ...one, target_kind: "group", target_name: "Registers", action: "off" })),
+    ).toBe("Switched off all registers");
+    expect(orderStatus(order({ ...one, result: "Ping 43" }), now)).toBe("Working, 43 ms");
+    expect(orderTone(order({ ...one, result: "Last" }), now)).toBe("bad");
+    expect(orderStatus(order(one), now)).toBe("Sending");
+  });
+  it("only take known answers from the game", () => {
+    const good = {
+      place: 1,
+      server: "12345678",
+      version: 1,
+      players: 1,
+      max: 30,
+      uptime: 5,
+      off: false,
+      devices: 1,
+      online: 1,
+    };
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(syncBody.safeParse({ ...good, results: [{ id, result: "Ping 12" }] }).success).toBe(
+      true,
+    );
+    expect(syncBody.safeParse({ ...good, results: [{ id, result: "<b>" }] }).success).toBe(false);
+  });
 });
