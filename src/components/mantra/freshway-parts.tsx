@@ -17,7 +17,9 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { confirmed } from "@/components/mantra/blocks";
-import { Empty, ErrorNote, formatMinutes, Modal, timeAgo } from "@/components/mantra/ui";
+import { deviceState, EventRow, Small } from "@/components/mantra/freshway-bits";
+import { Racks } from "@/components/mantra/freshway-racks";
+import { Empty, ErrorNote, formatMinutes, Modal } from "@/components/mantra/ui";
 import { useOrder } from "@/hooks/use-freshway-order";
 import { hasProblem, type Device, type OrderAction } from "@/lib/mantra/freshway";
 import {
@@ -28,33 +30,6 @@ import {
 
 // The parts of the private FreshWay Network page that open on a click: the history, one server,
 // and one device.
-
-const TONES = { good: "chip-active", bad: "chip-bad", wait: "chip-warning", plain: "" };
-
-const exact = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-
-function EventRow({ event: e, where }: { event: FreshwayEvent; where?: boolean }) {
-  return (
-    <div className="list-row">
-      <span className="list-grow">
-        <strong>{e.text}</strong>
-        <small title={exact(e.at)}>
-          {e.by}, {timeAgo(e.at)}
-          {where ? `, ${exact(e.at)}` : ""}
-          {where && e.server ? `, server ${e.server}` : ""}
-        </small>
-      </span>
-      <span className={`chip ${TONES[e.tone]}`}>{e.status}</span>
-    </div>
-  );
-}
 
 const SHOW = [
   ["all", "Everything"],
@@ -131,14 +106,6 @@ export function History({ open, onClose }: { open: boolean; onClose: () => void 
   );
 }
 
-function deviceState(d: Device): [string, string] {
-  if (d.hold === "Maintenance") return ["Maintenance", "chip-warning"];
-  if (d.hold) return ["On hold", "chip-warning"];
-  if (d.state === "Offline") return ["Off", "chip-bad"];
-  if (d.state !== "Online") return [d.state || "Starting", "chip-warning"];
-  return d.backup ? ["Backup", "chip-warning"] : ["Online", "chip-active"];
-}
-
 const FILTERS = [
   ["all", "All"],
   ["problems", "Problems"],
@@ -159,7 +126,8 @@ export function ServerView({
 }: {
   serverKey: string;
   canControl: boolean;
-  onBack: () => void;
+  /** Missing when it is the only server, because then there is no list to go back to. */
+  onBack?: () => void;
 }) {
   const load = useServerFn(freshwayServer);
   const q = useQuery({
@@ -170,7 +138,7 @@ export function ServerView({
   });
   const run = useOrder("Sent to the server.");
   const [picked, setPicked] = useState<string | null>(null);
-  const back = (
+  const back = onBack && (
     <button className="btn btn-outline btn-sm fw-back" onClick={onBack}>
       <ArrowLeft size={14} /> All servers
     </button>
@@ -189,23 +157,34 @@ export function ServerView({
         )}
       </div>
     );
-  const { server: s, devices, events } = q.data;
+  const { server: s, devices, units, events } = q.data;
+  const held = !!devices?.some((d) => d.hold);
   const order = async (action: OrderAction) => {
     const ok =
       action === "on" ||
       action === "fix" ||
+      action === "release" ||
       (await confirmed(
-        action === "off" ? `Shut off server ${s.id}?` : `Restart server ${s.id}?`,
         action === "off"
+          ? `Shut off server ${s.id}?`
+          : action === "restart"
+            ? `Restart server ${s.id}?`
+            : `Put all devices of server ${s.id} on hold?`,
+        action === "hold"
           ? {
-              body: "Every screen on this server goes offline until you turn it back on. Other servers keep working.",
-              confirmLabel: "Shut off",
-              danger: true,
+              body: "Nobody on this server can use the screens until you set them back to normal. Doors and exits keep working.",
+              confirmLabel: "Put on hold",
             }
-          : {
-              body: "Every screen on this server starts up again. Players stay in the game.",
-              confirmLabel: "Restart",
-            },
+          : action === "off"
+            ? {
+                body: "Every screen on this server goes offline until you turn it back on. Other servers keep working.",
+                confirmLabel: "Shut off",
+                danger: true,
+              }
+            : {
+                body: "Every screen on this server starts up again. Players stay in the game.",
+                confirmLabel: "Restart",
+              },
       ));
     if (ok) run.mutate({ action, server: s.key });
   };
@@ -251,6 +230,14 @@ export function ServerView({
                     <Wand2 size={15} /> Fix problems
                   </button>
                   <button
+                    className="btn btn-outline"
+                    disabled={run.isPending || !devices?.length}
+                    onClick={() => void order(held ? "release" : "hold")}
+                  >
+                    {held ? <Play size={15} /> : <Pause size={15} />}
+                    {held ? "Back to normal" : "Hold all"}
+                  </button>
+                  <button
                     className="btn btn-light"
                     disabled={run.isPending || !devices?.length}
                     onClick={() => void order("restart")}
@@ -278,6 +265,15 @@ export function ServerView({
           ))}
         </div>
       </section>
+      {units.length > 0 && (
+        <Racks
+          serverKey={s.key}
+          units={units}
+          devices={devices ?? []}
+          events={events}
+          canControl={canControl && !s.off}
+        />
+      )}
       {devices?.length ? (
         <Devices
           serverKey={s.key}
@@ -474,22 +470,6 @@ function Devices({
         );
       })}
     </section>
-  );
-}
-
-function Small({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button className="icon-btn" title={label} aria-label={label} onClick={onClick}>
-      {children}
-    </button>
   );
 }
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   accessOf,
   actionFits,
+  behindUnit,
   canTake,
+  devicesOf,
   FRESHWAY_OWNER_ROBLOX_ID,
   mayUse,
   orderStatus,
@@ -10,6 +12,8 @@ import {
   orderTone,
   placeFrom,
   syncBody,
+  unitActions,
+  unitsOf,
   type OrderRow,
 } from "@/lib/mantra/freshway";
 
@@ -129,5 +133,49 @@ describe("server and device orders", () => {
       true,
     );
     expect(syncBody.safeParse({ ...good, results: [{ id, result: "<b>" }] }).success).toBe(false);
+  });
+});
+
+describe("racks, senders and receivers", () => {
+  const unit = {
+    key: "Sender 1",
+    name: "Sender 1",
+    kind: "Sender" as const,
+    detail: "Sends to the checkouts",
+    state: "Online",
+    facts: [["Sent", "12"]] as [string, string][],
+  };
+  const device = { id: "10.20.1.1", name: "Register 1", group: "Registers", state: "Online" };
+  it("only offer the buttons that work", () => {
+    expect(unitActions(unit)).toEqual(["restart", "off"]);
+    expect(unitActions({ ...unit, state: "Switched off" })).toEqual(["on"]);
+    expect(unitActions({ ...unit, key: "Fire", kind: "Server" })).toEqual(["restart"]);
+    expect(unitActions({ ...unit, key: "Problems", kind: "Problems" })).toEqual(["fix"]);
+    expect(actionFits("units", "hold")).toBe(false);
+    expect(actionFits("server", "hold")).toBe(true);
+  });
+  it("read old and new reports", () => {
+    expect(devicesOf([device])).toEqual([device]);
+    expect(unitsOf([device])).toEqual([]);
+    expect(devicesOf({ devices: [device], units: [unit] })).toEqual([device]);
+    expect(unitsOf({ devices: [device], units: [unit] })).toEqual([unit]);
+    expect(devicesOf(null)).toBeNull();
+  });
+  it("know their devices", () => {
+    const list = [
+      { ...device, server: "FreshWay", via: "Sender 1" },
+      { ...device, id: "2", server: "FreshWay", via: "Sender 2" },
+      { ...device, id: "3", server: "Fire" },
+    ];
+    expect(behindUnit(unit, list)).toHaveLength(1);
+    expect(behindUnit({ key: "FreshWay", kind: "Server" }, list)).toHaveLength(2);
+    expect(behindUnit({ key: "Fire", kind: "Server" }, list)).toHaveLength(0);
+  });
+  it("read well in the history", () => {
+    const o = { server_id: "server-1", target: "Sender 1", target_name: "Sender 1" };
+    expect(orderText(order({ ...o, target_kind: "unit" }))).toBe("Restarted Sender 1");
+    expect(
+      orderText(order({ ...o, target_kind: "units", target_name: "Senders", action: "off" })),
+    ).toBe("Switched off all senders");
   });
 });

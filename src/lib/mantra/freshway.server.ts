@@ -188,9 +188,17 @@ export async function handleSync(request: Request) {
   };
   const table = () => db.from("freshway_servers");
   const stored = await table()
-    .upsert({ ...row, ...(s.list ? { device_list: s.list, list_at: seen } : {}) } as never, {
-      onConflict: "server_id",
-    })
+    .upsert(
+      {
+        ...row,
+        ...(s.list
+          ? { device_list: s.units ? { devices: s.list, units: s.units } : s.list, list_at: seen }
+          : {}),
+      } as never,
+      {
+        onConflict: "server_id",
+      },
+    )
     .select("list_at, watched_at")
     .maybeSingle();
   let failed = stored.error;

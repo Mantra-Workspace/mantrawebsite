@@ -98,6 +98,7 @@ function Network({ data }: { data: Data }) {
         onBack={() => setPicked(null)}
       />
     );
+  const only = servers.length === 1 ? servers[0] : undefined;
   const off = servers.length > 0 && servers.every((s) => s.off);
   const players = servers.reduce((n, s) => n + s.players, 0);
   const problems = servers.reduce((n, s) => n + s.problems.length, 0);
@@ -131,27 +132,31 @@ function Network({ data }: { data: Data }) {
         <ChevronRight size={18} />
       </button>
       <History open={history} onClose={() => setHistory(false)} />
-      <section className="card">
-        <div className="card-head">
-          <div>
-            <h2>Game servers</h2>
-            <p>Click a server to control it and every device on it.</p>
+      {only ? (
+        <ServerView key={only.key} serverKey={only.key} canControl={access !== "view"} />
+      ) : (
+        <section className="card">
+          <div className="card-head">
+            <div>
+              <h2>Game servers</h2>
+              <p>Click a server to control it and every device on it.</p>
+            </div>
           </div>
-        </div>
-        {servers.length ? (
-          <div className="list">
-            {servers.map((s) => (
-              <ServerRow key={s.key} server={s} open={() => setPicked(s.key)} />
-            ))}
-          </div>
-        ) : (
-          <Empty
-            icon={<Server size={22} />}
-            title="No servers online"
-            text="A server shows up here about 20 seconds after it starts."
-          />
-        )}
-      </section>
+          {servers.length ? (
+            <div className="list">
+              {servers.map((s) => (
+                <ServerRow key={s.key} server={s} open={() => setPicked(s.key)} />
+              ))}
+            </div>
+          ) : (
+            <Empty
+              icon={<Server size={22} />}
+              title="No servers online"
+              text="A server shows up here about 20 seconds after it starts."
+            />
+          )}
+        </section>
+      )}
       {access === "owner" && <People />}
       {access === "owner" && <Whitelist />}
       {access === "owner" && <GameKey madeAt={data.keyMadeAt} />}
