@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireMantraAuth } from "../mantra-auth.server";
 import {
   actionFits,
+  devicesOf,
   FRESHWAY_PLACE_ID,
   ORDER_ACTIONS,
   orderStatus,
@@ -10,11 +11,14 @@ import {
   orderTone,
   placeFrom,
   SERVER_LIVE_MS,
+  TARGETS,
+  unitActions,
+  unitsOf,
   type Access,
   type AllowedRow,
-  type Device,
   type OrderRow,
   type Scope,
+  type Stored,
 } from "./freshway";
 import { freshwayAccess, hashKey, newKey, oldDatabase } from "./freshway.server";
 import { nameOf, type Ctx } from "./people.server";
@@ -70,7 +74,7 @@ type ServerRow = {
   online: number;
   problems: { name: string; state: string }[] | null;
   seen_at: string;
-  device_list?: Device[] | null;
+  device_list?: Stored;
   watched_at?: string | null;
 };
 const SERVER =
@@ -172,7 +176,8 @@ export const freshwayServer = createServerFn({ method: "GET" })
         .eq("server_id", data.key);
     return {
       server: server(row),
-      devices: row.device_list ?? null,
+      devices: devicesOf(row.device_list),
+      units: unitsOf(row.device_list),
       events: ((orders.data ?? []) as unknown as OrderRow[]).map(event),
     };
   });
@@ -213,9 +218,7 @@ export const freshwayOrder = createServerFn({ method: "POST" })
     z.object({
       action: z.enum(ORDER_ACTIONS),
       server: z.string().min(8).max(64).optional(),
-      target: z
-        .object({ kind: z.enum(["group", "device"]), id: z.string().min(1).max(40) })
-        .optional(),
+      target: z.object({ kind: z.enum(TARGETS), id: z.string().min(1).max(40) }).optional(),
     }),
   )
   .handler(async ({ context, data }) => {
@@ -239,9 +242,22 @@ export const freshwayOrder = createServerFn({ method: "POST" })
     let name: string | null = null;
     if (data.target) {
       const { kind, id } = data.target;
-      const device = row.device_list?.find((d) => (kind === "device" ? d.id : d.group) === id);
-      if (!device) throw new Error("That device is not on this server anymore.");
-      name = kind === "device" ? device.name : device.group;
+      if (kind === "unit" || kind === "units") {
+        const unit = unitsOf(row.device_list).find(
+          (u) => (kind === "unit" ? u.key : u.kind) === id,
+        );
+        if (!unit || (kind === "units" && id !== "Sender" && id !== "Receiver"))
+          throw new Error("That is not on this server anymore.");
+        if (kind === "unit" && !unitActions(unit).includes(data.action))
+          throw new Error("That does not work here right now.");
+        name = kind === "unit" ? unit.name : `${id}s`;
+      } else {
+        const device = devicesOf(row.device_list)?.find(
+          (d) => (kind === "device" ? d.id : d.group) === id,
+        );
+        if (!device) throw new Error("That device is not on this server anymore.");
+        name = kind === "device" ? device.name : device.group;
+      }
     }
     // A newer order for the same thing takes the place of one that is still waiting.
     const waiting = await db.from("freshway_orders").select("*").is("result", null).limit(200);

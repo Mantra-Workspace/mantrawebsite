@@ -31,13 +31,18 @@ export const ORDER_ACTIONS = [
 export type OrderAction = (typeof ORDER_ACTIONS)[number];
 export type Access = "owner" | "control" | "view";
 
-/** What an order is for: the whole network, one server, a kind of device, or one device. */
-export type Scope = "network" | "server" | "group" | "device";
+/** What an order is for: the whole network, one server, a kind of device, or one device, one rack,
+ * sender or receiver, or all of those of one kind. */
+export const TARGETS = ["group", "device", "unit", "units"] as const;
+export type Target = (typeof TARGETS)[number];
+export type Scope = "network" | "server" | Target;
 const SCOPE_ACTIONS: Record<Scope, readonly OrderAction[]> = {
   network: ["restart", "off", "on"],
-  server: ["restart", "off", "on", "fix"],
+  server: ["restart", "off", "on", "fix", "hold", "maintenance", "release"],
   group: ["restart", "off", "on", "hold", "maintenance", "release"],
   device: ["restart", "off", "on", "hold", "maintenance", "release", "test"],
+  unit: ["restart", "off", "on"],
+  units: ["restart", "off", "on"],
 };
 export const actionFits = (scope: Scope, action: OrderAction) =>
   SCOPE_ACTIONS[scope].includes(action);
@@ -50,7 +55,7 @@ export interface OrderRow {
   result: string | null;
   created_at: string;
   server_id?: string | null;
-  target_kind?: "group" | "device" | null;
+  target_kind?: Target | null;
   target?: string | null;
   target_name?: string | null;
 }
@@ -66,9 +71,46 @@ export const deviceBody = z.object({
   keep: z.boolean().optional(),
   /** Can't be put on hold. */
   noHold: z.boolean().optional(),
+  /** The server and the sender it works through. */
+  server: z.string().max(20).optional(),
+  via: z.string().max(20).optional(),
 });
 export type Device = z.infer<typeof deviceBody>;
-const RESULT = /^(All|Done|Wait|Shut|Failed|Off|Last|Fire|Keep|Exit|Gone|Backup|Ping \d{1,6})$/;
+
+/** A rack, sender or receiver in the network room. */
+export const unitBody = z.object({
+  key: z.string().min(1).max(40),
+  name: z.string().max(60),
+  kind: z.enum(["Server", "Cloud", "Problems", "Sender", "Receiver"]),
+  detail: z.string().max(100),
+  state: z.string().max(20),
+  facts: z.array(z.tuple([z.string().max(30), z.string().max(30)])).max(4),
+  last: z.string().max(140).optional(),
+  at: z.number().int().optional(),
+});
+export type Unit = z.infer<typeof unitBody>;
+
+/** How the database keeps them. Older versions of the game only sent the devices. */
+export type Stored = Device[] | { devices: Device[]; units: Unit[] } | null | undefined;
+export const devicesOf = (s: Stored) => (Array.isArray(s) ? s : (s?.devices ?? null));
+export const unitsOf = (s: Stored) => (Array.isArray(s) ? [] : (s?.units ?? []));
+
+const ALWAYS_ON = ["FreshWay", "Fire", "Adonis"];
+export function unitActions(u: Pick<Unit, "key" | "kind" | "state">): OrderAction[] {
+  if (u.kind === "Problems") return ["fix"];
+  if (u.state === "Switched off") return ["on"];
+  return ALWAYS_ON.includes(u.key) ? ["restart"] : ["restart", "off"];
+}
+export const unitTone = (u: Pick<Unit, "state">) =>
+  u.state === "Online" ? "good" : u.state === "Switched off" ? "bad" : "wait";
+
+/** The devices that work through this server or sender. */
+export const behindUnit = (u: Pick<Unit, "key" | "kind">, devices: Device[]) =>
+  devices.filter((d) =>
+    u.kind === "Sender" ? d.via === u.key : u.kind === "Server" && !!d.via && d.server === u.key,
+  );
+const RESULT =
+  /^(All|Done|Wait|Shut|Failed|Off|Last|Fire|Keep|Exit|Gone|Backup|Lost|Ping \d{1,6})$/;
 
 export const syncBody = z.object({
   place: z.number().int(),
@@ -93,6 +135,7 @@ export const syncBody = z.object({
     .max(20)
     .default([]),
   list: z.array(deviceBody).max(400).optional(),
+  units: z.array(unitBody).max(60).optional(),
 });
 export type SyncBody = z.infer<typeof syncBody>;
 
@@ -144,6 +187,7 @@ const RESULTS: Record<string, string> = {
   Keep: "This server always stays on",
   Exit: "Exit buttons always stay on",
   Gone: "The device was not found",
+  Lost: "Its sender, server or receivers are off",
   Backup: "Working on the backup connection",
 };
 
@@ -181,7 +225,9 @@ export function orderText(o: OrderRow) {
   if (!o.server_id) return `${verb} the network on all servers`;
   if (!o.target) return o.action === "fix" ? "Fixed problems on one server" : `${verb} one server`;
   const name = o.target_name ?? "a device";
-  return o.target_kind === "group" ? `${verb} all ${name.toLowerCase()}` : `${verb} ${name}`;
+  return o.target_kind === "group" || o.target_kind === "units"
+    ? `${verb} all ${name.toLowerCase()}`
+    : `${verb} ${name}`;
 }
 
 /** Does this device need someone to look at it? */

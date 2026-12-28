@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import type { OrderAction } from "@/lib/mantra/freshway";
+import type { OrderAction, Target } from "@/lib/mantra/freshway";
 import { freshwayOrder } from "@/lib/mantra/freshway.functions";
 
 type Order = {
   action: OrderAction;
   server?: string;
-  target?: { kind: "group" | "device"; id: string };
+  target?: { kind: Target; id: string };
 };
 
 /** Sends an order to the game and refreshes the page. */
