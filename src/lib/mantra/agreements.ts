@@ -16,6 +16,20 @@ export const TICKS = [
   "I'm 13 or older.",
 ];
 
+/**
+ * One row per person, from a list with the newest first. Someone who signs again shows up once,
+ * and taking back a new request leaves the copy they signed before.
+ */
+export function onePerPerson<T extends { user_id: string; status: AgreementStatus }>(rows: T[]) {
+  const people = new Map<string, T>();
+  for (const row of rows) {
+    const shown = people.get(row.user_id);
+    if (!shown || (shown.status === "cancelled" && row.status === "signed"))
+      people.set(row.user_id, row);
+  }
+  return [...people.values()];
+}
+
 /** Turns a drawn signature into an SVG path. */
 export const signaturePath = (strokes: number[][]) =>
   strokes
