@@ -7,6 +7,8 @@ import { freshwayOrder } from "@/lib/mantra/freshway.functions";
 type Order = {
   action: OrderAction;
   server?: string;
+  /** For all servers of one game. */
+  place?: number;
   target?: { kind: Target; id: string };
 };
 

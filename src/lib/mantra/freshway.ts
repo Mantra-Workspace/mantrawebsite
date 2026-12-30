@@ -6,6 +6,14 @@ import { z } from "zod";
 export const FRESHWAY_OWNER_ROBLOX_ID = "2268997191";
 export const FRESHWAY_PLACE_ID = 106625028886718;
 
+/** The games on the network. Each has its own servers, and orders never cross from one to another. */
+export const GAMES = [
+  { place: FRESHWAY_PLACE_ID, name: "FreshWay Shopping" },
+  { place: 73051338329678, name: "Training Centre" },
+] as const;
+export const gameOf = (place: number | null | undefined) =>
+  GAMES.find((g) => g.place === Number(place ?? FRESHWAY_PLACE_ID)) ?? null;
+
 /** A server that has been quiet this long has closed. */
 export const SERVER_LIVE_MS = 100_000;
 /** An order nobody finished in this time is given up. */
@@ -58,6 +66,8 @@ export interface OrderRow {
   target_kind?: Target | null;
   target?: string | null;
   target_name?: string | null;
+  /** The game it is for. Empty means FreshWay Shopping. */
+  place?: number | null;
 }
 
 export const deviceBody = z.object({
@@ -222,7 +232,9 @@ const VERBS: Record<OrderAction, string> = {
 /** One line that says what an order did. */
 export function orderText(o: OrderRow) {
   const verb = VERBS[o.action] ?? "Changed";
-  if (!o.server_id) return `${verb} the network on all servers`;
+  const game = gameOf(o.place);
+  const other = game && game.place !== FRESHWAY_PLACE_ID ? `${game.name} ` : "";
+  if (!o.server_id) return `${verb} the network on all ${other}servers`;
   if (!o.target) return o.action === "fix" ? "Fixed problems on one server" : `${verb} one server`;
   const name = o.target_name ?? "a device";
   return o.target_kind === "group" || o.target_kind === "units"

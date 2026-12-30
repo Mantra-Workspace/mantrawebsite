@@ -3,6 +3,7 @@ import {
   allowedBody,
   canTake,
   FRESHWAY_PLACE_ID,
+  gameOf,
   mayUse,
   SYNC_SECONDS,
   syncBody,
@@ -57,7 +58,7 @@ export async function handleAllowed(request: Request) {
   const parsed = allowedBody.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply(400, { allowed: false });
   const ask = parsed.data;
-  if (ask.place === FRESHWAY_PLACE_ID) return reply(200, { allowed: true });
+  if (gameOf(ask.place)) return reply(200, { allowed: true });
   if (!underLimit(`freshway-allowed:${ask.game}`, 120, 60_000))
     return reply(429, { allowed: false });
   try {
@@ -82,10 +83,10 @@ export const oldDatabase = (error: { code?: string } | null) =>
   ["42703", "PGRST204"].includes(error?.code ?? "");
 
 /**
- * Hands out orders. The newest one for the whole network goes to one server only, which passes it
- * on to all the others. Orders for this server alone all come along.
+ * Hands out orders. The newest one for a whole game goes to one of its servers only, which passes
+ * it on to all the others. Orders for this server alone all come along.
  */
-async function takeOrders(db: Db, server: string) {
+async function takeOrders(db: Db, server: string, place: number) {
   const { data } = await db
     .from("freshway_orders")
     .select("*")
@@ -94,7 +95,7 @@ async function takeOrders(db: Db, server: string) {
     .limit(60);
   const waiting = (data ?? []) as unknown as OrderRow[];
   const now = new Date().toISOString();
-  const wide = waiting.find((o) => !o.server_id);
+  const wide = waiting.find((o) => !o.server_id && gameOf(o.place)?.place === place);
   let order = null;
   if (wide && canTake(wide)) {
     const update = db
@@ -155,8 +156,7 @@ export async function handleSync(request: Request) {
   if (!saved || !safeEqual(saved, await hashKey(key))) return reply(404, { error: "Not found" });
 
   const parsed = syncBody.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || parsed.data.place !== FRESHWAY_PLACE_ID)
-    return reply(400, { error: "Bad report" });
+  if (!parsed.success || !gameOf(parsed.data.place)) return reply(400, { error: "Bad report" });
   const s = parsed.data;
   if (!underLimit(`freshway:${s.server}`, 60, 60_000)) return reply(429, { error: "Slow down" });
 
@@ -187,20 +187,23 @@ export async function handleSync(request: Request) {
     seen_at: seen,
   };
   const table = () => db.from("freshway_servers");
-  const stored = await table()
-    .upsert(
-      {
-        ...row,
-        ...(s.list
-          ? { device_list: s.units ? { devices: s.list, units: s.units } : s.list, list_at: seen }
-          : {}),
-      } as never,
-      {
-        onConflict: "server_id",
-      },
-    )
-    .select("list_at, watched_at")
-    .maybeSingle();
+  const full = {
+    ...row,
+    ...(s.list
+      ? { device_list: s.units ? { devices: s.list, units: s.units } : s.list, list_at: seen }
+      : {}),
+  };
+  const store = (values: object) =>
+    table()
+      .upsert(values as never, { onConflict: "server_id" })
+      .select("list_at, watched_at")
+      .maybeSingle();
+  let stored = await store({ ...full, place: s.place });
+  if (oldDatabase(stored.error)) {
+    // Without the place column only FreshWay Shopping can be told apart from other games.
+    if (s.place !== FRESHWAY_PLACE_ID) return reply(503, { error: "Not ready" });
+    stored = await store(full);
+  }
   let failed = stored.error;
   if (oldDatabase(failed))
     failed = (await table().upsert(row as never, { onConflict: "server_id" })).error;
@@ -208,7 +211,7 @@ export async function handleSync(request: Request) {
   const state = stored.data as { list_at: string | null; watched_at: string | null } | null;
   const watched = !!state?.watched_at && Date.now() - Date.parse(state.watched_at) < WATCH_MS;
   return reply(200, {
-    ...(await takeOrders(db, s.server)),
+    ...(await takeOrders(db, s.server, s.place)),
     // The device list only travels when it changed, or when it is missing here.
     need: !!state && !state.list_at,
     next: watched ? WATCHED_SECONDS : SYNC_SECONDS,

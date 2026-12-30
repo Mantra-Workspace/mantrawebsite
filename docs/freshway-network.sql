@@ -52,6 +52,8 @@ alter table public.freshway_orders
 alter table public.freshway_orders drop constraint if exists freshway_orders_action_check;
 alter table public.freshway_orders add constraint freshway_orders_action_check
   check (action in ('restart', 'off', 'on', 'fix', 'hold', 'maintenance', 'release', 'test'));
+alter table public.freshway_servers add column if not exists place bigint;
+alter table public.freshway_orders add column if not exists place bigint;
 create index if not exists freshway_orders_server_idx on public.freshway_orders(server_id, created_at desc);
 
 create table if not exists public.freshway_allowed (
