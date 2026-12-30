@@ -33,7 +33,7 @@ import {
   Toggle,
 } from "@/components/mantra/ui";
 import { useOrder } from "@/hooks/use-freshway-order";
-import type { OrderAction } from "@/lib/mantra/freshway";
+import { FRESHWAY_PLACE_ID, GAMES, type OrderAction } from "@/lib/mantra/freshway";
 import {
   freshwayAllow,
   freshwayAllowed,
@@ -87,7 +87,9 @@ function Page() {
 type Data = NonNullable<Awaited<ReturnType<typeof freshwayNetwork>>>;
 
 function Network({ data }: { data: Data }) {
-  const { servers, last, access } = data;
+  const { last, access } = data;
+  const [place, setPlace] = useState<number>(FRESHWAY_PLACE_ID);
+  const servers = data.servers.filter((s) => s.place === place);
   const [history, setHistory] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   if (picked)
@@ -110,6 +112,23 @@ function Network({ data }: { data: Data }) {
   ] as const;
   return (
     <div className="page-wide">
+      <div className="segmented wrap" role="tablist" aria-label="Game">
+        {GAMES.map((g) => {
+          const count = data.servers.filter((s) => s.place === g.place).length;
+          return (
+            <button
+              key={g.place}
+              role="tab"
+              aria-selected={place === g.place}
+              className={place === g.place ? "is-active" : ""}
+              onClick={() => setPlace(g.place)}
+            >
+              {g.name}
+              {count > 0 && ` (${count})`}
+            </button>
+          );
+        })}
+      </div>
       <div className="stat-grid">
         {stats.map(([label, value]) => (
           <div key={label} className="stat">
@@ -118,7 +137,7 @@ function Network({ data }: { data: Data }) {
           </div>
         ))}
       </div>
-      {access !== "view" && <Controls off={off} any={servers.length > 0} />}
+      {access !== "view" && <Controls place={place} off={off} any={servers.length > 0} />}
       <button className="card fw-open" onClick={() => setHistory(true)}>
         <HistoryIcon size={20} />
         <span className="list-grow">
@@ -164,7 +183,8 @@ function Network({ data }: { data: Data }) {
   );
 }
 
-function Controls({ off, any }: { off: boolean; any: boolean }) {
+function Controls({ place, off, any }: { place: number; off: boolean; any: boolean }) {
+  const game = GAMES.find((g) => g.place === place)?.name;
   const run = useOrder("Sent. It can take up to 15 seconds to reach the game.");
   const press = async (action: OrderAction) => {
     const ok =
@@ -173,16 +193,16 @@ function Controls({ off, any }: { off: boolean; any: boolean }) {
         action === "off" ? "Shut off the network?" : "Restart the network?",
         action === "off"
           ? {
-              body: "Every screen on every server goes offline until you turn it back on.",
+              body: `Every screen on every ${game} server goes offline until you turn it back on.`,
               confirmLabel: "Shut off",
               danger: true,
             }
           : {
-              body: "Every screen on every server starts up again.",
+              body: `Every screen on every ${game} server starts up again.`,
               confirmLabel: "Restart",
             },
       ));
-    if (ok) run.mutate({ action });
+    if (ok) run.mutate({ action, place });
   };
   const disabled = !any || run.isPending;
   return (
@@ -190,7 +210,7 @@ function Controls({ off, any }: { off: boolean; any: boolean }) {
       <div className="card-head">
         <div>
           <h2>All servers</h2>
-          <p>These work on every game server at once.</p>
+          <p>These work on every {game} server at once.</p>
         </div>
         <div className="page-actions">
           {off ? (
@@ -373,19 +393,21 @@ function Whitelist() {
       </div>
       {list.error && <ErrorNote error={list.error} />}
       <div className="list">
-        <div className="list-row">
-          <img
-            src="/freshway-logo.png"
-            alt=""
-            width={32}
-            height={32}
-            style={{ borderRadius: 8, flex: "none" }}
-          />
-          <span className="list-grow">
-            <strong>FreshWay Shopping</strong>
-            <small>Your own game, always allowed</small>
-          </span>
-        </div>
+        {GAMES.map((g) => (
+          <div key={g.place} className="list-row">
+            <img
+              src="/freshway-logo.png"
+              alt=""
+              width={32}
+              height={32}
+              style={{ borderRadius: 8, flex: "none" }}
+            />
+            <span className="list-grow">
+              <strong>{g.name}</strong>
+              <small>Your own game, always allowed</small>
+            </span>
+          </div>
+        ))}
         {list.data?.map((r) => (
           <div key={r.id} className="list-row">
             <span style={{ display: "grid", placeItems: "center", width: 32, flex: "none" }}>
@@ -491,7 +513,7 @@ function GameKey({ madeAt }: { madeAt: string | null }) {
     if (
       madeAt &&
       !(await confirmed("Make a new game key?", {
-        body: "The key your game uses now stops working right away. You then need to put the new one in Roblox.",
+        body: "The key your games use now stops working right away. You then need to put the new one in both games on Roblox.",
         confirmLabel: "Make a new key",
         danger: true,
       }))
@@ -506,8 +528,8 @@ function GameKey({ madeAt }: { madeAt: string | null }) {
           <h2>Game key</h2>
           <p>
             {madeAt
-              ? `Made ${timeAgo(madeAt)}. Your game uses it to talk to this page.`
-              : "Your game needs a key to talk to this page."}
+              ? `Made ${timeAgo(madeAt)}. Your games use it to talk to this page.`
+              : "Your games need a key to talk to this page."}
           </p>
         </div>
         <button
@@ -522,7 +544,7 @@ function GameKey({ madeAt }: { madeAt: string | null }) {
         open={!!key}
         onClose={() => setKey(null)}
         title="Your game key"
-        description="You only see it once. Put it in Roblox as a secret named FreshWayNetwork, and never share it."
+        description="You only see it once. Put it in both games on Roblox as a secret named FreshWayNetwork, and never share it."
       >
         <div className="input-with-btn">
           <input className="blk-input" readOnly value={key ?? ""} aria-label="Game key" />

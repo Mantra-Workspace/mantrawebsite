@@ -6,6 +6,9 @@ import {
   canTake,
   devicesOf,
   FRESHWAY_OWNER_ROBLOX_ID,
+  FRESHWAY_PLACE_ID,
+  GAMES,
+  gameOf,
   mayUse,
   orderStatus,
   orderText,
@@ -73,6 +76,23 @@ describe("who may use the systems", () => {
     expect(placeFrom("roblox.com/de/games/123456")).toBe("123456");
     expect(placeFrom(" 123456 ")).toBe("123456");
     expect(placeFrom("https://evil.test/123456")).toBeNull();
+  });
+});
+
+describe("the games on the network", () => {
+  it("are told apart, and old rows belong to FreshWay Shopping", () => {
+    expect(gameOf(73051338329678)?.name).toBe("Training Centre");
+    expect(gameOf(null)?.place).toBe(FRESHWAY_PLACE_ID);
+    expect(gameOf(1)).toBeNull();
+    expect(new Set(GAMES.map((g) => g.place)).size).toBe(GAMES.length);
+  });
+  it("are named in the history", () => {
+    expect(orderText(order({ place: 73051338329678 }))).toBe(
+      "Restarted the network on all Training Centre servers",
+    );
+    expect(orderText(order({ place: FRESHWAY_PLACE_ID }))).toBe(
+      "Restarted the network on all servers",
+    );
   });
 });
 

@@ -4,7 +4,9 @@ import { requireMantraAuth } from "../mantra-auth.server";
 import {
   actionFits,
   devicesOf,
+  GAMES,
   FRESHWAY_PLACE_ID,
+  gameOf,
   ORDER_ACTIONS,
   orderStatus,
   orderText,
@@ -32,6 +34,7 @@ export interface FreshwayServer {
   /** The full number, for orders. Only the start of it is shown. */
   key: string;
   id: string;
+  place: number;
   version: number;
   players: number;
   maxPlayers: number;
@@ -65,6 +68,7 @@ const event = (o: OrderRow): FreshwayEvent => ({
 
 type ServerRow = {
   server_id: string;
+  place?: number | null;
   version: number;
   players: number;
   max_players: number;
@@ -82,6 +86,7 @@ const SERVER =
 const server = (s: ServerRow): FreshwayServer => ({
   key: s.server_id,
   id: s.server_id.slice(0, 8),
+  place: gameOf(s.place)?.place ?? FRESHWAY_PLACE_ID,
   version: s.version,
   players: s.players,
   maxPlayers: s.max_players,
@@ -123,13 +128,15 @@ export const freshwayNetwork = createServerFn({ method: "GET" })
     const access = await freshwayAccess(context);
     if (!access) return null;
     const db = context.supabase;
-    const [servers, orders, settings] = await Promise.all([
+    const live = (columns: string) =>
       db
         .from("freshway_servers")
-        .select(SERVER)
+        .select(columns)
         .gte("seen_at", liveSince())
         .order("players", { ascending: false })
-        .limit(200),
+        .limit(200);
+    const [servers, orders, settings] = await Promise.all([
+      live(`${SERVER}, place`).then((got) => (oldDatabase(got.error) ? live(SERVER) : got)),
       db.from("freshway_orders").select("*").order("created_at", { ascending: false }).limit(1),
       db.from("freshway_settings").select("key_made_at").eq("id", 1).maybeSingle(),
     ]);
@@ -218,6 +225,12 @@ export const freshwayOrder = createServerFn({ method: "POST" })
     z.object({
       action: z.enum(ORDER_ACTIONS),
       server: z.string().min(8).max(64).optional(),
+      /** The game an order for all servers is for. */
+      place: z
+        .number()
+        .int()
+        .refine((p) => !!gameOf(p))
+        .default(FRESHWAY_PLACE_ID),
       target: z.object({ kind: z.enum(TARGETS), id: z.string().min(1).max(40) }).optional(),
     }),
   )
@@ -230,9 +243,11 @@ export const freshwayOrder = createServerFn({ method: "POST" })
     const db = context.supabase;
     let live = db.from("freshway_servers").select("*").gte("seen_at", liveSince());
     if (data.server) live = live.eq("server_id", data.server);
-    const { data: found, error: liveError } = await live.limit(1);
+    const { data: found, error: liveError } = await live.limit(data.server ? 1 : 200);
     check(liveError);
-    const row = (found as unknown as ServerRow[] | null)?.[0];
+    const row = ((found ?? []) as unknown as ServerRow[]).find(
+      (s) => data.server || gameOf(s.place)?.place === data.place,
+    );
     if (!row)
       throw new Error(
         data.server
@@ -267,6 +282,7 @@ export const freshwayOrder = createServerFn({ method: "POST" })
         (o) =>
           (o.server_id ?? null) === (data.server ?? null) &&
           (o.target ?? null) === (data.target?.id ?? null) &&
+          (!!data.server || gameOf(o.place)?.place === data.place) &&
           (!o.server_id || !o.taken_at),
       )
       .map((o) => o.id);
@@ -285,6 +301,7 @@ export const freshwayOrder = createServerFn({ method: "POST" })
       by_user: context.userId,
       by_name: nameOf(context),
       ...(data.server ? { server_id: data.server } : {}),
+      ...(!data.server && data.place !== FRESHWAY_PLACE_ID ? { place: data.place } : {}),
       ...(data.target
         ? { target_kind: data.target.kind, target: data.target.id, target_name: name }
         : {}),
@@ -418,8 +435,8 @@ export const freshwayAllow = createServerFn({ method: "POST" })
       const game = await fetchGameByPlace(place).catch(() => {
         throw new Error("That Roblox game could not be found. Check the link.");
       });
-      if (game.placeId === FRESHWAY_PLACE_ID || Number(place) === FRESHWAY_PLACE_ID)
-        throw new Error("FreshWay Shopping can always use them.");
+      const own = GAMES.find((g) => g.place === game.placeId || g.place === Number(place));
+      if (own) throw new Error(`${own.name} can always use them.`);
       // Roblox hides the name of private games.
       const hidden = game.name.startsWith("[");
       found = { id: game.universeId, name: hidden ? `Private game ${place}` : game.name };
