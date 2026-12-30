@@ -11,7 +11,7 @@ import {
   adminSignedAgreement,
   type AgreementRow,
 } from "@/lib/mantra/agreements.functions";
-import type { AgreementDoc } from "@/lib/mantra/agreements";
+import { onePerPerson, type AgreementDoc } from "@/lib/mantra/agreements";
 import { siteRankInfo } from "@/lib/mantra/site-ranks";
 import { AccountPicker } from "./admin-site";
 import { DocBody } from "./agree-sheet";
@@ -35,7 +35,21 @@ export function AgreementsTab() {
   if (!q.data) return <Spinner />;
   const { agreements, doc, notAsked } = q.data;
   const open = agreements.find((a) => a.id === openId);
-  if (open) return <OneAgreement a={open} newest={doc.version} onBack={() => setOpenId(null)} />;
+  const people = onePerPerson(agreements);
+  if (open)
+    return (
+      <OneAgreement
+        key={open.id}
+        a={open}
+        newest={doc.version}
+        latest={people.includes(open)}
+        others={agreements.filter(
+          (a) => a.user_id === open.user_id && a.status === "signed" && a.id !== open.id,
+        )}
+        onOpen={setOpenId}
+        onBack={() => setOpenId(null)}
+      />
+    );
   return (
     <div className="portal-stack">
       <div className="mp-page admin-switch">
@@ -49,7 +63,7 @@ export function AgreementsTab() {
         />
       </div>
       {view === "people" ? (
-        <People agreements={agreements} notAsked={notAsked} onOpen={setOpenId} />
+        <People agreements={people} notAsked={notAsked} onOpen={setOpenId} />
       ) : (
         <TextEditor saved={doc} />
       )}
@@ -211,10 +225,17 @@ const RankMissing = ({ a }: { a: AgreementRow }) => (
 function OneAgreement({
   a,
   newest,
+  latest,
+  others,
+  onOpen,
   onBack,
 }: {
   a: AgreementRow;
   newest: number;
+  /** False for a copy they signed before and that a later one replaced. */
+  latest: boolean;
+  others: AgreementRow[];
+  onOpen: (id: string) => void;
   onBack: () => void;
 }) {
   const changeFn = useServerFn(adminChangeAgreement);
@@ -235,7 +256,7 @@ function OneAgreement({
     },
     onError: (e) => toast.error(e.message),
   });
-  const old = a.status === "signed" && a.version !== newest;
+  const old = latest && a.status === "signed" && a.version !== newest;
   return (
     <div className="portal-stack iv-one">
       <button className="text-link back-link" onClick={onBack}>
@@ -254,6 +275,7 @@ function OneAgreement({
           {a.status === "waiting" && a.rank_after && (
             <p className="muted">They become {siteRankInfo(a.rank_after).label} once they sign.</p>
           )}
+          {!latest && <p className="muted">This isn't their latest agreement.</p>}
           {old && <p className="muted">There's a newer version of the agreement.</p>}
           {a.status === "signed" && a.rank_after && <RankMissing a={a} />}
         </div>
@@ -282,6 +304,7 @@ function OneAgreement({
               </button>
             </>
           ) : (
+            latest &&
             (a.status !== "signed" || old) && (
               <button
                 className="btn btn-light btn-sm"
@@ -294,6 +317,22 @@ function OneAgreement({
           )}
         </div>
       </section>
+      {!!others.length && (
+        <section className="iv-list">
+          <h2>Other copies they signed</h2>
+          {others.map((o) => (
+            <button key={o.id} type="button" onClick={() => onOpen(o.id)}>
+              <span className="list-grow">
+                <strong>Version {o.version}</strong>
+                <small>
+                  {o.role}. {what(o)}
+                </small>
+              </span>
+              <ChevronRight size={17} aria-hidden="true" />
+            </button>
+          ))}
+        </section>
+      )}
       {a.status === "signed" &&
         (copy.error ? (
           <ErrorNote error={copy.error} />

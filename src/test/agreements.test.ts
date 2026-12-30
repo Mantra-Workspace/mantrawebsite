@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_AGREEMENT, isDrawn, signaturePath, TICKS } from "@/lib/mantra/agreements";
+import {
+  type AgreementStatus,
+  DEFAULT_AGREEMENT,
+  isDrawn,
+  onePerPerson,
+  signaturePath,
+  TICKS,
+} from "@/lib/mantra/agreements";
 
 describe("team agreement", () => {
   it("says there are no payments, in the text and above the signature", () => {
@@ -14,6 +21,16 @@ describe("team agreement", () => {
   it("fits in the editor", () => {
     expect(DEFAULT_AGREEMENT.body.length).toBeLessThan(30000);
     expect(DEFAULT_AGREEMENT.title.length).toBeLessThanOrEqual(100);
+  });
+  it("shows someone who signed again only once", () => {
+    const row = (id: string, user_id: string, status: AgreementStatus) => ({ id, user_id, status });
+    const ids = (rows: ReturnType<typeof row>[]) => onePerPerson(rows).map((r) => r.id);
+    expect(
+      ids([row("3", "a", "signed"), row("2", "b", "signed"), row("1", "a", "signed")]),
+    ).toEqual(["3", "2"]);
+    expect(ids([row("2", "a", "waiting"), row("1", "a", "signed")])).toEqual(["2"]);
+    expect(ids([row("2", "a", "cancelled"), row("1", "a", "signed")])).toEqual(["1"]);
+    expect(ids([row("2", "a", "cancelled"), row("1", "a", "declined")])).toEqual(["2"]);
   });
   it("draws strokes and dots", () => {
     expect(
