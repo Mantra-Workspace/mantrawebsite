@@ -14,6 +14,7 @@ import {
   orderText,
   orderTone,
   placeFrom,
+  slidesBody,
   syncBody,
   unitActions,
   unitsOf,
@@ -111,6 +112,21 @@ it("refuses broken reports", () => {
   expect(syncBody.parse(good)).toMatchObject({ uptime: 5, problems: [], closing: false });
   expect(syncBody.safeParse({ ...good, players: -1 }).success).toBe(false);
   expect(syncBody.safeParse({ ...good, done: { id: "x", result: "All" } }).success).toBe(false);
+});
+
+describe("slides from the games", () => {
+  const from = { place: FRESHWAY_PLACE_ID, server: "12345678" };
+  const put = { id: "12345678-abcd", name: "Test", updated: 5, slides: [{ items: [] }] };
+  it("take one thing at a time", () => {
+    expect(slidesBody.safeParse({ ...from, since: 0 }).success).toBe(true);
+    expect(slidesBody.safeParse({ ...from, put }).success).toBe(true);
+    expect(slidesBody.safeParse(from).success).toBe(false);
+    expect(slidesBody.safeParse({ ...from, since: 0, put }).success).toBe(false);
+  });
+  it("read an empty list as empty and refuse odd names for a deck", () => {
+    expect(slidesBody.parse({ ...from, put: { ...put, slides: {} } }).put?.slides).toEqual([]);
+    expect(slidesBody.safeParse({ ...from, put: { ...put, id: "live" } }).success).toBe(false);
+  });
 });
 
 describe("server and device orders", () => {

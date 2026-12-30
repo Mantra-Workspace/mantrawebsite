@@ -149,6 +149,45 @@ export const syncBody = z.object({
 });
 export type SyncBody = z.infer<typeof syncBody>;
 
+const slidesStamp = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+
+/** What a game sends about its slides: a saved deck, what is showing, or a question for news. */
+export const slidesBody = z
+  .object({
+    place: z.number().int(),
+    server: z.string().min(1).max(80),
+    since: slidesStamp.optional(),
+    put: z
+      .object({
+        id: z.string().regex(/^[\w-]{8,40}$/),
+        name: z.string().max(200),
+        by: z.string().max(40).optional(),
+        updated: slidesStamp,
+        gone: z.boolean().optional(),
+        template: z.boolean().optional(),
+        // An empty list from the game can arrive as an empty object.
+        slides: z.preprocess(
+          (v) => (Array.isArray(v) ? v : []),
+          z.array(z.record(z.string(), z.unknown())).max(40),
+        ),
+      })
+      .optional(),
+    live: z
+      .object({
+        at: slidesStamp,
+        place: z.number().int(),
+        deck: z.string().max(40),
+        slide: z.number().int().min(1).max(40),
+        seconds: z.number().int().min(0).max(600),
+        began: z.number().min(0),
+        timer: z.number().min(0),
+        where: z.literal("All"),
+        by: z.string().max(40).optional(),
+      })
+      .optional(),
+  })
+  .refine((b) => [b.since, b.put, b.live].filter((v) => v !== undefined).length === 1);
+
 /** What a game says about itself when it asks to use the systems. */
 export const allowedBody = z.object({
   place: z.number().int().positive(),
