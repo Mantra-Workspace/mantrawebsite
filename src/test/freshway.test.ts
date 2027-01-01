@@ -14,9 +14,11 @@ import {
   orderText,
   orderTone,
   placeFrom,
+  slidesBody,
   syncBody,
   unitActions,
   unitsOf,
+  versionText,
   type OrderRow,
 } from "@/lib/mantra/freshway";
 
@@ -96,6 +98,13 @@ describe("the games on the network", () => {
   });
 });
 
+it("says how far a new version has come", () => {
+  expect(versionText(12, [])).toMatch(/^No servers/);
+  expect(versionText(12, [12])).toBe("The server runs it.");
+  expect(versionText(12, [12, 12])).toBe("All 2 servers run it.");
+  expect(versionText(12, [11, 12])).toMatch(/^1 of 2 servers/);
+});
+
 it("refuses broken reports", () => {
   const good = {
     place: 1,
@@ -111,6 +120,37 @@ it("refuses broken reports", () => {
   expect(syncBody.parse(good)).toMatchObject({ uptime: 5, problems: [], closing: false });
   expect(syncBody.safeParse({ ...good, players: -1 }).success).toBe(false);
   expect(syncBody.safeParse({ ...good, done: { id: "x", result: "All" } }).success).toBe(false);
+});
+
+describe("slides from the games", () => {
+  const from = { place: FRESHWAY_PLACE_ID, server: "12345678" };
+  const put = { id: "12345678-abcd", name: "Test", updated: 5, slides: [{ items: [] }] };
+  it("take one thing at a time", () => {
+    expect(slidesBody.safeParse({ ...from, since: 0 }).success).toBe(true);
+    expect(slidesBody.safeParse({ ...from, put }).success).toBe(true);
+    expect(slidesBody.safeParse(from).success).toBe(false);
+    expect(slidesBody.safeParse({ ...from, since: 0, put }).success).toBe(false);
+  });
+  it("read an empty list as empty and refuse odd names for a deck", () => {
+    expect(slidesBody.parse({ ...from, put: { ...put, slides: {} } }).put?.slides).toEqual([]);
+    expect(slidesBody.safeParse({ ...from, put: { ...put, id: "live" } }).success).toBe(false);
+    expect(slidesBody.safeParse({ ...from, put: { ...put, id: "sounds" } }).success).toBe(false);
+    const sounds = {
+      at: 5,
+      off: false,
+      list: [{ id: "123456", name: "Bell" }],
+      uses: { Press: "123456" },
+    };
+    expect(slidesBody.parse({ ...from, sounds }).sounds).toEqual(sounds);
+    expect(slidesBody.parse({ ...from, sounds: { ...sounds, list: {}, uses: [] } }).sounds).toEqual(
+      {
+        at: 5,
+        off: false,
+        list: [],
+        uses: {},
+      },
+    );
+  });
 });
 
 describe("server and device orders", () => {

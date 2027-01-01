@@ -33,7 +33,7 @@ import {
   Toggle,
 } from "@/components/mantra/ui";
 import { useOrder } from "@/hooks/use-freshway-order";
-import { FRESHWAY_PLACE_ID, GAMES, type OrderAction } from "@/lib/mantra/freshway";
+import { FRESHWAY_PLACE_ID, GAMES, versionText, type OrderAction } from "@/lib/mantra/freshway";
 import {
   freshwayAllow,
   freshwayAllowed,
@@ -104,6 +104,9 @@ function Network({ data }: { data: Data }) {
   const off = servers.length > 0 && servers.every((s) => s.off);
   const players = servers.reduce((n, s) => n + s.players, 0);
   const problems = servers.reduce((n, s) => n + s.problems.length, 0);
+  const running = servers.map((s) => s.version);
+  const info = data.versions.find((v) => v.place === place);
+  const newest = Math.max(info?.version ?? 0, ...running) || null;
   const stats = [
     ["Network", !servers.length ? "No servers" : off ? "Off" : "On"],
     ["Servers", servers.length],
@@ -137,6 +140,15 @@ function Network({ data }: { data: Data }) {
           </div>
         ))}
       </div>
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2>{newest ? `Newest version ${newest}` : "Newest version"}</h2>
+            <p>{versionText(newest, running)}</p>
+            {info?.changed && <p>Last saved or published on Roblox {timeAgo(info.changed)}.</p>}
+          </div>
+        </div>
+      </section>
       {access !== "view" && <Controls place={place} off={off} any={servers.length > 0} />}
       <button className="card fw-open" onClick={() => setHistory(true)}>
         <HistoryIcon size={20} />

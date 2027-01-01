@@ -66,10 +66,41 @@ create table if not exists public.freshway_allowed (
   unique (kind, roblox_id)
 );
 
+create table if not exists public.freshway_slides (
+  id text primary key,
+  name text not null,
+  by_name text,
+  updated bigint not null,
+  gone boolean not null default false,
+  template boolean not null default false,
+  data jsonb not null default '[]',
+  changed bigint not null
+);
+create index if not exists freshway_slides_changed_idx on public.freshway_slides(changed);
+
+create or replace function public.freshway_keep_slides(
+  p_id text, p_name text, p_by text, p_updated bigint, p_gone boolean, p_template boolean,
+  p_data jsonb
+) returns void language plpgsql security invoker set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('freshway_slides'));
+  insert into public.freshway_slides as s (id, name, by_name, updated, gone, template, data, changed)
+  values (p_id, p_name, p_by, p_updated, p_gone, p_template, p_data,
+    (select coalesce(max(changed), 0) + 1 from public.freshway_slides))
+  on conflict (id) do update
+    set name = excluded.name, by_name = excluded.by_name, updated = excluded.updated,
+        gone = excluded.gone, template = excluded.template, data = excluded.data, changed = excluded.changed
+    where s.updated < excluded.updated;
+end $$;
+revoke all on function public.freshway_keep_slides(text, text, text, bigint, boolean, boolean, jsonb)
+  from public, anon, authenticated;
+grant execute on function public.freshway_keep_slides(text, text, text, bigint, boolean, boolean, jsonb)
+  to service_role;
+
 do $$
 declare t text;
 begin
-  foreach t in array array['freshway_settings', 'freshway_access', 'freshway_servers', 'freshway_orders', 'freshway_allowed'] loop
+  foreach t in array array['freshway_settings', 'freshway_access', 'freshway_servers', 'freshway_orders', 'freshway_allowed', 'freshway_slides'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant all on public.%I to service_role', t);

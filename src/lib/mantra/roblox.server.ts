@@ -182,6 +182,25 @@ export async function fetchGroupGames(groupId: string): Promise<RobloxGame[]> {
     .map((g) => ({ universeId: g.id, placeId: g.rootPlace!.id, name: g.name.slice(0, 100) }));
 }
 
+const changed = { at: 0, value: new Map<number, string>() };
+/** When each game last changed on Roblox. Never holds the page up: no answer means no times. */
+export async function fetchGamesChanged(universes: number[]) {
+  if (Date.now() - changed.at < 30_000) return changed.value;
+  changed.at = Date.now();
+  try {
+    const res = await fetch(
+      `https://games.roblox.com/v1/games?universeIds=${universes.join(",")}`,
+      { headers: { accept: "application/json" }, signal: AbortSignal.timeout(2500) },
+    );
+    if (!res.ok) return changed.value;
+    const body = (await res.json()) as { data: { id: number; updated: string }[] };
+    changed.value = new Map(body.data.map((g) => [g.id, g.updated]));
+  } catch {
+    // Keep the last times.
+  }
+  return changed.value;
+}
+
 /** Finds a game from the number in its link. */
 export async function fetchGameByPlace(placeId: string): Promise<RobloxGame> {
   const { universeId } = await getJson<{ universeId: number | null }>(

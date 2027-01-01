@@ -5,6 +5,8 @@ import {
   FRESHWAY_PLACE_ID,
   gameOf,
   mayUse,
+  newestRow,
+  slidesBody,
   SYNC_SECONDS,
   syncBody,
   WATCH_MS,
@@ -133,8 +135,8 @@ async function takeOrders(db: Db, server: string, place: number) {
   };
 }
 
-/** The game calls this about every 15 seconds: it reports how it is doing and gets orders back. */
-export async function handleSync(request: Request) {
+/** Checks the network key a game sends. Gives the database, or the answer that says no. */
+async function openFor(request: Request): Promise<Db | Response> {
   const key = request.headers
     .get("authorization")
     ?.replace(/^Bearer\s+/i, "")
@@ -154,7 +156,145 @@ export async function handleSync(request: Request) {
   if (error) return reply(503, { error: "Not ready" });
   const saved = (settings as { key_hash: string | null } | null)?.key_hash;
   if (!saved || !safeEqual(saved, await hashKey(key))) return reply(404, { error: "Not found" });
+  return db;
+}
 
+/** When the slides last changed, so games only ask for them when there is something new. */
+async function slidesStamp(db: Db) {
+  const { data } = await db
+    .from("freshway_slides")
+    .select("changed")
+    .order("changed", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data as { changed: number } | null)?.changed;
+}
+
+type SlidesRow = {
+  id: string;
+  name: string;
+  by_name: string | null;
+  updated: number;
+  gone: boolean;
+  template: boolean;
+  data: unknown;
+  changed: number;
+};
+
+const LIVE_ROW = "live";
+const SOUNDS_ROW = "sounds";
+const SLIDES_PAGE = 5;
+
+/** Keeps slides the same in every game: saves what one game sends and hands it to the others. */
+export async function handleSlides(request: Request) {
+  const db = await openFor(request);
+  if (db instanceof Response) return db;
+  if (Number(request.headers.get("content-length") ?? 0) > 400_000)
+    return reply(413, { error: "Too big" });
+  const parsed = slidesBody.safeParse(await request.json().catch(() => null));
+  if (!parsed.success || !gameOf(parsed.data.place)) return reply(400, { error: "Bad slides" });
+  const { put, live, sounds, since = 0, server } = parsed.data;
+  if (!underLimit(`freshway-slides:${server}`, 120, 60_000))
+    return reply(429, { error: "Slow down" });
+
+  const change = put
+    ? {
+        p_id: put.id,
+        p_name: put.name,
+        p_by: put.by ?? null,
+        p_updated: put.updated,
+        p_gone: put.gone ?? false,
+        p_template: put.template ?? false,
+        p_data: put.gone ? [] : put.slides,
+      }
+    : live
+      ? {
+          p_id: LIVE_ROW,
+          p_name: "Live",
+          p_by: live.by ?? null,
+          p_updated: live.at,
+          p_gone: false,
+          p_template: false,
+          p_data: live,
+        }
+      : sounds
+        ? {
+            p_id: SOUNDS_ROW,
+            p_name: "Sounds",
+            p_by: null,
+            p_updated: sounds.at,
+            p_gone: false,
+            p_template: false,
+            p_data: sounds,
+          }
+        : null;
+  if (change) {
+    const { error } = await db.rpc("freshway_keep_slides" as never, change as never);
+    return error ? reply(503, { error: "Not ready" }) : reply(200, { ok: true });
+  }
+
+  const table = () => db.from("freshway_slides").select("*");
+  const [news, showing, heard] = await Promise.all([
+    table()
+      .neq("id", LIVE_ROW)
+      .neq("id", SOUNDS_ROW)
+      .gt("changed", since)
+      .order("changed", { ascending: true })
+      .limit(SLIDES_PAGE),
+    table().eq("id", LIVE_ROW).maybeSingle(),
+    table().eq("id", SOUNDS_ROW).maybeSingle(),
+  ]);
+  if (news.error || showing.error || heard.error) return reply(503, { error: "Not ready" });
+  const rows = (news.data ?? []) as unknown as SlidesRow[];
+  const now = showing.data as unknown as SlidesRow | null;
+  const more = rows.length === SLIDES_PAGE;
+  return reply(200, {
+    decks: rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      by: r.by_name ?? "",
+      updated: r.updated,
+      gone: r.gone,
+      template: r.template,
+      slides: r.data,
+    })),
+    live: now?.data ?? null,
+    sounds: (heard.data as unknown as SlidesRow | null)?.data ?? null,
+    stamp: rows.at(-1)?.changed ?? since,
+    more,
+  });
+}
+
+/**
+ * Remembers the newest version of a game and gives it back, so every server hears about a new one.
+ * Its row looks like a server that was never seen, so it is never shown as one.
+ */
+async function newestVersion(db: Db, place: number, version: number) {
+  const id = newestRow(place);
+  const { data, error } = await db
+    .from("freshway_servers")
+    .select("version")
+    .eq("server_id", id)
+    .maybeSingle();
+  if (error) return version;
+  const known = (data as { version: number } | null)?.version ?? 0;
+  if (version <= known) return known;
+  await db.from("freshway_servers").upsert(
+    {
+      server_id: id,
+      version,
+      seen_at: new Date(0).toISOString(),
+      list_at: new Date().toISOString(),
+    } as never,
+    { onConflict: "server_id" },
+  );
+  return version;
+}
+
+/** The game calls this about every 15 seconds: it reports how it is doing and gets orders back. */
+export async function handleSync(request: Request) {
+  const db = await openFor(request);
+  if (db instanceof Response) return db;
   const parsed = syncBody.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !gameOf(parsed.data.place)) return reply(400, { error: "Bad report" });
   const s = parsed.data;
@@ -210,8 +350,15 @@ export async function handleSync(request: Request) {
   if (failed) return reply(503, { error: "Not ready" });
   const state = stored.data as { list_at: string | null; watched_at: string | null } | null;
   const watched = !!state?.watched_at && Date.now() - Date.parse(state.watched_at) < WATCH_MS;
+  const [orders, slides, newest] = await Promise.all([
+    takeOrders(db, s.server, s.place),
+    slidesStamp(db),
+    newestVersion(db, s.place, s.version),
+  ]);
   return reply(200, {
-    ...(await takeOrders(db, s.server, s.place)),
+    ...orders,
+    slides,
+    newest,
     // The device list only travels when it changed, or when it is missing here.
     need: !!state && !state.list_at,
     next: watched ? WATCHED_SECONDS : SYNC_SECONDS,
