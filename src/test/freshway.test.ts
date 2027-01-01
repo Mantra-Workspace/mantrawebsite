@@ -18,6 +18,7 @@ import {
   syncBody,
   unitActions,
   unitsOf,
+  versionText,
   type OrderRow,
 } from "@/lib/mantra/freshway";
 
@@ -97,6 +98,13 @@ describe("the games on the network", () => {
   });
 });
 
+it("says how far a new version has come", () => {
+  expect(versionText(12, [])).toMatch(/^No servers/);
+  expect(versionText(12, [12])).toBe("The server runs it.");
+  expect(versionText(12, [12, 12])).toBe("All 2 servers run it.");
+  expect(versionText(12, [11, 12])).toMatch(/^1 of 2 servers/);
+});
+
 it("refuses broken reports", () => {
   const good = {
     place: 1,
@@ -126,6 +134,22 @@ describe("slides from the games", () => {
   it("read an empty list as empty and refuse odd names for a deck", () => {
     expect(slidesBody.parse({ ...from, put: { ...put, slides: {} } }).put?.slides).toEqual([]);
     expect(slidesBody.safeParse({ ...from, put: { ...put, id: "live" } }).success).toBe(false);
+    expect(slidesBody.safeParse({ ...from, put: { ...put, id: "sounds" } }).success).toBe(false);
+    const sounds = {
+      at: 5,
+      off: false,
+      list: [{ id: "123456", name: "Bell" }],
+      uses: { Press: "123456" },
+    };
+    expect(slidesBody.parse({ ...from, sounds }).sounds).toEqual(sounds);
+    expect(slidesBody.parse({ ...from, sounds: { ...sounds, list: {}, uses: [] } }).sounds).toEqual(
+      {
+        at: 5,
+        off: false,
+        list: [],
+        uses: {},
+      },
+    );
   });
 });
 

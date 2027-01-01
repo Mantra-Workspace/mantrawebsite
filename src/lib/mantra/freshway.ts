@@ -8,11 +8,31 @@ export const FRESHWAY_PLACE_ID = 106625028886718;
 
 /** The games on the network. Each has its own servers, and orders never cross from one to another. */
 export const GAMES = [
-  { place: FRESHWAY_PLACE_ID, name: "FreshWay Shopping" },
-  { place: 73051338329678, name: "Training Centre" },
+  { place: FRESHWAY_PLACE_ID, universe: 10405970893, name: "FreshWay Shopping" },
+  { place: 73051338329678, universe: 10664593281, name: "Training Centre" },
 ] as const;
 export const gameOf = (place: number | null | undefined) =>
   GAMES.find((g) => g.place === Number(place ?? FRESHWAY_PLACE_ID)) ?? null;
+
+/** The row that remembers a game's newest version after all its servers have closed. */
+export const newestRow = (place: number) => `newest:${place}`;
+
+export interface GameVersion {
+  place: number;
+  /** The newest version a server has run. */
+  version: number | null;
+  since: string | null;
+  /** When Roblox last saw a change. Saving counts too, not only publishing. */
+  changed: string | null;
+}
+
+/** One line about how far a new version has come. */
+export function versionText(newest: number | null, running: number[]) {
+  if (!running.length) return "No servers are running. The next one starts on the newest version.";
+  const on = running.filter((v) => v >= (newest ?? 0)).length;
+  if (on === running.length) return on === 1 ? "The server runs it." : `All ${on} servers run it.`;
+  return `${on} of ${running.length} servers run it. The others get it when they restart.`;
+}
 
 /** A server that has been quiet this long has closed. */
 export const SERVER_LIVE_MS = 100_000;
@@ -181,12 +201,37 @@ export const slidesBody = z
         seconds: z.number().int().min(0).max(600),
         began: z.number().min(0),
         timer: z.number().min(0),
+        left: z.number().min(0).optional(),
+        total: z.number().min(0).optional(),
         where: z.literal("All"),
         by: z.string().max(40).optional(),
       })
       .optional(),
+    sounds: z
+      .object({
+        at: slidesStamp,
+        off: z.boolean(),
+        list: z.preprocess(
+          (v) => (Array.isArray(v) ? v : []),
+          z
+            .array(z.object({ id: z.string().regex(/^\d{5,18}$/), name: z.string().max(200) }))
+            .max(50),
+        ),
+        // An empty table from the game arrives as an empty list.
+        uses: z.preprocess(
+          (v) => (Array.isArray(v) ? {} : v),
+          z.record(
+            z.enum(["Press", "Timer end", "Startup", "Turn off"]),
+            z
+              .string()
+              .regex(/^\d{5,18}$/)
+              .optional(),
+          ),
+        ),
+      })
+      .optional(),
   })
-  .refine((b) => [b.since, b.put, b.live].filter((v) => v !== undefined).length === 1);
+  .refine((b) => [b.since, b.put, b.live, b.sounds].filter((v) => v !== undefined).length === 1);
 
 /** What a game says about itself when it asks to use the systems. */
 export const allowedBody = z.object({

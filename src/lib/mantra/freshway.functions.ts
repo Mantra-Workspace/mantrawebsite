@@ -7,6 +7,7 @@ import {
   GAMES,
   FRESHWAY_PLACE_ID,
   gameOf,
+  newestRow,
   ORDER_ACTIONS,
   orderStatus,
   orderText,
@@ -18,6 +19,7 @@ import {
   unitsOf,
   type Access,
   type AllowedRow,
+  type GameVersion,
   type OrderRow,
   type Scope,
   type Stored,
@@ -25,7 +27,7 @@ import {
 import { freshwayAccess, hashKey, newKey, oldDatabase } from "./freshway.server";
 import { nameOf, type Ctx } from "./people.server";
 import { limit } from "./rate-limit.server";
-import { fetchGameByPlace, fetchUserByName } from "./roblox.server";
+import { fetchGameByPlace, fetchGamesChanged, fetchUserByName } from "./roblox.server";
 
 // The private FreshWay Network page. Anyone not on the list gets null or "Not found", so the
 // page looks like it doesn't exist. Every action checks the list again.
@@ -135,11 +137,24 @@ export const freshwayNetwork = createServerFn({ method: "GET" })
         .gte("seen_at", liveSince())
         .order("players", { ascending: false })
         .limit(200);
-    const [servers, orders, settings] = await Promise.all([
+    const [servers, orders, settings, newest, changed] = await Promise.all([
       live(`${SERVER}, place`).then((got) => (oldDatabase(got.error) ? live(SERVER) : got)),
       db.from("freshway_orders").select("*").order("created_at", { ascending: false }).limit(1),
       db.from("freshway_settings").select("key_made_at").eq("id", 1).maybeSingle(),
+      db
+        .from("freshway_servers")
+        .select("server_id, version, list_at")
+        .in(
+          "server_id",
+          GAMES.map((g) => newestRow(g.place)),
+        ),
+      fetchGamesChanged(GAMES.map((g) => g.universe)),
     ]);
+    const kept = (newest.data ?? []) as unknown as {
+      server_id: string;
+      version: number;
+      list_at: string | null;
+    }[];
     check(servers.error ?? orders.error ?? settings.error);
     return {
       access,
@@ -148,6 +163,15 @@ export const freshwayNetwork = createServerFn({ method: "GET" })
           ? ((settings.data as { key_made_at: string | null } | null)?.key_made_at ?? null)
           : null,
       servers: ((servers.data ?? []) as unknown as ServerRow[]).map(server),
+      versions: GAMES.map((g): GameVersion => {
+        const row = kept.find((r) => r.server_id === newestRow(g.place));
+        return {
+          place: g.place,
+          version: row?.version ?? null,
+          since: row?.list_at ?? null,
+          changed: changed.get(g.universe) ?? null,
+        };
+      }),
       last: ((orders.data ?? []) as unknown as OrderRow[]).map(event)[0] ?? null,
     };
   });
